@@ -1,0 +1,86 @@
+#include "ui_priv.h"
+
+#include "deck/deck.h"
+#include "ui_theme.h"
+
+#include <stdio.h>
+
+static lv_obj_t *s_content;
+static lv_obj_t *s_clock;
+static lv_obj_t *s_wifi;
+static lv_obj_t *s_batt;
+static uint32_t s_seq;
+
+lv_obj_t *ui_content(void)
+{
+    return s_content;
+}
+
+void ui_chrome_create(void)
+{
+    lv_obj_t *scr = lv_screen_active();
+    lv_obj_t *bar;
+    lv_obj_t *right;
+
+    lv_obj_set_style_bg_color(scr, ui_col(COL_BG), 0);
+    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_all(scr, 0, 0);
+    lv_obj_set_scroll_dir(scr, LV_DIR_NONE);
+    lv_obj_set_scrollable(scr, false);
+    lv_obj_set_overflow_visible(scr, true);
+
+    bar = lv_obj_create(scr);
+    ui_strip(bar);
+    lv_obj_set_size(bar, 480, 40);
+    lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_set_style_bg_color(bar, ui_col(COL_CARD), 0);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(bar, 1, 0);
+    lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_color(bar, ui_col(0x3A4028), 0);
+    lv_obj_set_style_pad_hor(bar, 23, 0);
+    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    s_clock = ui_label(bar, "--:--", &lv_font_montserrat_14, COL_INK);
+
+    right = lv_obj_create(bar);
+    ui_strip(right);
+    lv_obj_set_size(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(right, 8, 0);
+    s_wifi = ui_icon(right, &ui_ico_wifi, 17, COL_MUTED);
+    s_batt = ui_label(right, "75%", &lv_font_montserrat_14, COL_LIME);
+
+    s_content = lv_obj_create(scr);
+    ui_strip(s_content);
+    lv_obj_set_size(s_content, 480, 440);
+    lv_obj_align(s_content, LV_ALIGN_TOP_MID, 0, 40);
+    lv_obj_set_style_pad_hor(s_content, 22, 0);
+    lv_obj_set_style_pad_top(s_content, 8, 0);
+    lv_obj_set_style_pad_bottom(s_content, 18, 0);
+    lv_obj_set_flex_flow(s_content, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scroll_dir(s_content, LV_DIR_NONE);
+    lv_obj_set_scrollable(s_content, false);
+    lv_obj_set_clickable(s_content, false);
+    lv_obj_set_overflow_visible(s_content, true);
+    lv_obj_set_style_clip_corner(s_content, false, 0);
+    s_seq = 0;
+}
+
+void ui_chrome_paint(void)
+{
+    deck_snapshot_t snap;
+    char buf[8];
+
+    deck_get(&snap);
+    if (s_clock == NULL || snap.seq == s_seq) {
+        return;
+    }
+    s_seq = snap.seq;
+    snprintf(buf, sizeof(buf), "%02u:%02u", snap.hour, snap.minute);
+    lv_label_set_text(s_clock, buf);
+    lv_obj_set_style_image_recolor(s_wifi, ui_col(snap.wifi_on ? COL_LIME : COL_MUTED), 0);
+    snprintf(buf, sizeof(buf), "%u%%", snap.battery_pct);
+    lv_label_set_text(s_batt, buf);
+}

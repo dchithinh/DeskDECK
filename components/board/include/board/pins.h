@@ -1,0 +1,34 @@
+#ifndef BOARD_PINS_H
+#define BOARD_PINS_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define BOARD_HW_REV 4
+#define BOARD_I2C_SDA 15
+#define BOARD_I2C_SCL 7
+#define BOARD_CH32_ADDR 0x24
+#define BOARD_CH32_REG_OUTPUT 0x02
+#define BOARD_CH32_REG_DIR 0x03
+#define BOARD_CH32_OUTPUT_BUZZ_OFF 0xBF
+#define BOARD_CH32_DIR_SAFE 0x3A
+#define BOARD_RTC_ADDR 0x51
+
+#define BOARD_PIN_TOUCH_SDA BOARD_I2C_SDA
+#define BOARD_PIN_TOUCH_SCL BOARD_I2C_SCL
+#define BOARD_PIN_CAN_RX 0
+#define BOARD_PIN_CAN_TX 6
+#define BOARD_PIN_LCD_DE 40
+#define BOARD_PIN_LCD_VSYNC 39
+#define BOARD_PIN_LCD_HSYNC 38
+#define BOARD_PIN_LCD_PCLK 41
+#define BOARD_PIN_ST7701_CS 42
+#define BOARD_PIN_ST7701_SCK 2
+#define BOARD_PIN_ST7701_MOSI 1
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

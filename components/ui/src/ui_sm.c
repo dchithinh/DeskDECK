@@ -1,0 +1,157 @@
+#include "ui_sm.h"
+
+#include "hal/hal.h"
+#include "lvgl.h"
+#include "ui_priv.h"
+#include "ui_scr.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+
+typedef struct {
+    sm_state_t from;
+    sm_event_t event;
+    bool (*guard)(void);
+    void (*action)(void);
+    sm_state_t to;
+} sm_trans_t;
+
+static sm_state_t s_state = STATE_NONE;
+static sm_event_t s_pending = EVENT_NONE;
+static bool s_async;
+
+static bool guard_DISPLAY_READY(void)
+{
+    return hw_display_ready();
+}
+
+static void action_boot_ui(void)
+{
+    ui_chrome_create();
+    ui_chrome_paint();
+}
+
+static void action_nop(void)
+{
+}
+
+static const sm_trans_t s_trans[] = {
+    { STATE_NONE, EVENT_BOOT, guard_DISPLAY_READY, action_boot_ui, STATE_HOME },
+    { STATE_HOME, EVENT_OPEN_FOCUS, NULL, action_nop, STATE_FOCUS },
+    { STATE_HOME, EVENT_OPEN_ROOM, NULL, action_nop, STATE_ROOM },
+    { STATE_HOME, EVENT_OPEN_MUSIC, NULL, action_nop, STATE_MUSIC },
+    { STATE_HOME, EVENT_OPEN_SETTINGS, NULL, action_nop, STATE_SETTINGS },
+    { STATE_HOME, EVENT_OPEN_ADD, NULL, action_nop, STATE_ADD },
+    { STATE_FOCUS, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
+    { STATE_ROOM, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
+    { STATE_MUSIC, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
+    { STATE_SETTINGS, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
+    { STATE_ADD, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
+};
+
+static void run_exit(sm_state_t state)
+{
+    const ui_scr_ops_t *ops = ui_scr_ops(state);
+    if (ops != NULL && ops->on_exit != NULL) {
+        ops->on_exit();
+    }
+}
+
+static void run_entry(sm_state_t state)
+{
+    const ui_scr_ops_t *ops = ui_scr_ops(state);
+    lv_obj_t *root = ui_content();
+
+    if (root == NULL || ops == NULL || ops->on_entry == NULL) {
+        return;
+    }
+    lv_anim_delete(root, NULL);
+    lv_obj_clean(root);
+    lv_obj_set_style_translate_x(root, 0, 0);
+    lv_obj_set_style_translate_y(root, 0, 0);
+    lv_obj_set_style_transform_scale(root, 256, 0);
+    lv_obj_set_style_opa(root, LV_OPA_COVER, 0);
+    ops->on_entry(root);
+    ui_anim_in(root, state != STATE_HOME);
+}
+
+static void run_do(sm_state_t state)
+{
+    const ui_scr_ops_t *ops = ui_scr_ops(state);
+    if (ops != NULL && ops->on_do != NULL) {
+        ops->on_do();
+    }
+}
+
+static void ui_sm_dispatch(sm_event_t event)
+{
+    size_t i;
+
+    if (event == EVENT_TICK) {
+        run_do(s_state);
+        ui_chrome_paint();
+        return;
+    }
+    if (event == EVENT_NONE) {
+        return;
+    }
+
+    for (i = 0; i < sizeof(s_trans) / sizeof(s_trans[0]); i++) {
+        if (s_trans[i].from != s_state || s_trans[i].event != event) {
+            continue;
+        }
+        if (s_trans[i].guard != NULL && !s_trans[i].guard()) {
+            continue;
+        }
+        if (s_trans[i].to != s_state) {
+            run_exit(s_state);
+        }
+        s_trans[i].action();
+        if (s_trans[i].to != s_state) {
+            s_state = s_trans[i].to;
+            run_entry(s_state);
+            run_do(s_state);
+        }
+        return;
+    }
+}
+
+static void on_async(void *user)
+{
+    sm_event_t ev;
+
+    (void)user;
+    s_async = false;
+    ev = s_pending;
+    s_pending = EVENT_NONE;
+    ui_sm_dispatch(ev);
+}
+
+void ui_sm_init(void)
+{
+    s_state = STATE_NONE;
+    s_pending = EVENT_NONE;
+    s_async = false;
+}
+
+void ui_sm_post(sm_event_t event)
+{
+    if (event == EVENT_TICK || event == EVENT_BOOT) {
+        ui_sm_dispatch(event);
+        return;
+    }
+    if (event == EVENT_NONE) {
+        return;
+    }
+    s_pending = event;
+    if (s_async) {
+        return;
+    }
+    s_async = true;
+    lv_async_call(on_async, NULL);
+}
+
+sm_state_t ui_sm_state(void)
+{
+    return s_state;
+}

@@ -1,0 +1,7 @@
+# Flash before this table (not CSV rows; flashed by idf.py separately):
+#   0x0     bootloader     (~32 KB, up to 0x8000)
+#   0x8000  partition table (this file, 4 KB, up to 0x9000)
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     0x9000,  0x10000,
+phy_init, data, phy,     0x19000, 0x1000,
+factory,  app,  factory, 0x20000, 0x400000,
