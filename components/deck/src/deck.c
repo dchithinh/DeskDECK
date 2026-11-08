@@ -78,7 +78,7 @@ static bool type_known(deck_type_t type)
     case DECK_TYPE_PLAYER:
     case DECK_TYPE_FOCUS:
     case DECK_TYPE_WEATHER:
-    case DECK_TYPE_PANEL:
+    case DECK_TYPE_SETTINGS:
         return true;
     default:
         return false;
@@ -101,7 +101,7 @@ static bool act_ok(deck_type_t type, deck_act_t act)
     case DECK_TYPE_FOCUS:
         return act == DECK_ACT_SET_MINUTES || act == DECK_ACT_TOGGLE_RUN ||
                act == DECK_ACT_PAUSE || act == DECK_ACT_RESET || act == DECK_ACT_SKIP_S;
-    case DECK_TYPE_PANEL:
+    case DECK_TYPE_SETTINGS:
         return act == DECK_ACT_SET_BACKLIGHT || act == DECK_ACT_EVENING;
     case DECK_TYPE_WEATHER:
         return false;
@@ -168,11 +168,8 @@ static void fill_defaults(deck_obj_t *o)
     case DECK_TYPE_WEATHER:
         o->attr.weather.temp_c = 23;
         break;
-    case DECK_TYPE_PANEL:
-        o->attr.panel.wifi_on = true;
-        copy_str(o->attr.panel.wifi_ssid, DECK_SSID_LEN, "Desk Network");
-        o->attr.panel.battery_pct = 75;
-        o->attr.panel.backlight_pct = 80;
+    case DECK_TYPE_SETTINGS:
+        o->attr.settings.backlight_pct = 80;
         break;
     default:
         break;
@@ -194,19 +191,19 @@ static void deck_localtime(time_t now, struct tm *out)
 #endif
 }
 
-static void fill_clock(deck_panel_attr_t *p, time_t now)
+static void fill_clock(uint8_t *hour, uint8_t *minute, char *greet, time_t now)
 {
     struct tm tmv;
 
     deck_localtime(now, &tmv);
-    p->hour = (uint8_t)tmv.tm_hour;
-    p->minute = (uint8_t)tmv.tm_min;
+    *hour = (uint8_t)tmv.tm_hour;
+    *minute = (uint8_t)tmv.tm_min;
     if (tmv.tm_hour < 12) {
-        copy_str(p->greeting, DECK_GREET_LEN, "Good morning");
+        copy_str(greet, DECK_GREET_LEN, "Good morning");
     } else if (tmv.tm_hour < 18) {
-        copy_str(p->greeting, DECK_GREET_LEN, "Good afternoon");
+        copy_str(greet, DECK_GREET_LEN, "Good afternoon");
     } else {
-        copy_str(p->greeting, DECK_GREET_LEN, "Good evening");
+        copy_str(greet, DECK_GREET_LEN, "Good evening");
     }
 }
 
@@ -338,7 +335,7 @@ static bool apply_act(deck_obj_t *o, deck_act_t act, const deck_act_arg_t *arg, 
             o->attr.focus.run = false;
         }
         return true;
-    case DECK_TYPE_PANEL:
+    case DECK_TYPE_SETTINGS:
         if (act == DECK_ACT_SET_BACKLIGHT) {
             pct = arg->u8;
             if (pct < 20) {
@@ -347,8 +344,8 @@ static bool apply_act(deck_obj_t *o, deck_act_t act, const deck_act_arg_t *arg, 
             if (pct > 100) {
                 pct = 100;
             }
-            if (o->attr.panel.backlight_pct != pct) {
-                o->attr.panel.backlight_pct = pct;
+            if (o->attr.settings.backlight_pct != pct) {
+                o->attr.settings.backlight_pct = pct;
                 if (bl_out != NULL) {
                     *bl_out = pct;
                 }
@@ -357,7 +354,7 @@ static bool apply_act(deck_obj_t *o, deck_act_t act, const deck_act_arg_t *arg, 
             return false;
         }
         if (act == DECK_ACT_EVENING) {
-            o->attr.panel.backlight_pct = 35;
+            o->attr.settings.backlight_pct = 35;
             if (bl_out != NULL) {
                 *bl_out = 35;
             }
@@ -379,20 +376,16 @@ static void tick_locked(time_t now, uint8_t hour, uint8_t minute, const char *gr
 {
     bool dirty = false;
     uint8_t i;
-    deck_panel_attr_t *p;
     deck_focus_attr_t *f;
     deck_player_attr_t *pl;
 
+    if (s_snap.hour != hour || s_snap.minute != minute) {
+        s_snap.hour = hour;
+        s_snap.minute = minute;
+        copy_str(s_snap.greeting, DECK_GREET_LEN, greet);
+        dirty = true;
+    }
     for (i = 0; i < s_snap.count; i++) {
-        if (s_snap.obj[i].type == DECK_TYPE_PANEL) {
-            p = &s_snap.obj[i].attr.panel;
-            if (p->hour != hour || p->minute != minute) {
-                p->hour = hour;
-                p->minute = minute;
-                copy_str(p->greeting, DECK_GREET_LEN, greet);
-                dirty = true;
-            }
-        }
         if (now == s_last_tick) {
             continue;
         }
@@ -426,31 +419,35 @@ static void tick_locked(time_t now, uint8_t hour, uint8_t minute, const char *gr
 static VOID CALLBACK on_time_tick(PVOID param, BOOLEAN fired)
 {
     time_t now;
-    deck_panel_attr_t clock;
+    uint8_t hour;
+    uint8_t minute;
+    char greet[DECK_GREET_LEN];
 
     (void)param;
     (void)fired;
     if (!hw_clock_get(&now)) {
         now = time(NULL);
     }
-    fill_clock(&clock, now);
+    fill_clock(&hour, &minute, greet, now);
     db_lock();
-    tick_locked(now, clock.hour, clock.minute, clock.greeting);
+    tick_locked(now, hour, minute, greet);
     db_unlock();
 }
 #else
 static void on_time_tick(void *arg)
 {
     time_t now;
-    deck_panel_attr_t clock;
+    uint8_t hour;
+    uint8_t minute;
+    char greet[DECK_GREET_LEN];
 
     (void)arg;
     if (!hw_clock_get(&now)) {
         now = time(NULL);
     }
-    fill_clock(&clock, now);
+    fill_clock(&hour, &minute, greet, now);
     db_lock();
-    tick_locked(now, clock.hour, clock.minute, clock.greeting);
+    tick_locked(now, hour, minute, greet);
     db_unlock();
 }
 #endif
@@ -474,20 +471,52 @@ static void start_time_tick(void)
 
 void deck_init(void)
 {
+    time_t now;
+    uint8_t hour;
+    uint8_t minute;
+    char greet[DECK_GREET_LEN];
+
 #ifdef UI_SIM
     InitializeCriticalSection(&s_lock);
 #else
     s_lock = xSemaphoreCreateRecursiveMutex();
 #endif
 
+    if (!hw_clock_get(&now)) {
+        now = time(NULL);
+    }
+    fill_clock(&hour, &minute, greet, now);
+
     db_lock();
     memset(&s_snap, 0, sizeof(s_snap));
     s_next_id = 0;
-    s_last_tick = time(NULL);
+    s_last_tick = now;
+    s_snap.hour = hour;
+    s_snap.minute = minute;
+    copy_str(s_snap.greeting, DECK_GREET_LEN, greet);
+    s_snap.wifi_on = true;
+    copy_str(s_snap.wifi_ssid, DECK_SSID_LEN, "Desk Network");
+    s_snap.battery_pct = 75;
     s_snap.seq = 1;
     db_unlock();
 
     start_time_tick();
+}
+
+deck_id_t deck_find(deck_type_t type)
+{
+    uint8_t i;
+    deck_id_t id = DECK_ID_NONE;
+
+    db_lock();
+    for (i = 0; i < s_snap.count; i++) {
+        if (s_snap.obj[i].type == type) {
+            id = s_snap.obj[i].id;
+            break;
+        }
+    }
+    db_unlock();
+    return id;
 }
 
 deck_id_t deck_create(deck_type_t type, const char *name)
@@ -495,7 +524,6 @@ deck_id_t deck_create(deck_type_t type, const char *name)
     deck_obj_t *ex;
     deck_obj_t *o;
     const char *n = "";
-    time_t now = 0;
     uint8_t bl = 80;
     hw_climate_t climate;
 
@@ -507,13 +535,10 @@ deck_id_t deck_create(deck_type_t type, const char *name)
     if (name != NULL && name[0] != '\0') {
         n = name;
     }
-    if (type == DECK_TYPE_PANEL) {
+    if (type == DECK_TYPE_SETTINGS) {
         bl = hw_backlight_get();
         if (bl < 20) {
             bl = 80;
-        }
-        if (!hw_clock_get(&now)) {
-            now = time(NULL);
         }
     }
     if (type == DECK_TYPE_CLIMATE || type == DECK_TYPE_WEATHER) {
@@ -538,9 +563,8 @@ deck_id_t deck_create(deck_type_t type, const char *name)
     o->type = type;
     copy_str(o->name, DECK_NAME_LEN, n);
     fill_defaults(o);
-    if (type == DECK_TYPE_PANEL) {
-        o->attr.panel.backlight_pct = bl;
-        fill_clock(&o->attr.panel, now);
+    if (type == DECK_TYPE_SETTINGS) {
+        o->attr.settings.backlight_pct = bl;
     }
     if ((type == DECK_TYPE_CLIMATE || type == DECK_TYPE_WEATHER) && climate.available) {
         int tc = (int)(climate.temperature_c + 0.5f);
@@ -604,11 +628,11 @@ bool deck_action(deck_id_t id, deck_act_t act, const deck_act_arg_t *arg)
         dirty = apply_act(o, act, arg, &bl);
         if (dirty) {
             bump();
-            if (o->type == DECK_TYPE_PANEL &&
+            if (o->type == DECK_TYPE_SETTINGS &&
                     (act == DECK_ACT_SET_BACKLIGHT || act == DECK_ACT_EVENING)) {
                 set_bl = true;
                 if (bl == 0) {
-                    bl = o->attr.panel.backlight_pct;
+                    bl = 80;
                 }
             }
         }

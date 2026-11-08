@@ -82,26 +82,23 @@ void ui_chrome_create(void)
     lv_obj_set_overflow_visible(s_content, true);
     lv_obj_set_style_clip_corner(s_content, false, 0);
     s_seq = 0;
-    (void)deck_create(DECK_TYPE_PANEL, "Panel");
 }
 
 void ui_chrome_paint(void)
 {
     deck_snapshot_t snap;
-    const deck_obj_t *panel;
     char buf[8];
 
     deck_get(&snap);
-    panel = deck_snap_type(&snap, DECK_TYPE_PANEL);
-    if (s_clock == NULL || panel == NULL || snap.seq == s_seq) {
+    if (s_clock == NULL || snap.seq == s_seq) {
         return;
     }
     s_seq = snap.seq;
-    snprintf(buf, sizeof(buf), "%02u:%02u", panel->attr.panel.hour, panel->attr.panel.minute);
+    snprintf(buf, sizeof(buf), "%02u:%02u", snap.hour, snap.minute);
     lv_label_set_text(s_clock, buf);
-    lv_obj_set_style_image_recolor(s_wifi, ui_col(panel->attr.panel.wifi_on ? COL_INK : COL_MUTED), 0);
+    lv_obj_set_style_image_recolor(s_wifi, ui_col(snap.wifi_on ? COL_INK : COL_MUTED), 0);
     if (s_batt_fill != NULL) {
-        int32_t w = (int32_t)((14u * panel->attr.panel.battery_pct) / 100u);
+        int32_t w = (int32_t)((14u * snap.battery_pct) / 100u);
         if (w < 2) {
             w = 2;
         }

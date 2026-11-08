@@ -25,7 +25,7 @@ static const ui_tile_desc_t s_page0[] = {
     { "Sounds", &ui_ico_music, EVENT_OPEN_MUSIC, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
     { "Settings", &ui_ico_settings, EVENT_OPEN_SETTINGS, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
     { "Timer", &ui_ico_clock, EVENT_OPEN_FOCUS, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
-    { "Evening", &ui_ico_moon, EVENT_NONE, DECK_TYPE_PANEL, DECK_ACT_EVENING, false, false, false, false },
+    { "Evening", &ui_ico_moon, EVENT_NONE, DECK_TYPE_SETTINGS, DECK_ACT_EVENING, false, false, false, false },
 };
 
 static const ui_tile_desc_t s_page1[] = {
@@ -61,10 +61,11 @@ static void on_tile(lv_event_t *e)
         const char *nm = d->title;
         deck_id_t id;
 
-        if (d->type == DECK_TYPE_PANEL) {
-            nm = "Panel";
+        if (d->type == DECK_TYPE_SETTINGS) {
+            id = deck_create(DECK_TYPE_SETTINGS, "Settings");
+        } else {
+            id = deck_create(d->type, nm);
         }
-        id = deck_create(d->type, nm);
         (void)deck_action(id, d->act, NULL);
         poll_home();
     }
@@ -179,7 +180,6 @@ static void enter_home(lv_obj_t *root)
 
     s_light_dot = NULL;
     s_fan_dot = NULL;
-    (void)deck_create(DECK_TYPE_PANEL, "Panel");
     (void)deck_create(DECK_TYPE_WEATHER, "Weather");
     (void)deck_create(DECK_TYPE_LIGHT, "Desk light");
     (void)deck_create(DECK_TYPE_FAN, "Air flow");
@@ -200,9 +200,7 @@ static void enter_home(lv_obj_t *root)
         lv_obj_set_size(left, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(left, LV_FLEX_FLOW_COLUMN);
         {
-            const deck_obj_t *panel = deck_snap_type(&snap, DECK_TYPE_PANEL);
-            s_greet = ui_label(left, panel != NULL ? panel->attr.panel.greeting : "",
-                    &ui_font_dm_16, COL_MUTED);
+            s_greet = ui_label(left, snap.greeting, &ui_font_dm_16, COL_MUTED);
         }
         lv_obj_set_style_text_letter_space(s_greet, 2, 0);
         {
@@ -262,13 +260,12 @@ static void poll_home(void)
     }
     s_seq = snap.seq;
     {
-        const deck_obj_t *panel = deck_snap_type(&snap, DECK_TYPE_PANEL);
         const deck_obj_t *wx = deck_snap_type(&snap, DECK_TYPE_WEATHER);
         const deck_obj_t *light = deck_snap_type(&snap, DECK_TYPE_LIGHT);
         const deck_obj_t *fan = deck_snap_type(&snap, DECK_TYPE_FAN);
         char greet[DECK_GREET_LEN];
         size_t i;
-        const char *src = panel != NULL ? panel->attr.panel.greeting : "";
+        const char *src = snap.greeting;
 
         for (i = 0; src[i] != '\0' && i + 1 < sizeof(greet); i++) {
             char c = src[i];

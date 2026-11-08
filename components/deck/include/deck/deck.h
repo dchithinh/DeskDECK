@@ -26,7 +26,7 @@ typedef enum {
     DECK_TYPE_PLAYER,
     DECK_TYPE_FOCUS,
     DECK_TYPE_WEATHER,
-    DECK_TYPE_PANEL,
+    DECK_TYPE_SETTINGS,
 } deck_type_t;
 
 typedef enum {
@@ -84,14 +84,8 @@ typedef struct {
 } deck_weather_attr_t;
 
 typedef struct {
-    uint8_t hour;
-    uint8_t minute;
-    char greeting[DECK_GREET_LEN];
-    bool wifi_on;
-    char wifi_ssid[DECK_SSID_LEN];
-    uint8_t battery_pct;
     uint8_t backlight_pct;
-} deck_panel_attr_t;
+} deck_settings_attr_t;
 
 typedef struct {
     deck_id_t id;
@@ -104,12 +98,18 @@ typedef struct {
         deck_player_attr_t player;
         deck_focus_attr_t focus;
         deck_weather_attr_t weather;
-        deck_panel_attr_t panel;
+        deck_settings_attr_t settings;
     } attr;
 } deck_obj_t;
 
 typedef struct {
     uint32_t seq;
+    uint8_t hour;
+    uint8_t minute;
+    char greeting[DECK_GREET_LEN];
+    bool wifi_on;
+    char wifi_ssid[DECK_SSID_LEN];
+    uint8_t battery_pct;
     uint8_t count;
     deck_obj_t obj[DECK_OBJ_MAX];
 } deck_snapshot_t;
@@ -125,6 +125,8 @@ void deck_init(void);
 
 /* Create instance for a catalog type. Same type+name returns the existing id. 0 = unsupported. */
 deck_id_t deck_create(deck_type_t type, const char *name);
+/* First instance of this type, or 0. */
+deck_id_t deck_find(deck_type_t type);
 
 void deck_get(deck_snapshot_t *out);
 bool deck_get_obj(deck_id_t id, deck_obj_t *out);

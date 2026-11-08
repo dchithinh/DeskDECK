@@ -36,7 +36,7 @@ flowchart LR
 
     SCREEN -->|create type| API
     INPUT -->|action id| API
-    TIME -->|patch id| API
+        TIME -->|patch snapshot + ids| API
     HW -->|ingest id| API
     NET -->|ingest id| API
     TYPES --> API
@@ -70,7 +70,7 @@ Each type record:
 | `player` | `playing`, `track`, `artist`, `pos_s`, `len_s` | `toggle_play`, `skip` |
 | `focus` | `remain_s`, `len_s`, `run` | `set_minutes`, `toggle_run`, `pause`, `skip` |
 | `weather` | `temp_c`, `condition` | none (ingest only) |
-| `panel` | clock, greeting, wifi, battery, backlight | `set_backlight` |
+| `settings` | `backlight_pct` | `set_backlight`, evening |
 
 Create with an unknown `type` → **unsupported**. Do not guess a schema.
 
@@ -117,7 +117,9 @@ create(type = light, name = "Shelf")  →  id = 2 (or "light_2")
 
 Same type key, different instance, different attributes (`on` independent of the first light).
 
-Panel/status may create `type = panel` / `weather` once at boot, or the backend creates those itself. Either way the **type still lives in the catalog**.
+The **database** (snapshot) is the unit: `seq`, clock, greeting, Wi‑Fi, battery, plus the object list. The hub talks to this device, not to a special root object.
+
+**Settings** is a normal object (`create(type = settings)`), same as a light. It only owns backlight (and evening, which also dims lights). Clock / Wi‑Fi / battery are snapshot fields, not settings attributes.
 
 ## After create: get, action, ingest
 
@@ -202,8 +204,8 @@ A **second fan** is another `id`, same fan card code, same actions. Widgets are 
 |-----|------|---------|
 | UI (layout) | create(`type`) | Home builds Desk light tile |
 | UI (tap) | action(`id`, name, args) | Fan `set_speed` |
-| Time tick | patch(`id`) | Focus remaining, player position, panel clock |
-| Hardware | patch(`id`) | Battery, indoor temp |
+| Time tick | snapshot + objects | Clock on snapshot; focus / player on their ids |
+| Hardware | snapshot / `id` | Battery on snapshot; indoor temp on climate |
 | MQTT | patch(`id`) | Hub says that light off |
 
 Time tick is backend. UI timer only paints.
@@ -239,7 +241,8 @@ The screen does not define schemas. It only knows which **type** to create for w
 | Sounds | `player` |
 | Focus / timer | `focus` |
 | Weather chip | `weather` |
-| Status bar | `panel` (one instance) |
+| Status bar | snapshot (clock, wifi, battery) |
+| Settings screen | `settings` object (backlight); wifi row reads snapshot |
 
 UI: “I need a `light`.” Backend: type key → id + attributes.
 
