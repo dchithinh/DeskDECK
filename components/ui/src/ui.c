@@ -1,7 +1,6 @@
 #include "ui/ui.h"
 
 #include "board/board.h"
-#include "deck/deck.h"
 #include "hal/hal.h"
 #include "ui_scr.h"
 #include "ui_sm.h"
@@ -11,7 +10,6 @@
 static void on_timer(lv_timer_t *t)
 {
     (void)t;
-    deck_poll();
     ui_sm_post(EVENT_TICK);
 }
 

@@ -14,19 +14,23 @@ static lv_obj_t *s_t0;
 static lv_obj_t *s_t1;
 static lv_obj_t *s_play;
 static uint32_t s_seq;
+static deck_id_t s_id_player;
 
 static void poll_music(void);
 
 static void on_play(lv_event_t *e)
 {
     (void)e;
-    deck_toggle_play();
+    (void)deck_action(s_id_player, DECK_ACT_TOGGLE_PLAY, NULL);
+    poll_music();
 }
 
 static void on_skip(lv_event_t *e)
 {
     int dir = (int)(intptr_t)lv_event_get_user_data(e);
-    deck_skip_track(dir);
+    deck_act_arg_t arg = { .i = dir };
+    (void)deck_action(s_id_player, DECK_ACT_SKIP, &arg);
+    poll_music();
 }
 
 static void fmt_time(char *buf, size_t n, uint16_t sec)
@@ -43,6 +47,7 @@ static void enter_music(lv_obj_t *root)
     lv_obj_t *ctrl;
     lv_obj_t *main_btn;
 
+    s_id_player = deck_create(DECK_TYPE_PLAYER, "Sounds");
     lv_obj_set_flex_align(root, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ui_title_bar(root, "NOW PLAYING", "Sounds");
 
@@ -147,22 +152,25 @@ static void poll_music(void)
     char buf[8];
     int32_t w;
 
+    const deck_obj_t *pl;
+
     deck_get(&snap);
-    if (s_track == NULL || snap.seq == s_seq) {
+    pl = deck_snap_type(&snap, DECK_TYPE_PLAYER);
+    if (s_track == NULL || pl == NULL || snap.seq == s_seq) {
         return;
     }
     s_seq = snap.seq;
-    lv_label_set_text(s_track, snap.track);
-    lv_label_set_text(s_artist, snap.artist);
-    lv_image_set_src(s_play, snap.playing ? &ui_ico_pause : &ui_ico_play);
-    fmt_time(buf, sizeof(buf), snap.pos_s);
+    lv_label_set_text(s_track, pl->attr.player.track);
+    lv_label_set_text(s_artist, pl->attr.player.artist);
+    lv_image_set_src(s_play, pl->attr.player.playing ? &ui_ico_pause : &ui_ico_play);
+    fmt_time(buf, sizeof(buf), pl->attr.player.pos_s);
     lv_label_set_text(s_t0, buf);
-    fmt_time(buf, sizeof(buf), snap.len_s);
+    fmt_time(buf, sizeof(buf), pl->attr.player.len_s);
     lv_label_set_text(s_t1, buf);
-    if (snap.len_s == 0) {
+    if (pl->attr.player.len_s == 0) {
         w = 0;
     } else {
-        w = (int32_t)((340u * snap.pos_s) / snap.len_s);
+        w = (int32_t)((340u * pl->attr.player.pos_s) / pl->attr.player.len_s);
     }
     lv_obj_set_width(s_bar, w);
 }

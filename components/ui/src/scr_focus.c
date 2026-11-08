@@ -16,6 +16,7 @@ static lv_obj_t *s_p15;
 static lv_obj_t *s_p25;
 static lv_obj_t *s_p45;
 static uint32_t s_seq;
+static deck_id_t s_id_focus;
 
 static void poll_focus(void);
 
@@ -29,25 +30,31 @@ static void paint_preset(lv_obj_t *btn, bool on)
 static void on_preset(lv_event_t *e)
 {
     uint8_t min = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
-    deck_focus_set_min(min);
+    deck_act_arg_t arg = { .u8 = min };
+    (void)deck_action(s_id_focus, DECK_ACT_SET_MINUTES, &arg);
+    poll_focus();
 }
 
 static void on_reset(lv_event_t *e)
 {
     (void)e;
-    deck_focus_reset();
+    (void)deck_action(s_id_focus, DECK_ACT_RESET, NULL);
+    poll_focus();
 }
 
 static void on_toggle(lv_event_t *e)
 {
     (void)e;
-    deck_focus_toggle_run();
+    (void)deck_action(s_id_focus, DECK_ACT_TOGGLE_RUN, NULL);
+    poll_focus();
 }
 
 static void on_skip(lv_event_t *e)
 {
     (void)e;
-    deck_focus_skip_s(60);
+    deck_act_arg_t arg = { .u16 = 60 };
+    (void)deck_action(s_id_focus, DECK_ACT_SKIP_S, &arg);
+    poll_focus();
 }
 
 static lv_obj_t *preset_btn(lv_obj_t *row, const char *txt, uint8_t min)
@@ -75,6 +82,7 @@ static void enter_focus(lv_obj_t *root)
     lv_obj_t *actions;
     lv_obj_t *start;
 
+    s_id_focus = deck_create(DECK_TYPE_FOCUS, "Focus");
     ui_title_bar(root, "POMODORO TIMER", "Focus");
 
     wrap = lv_obj_create(root);
@@ -180,26 +188,31 @@ static void poll_focus(void)
     const char *go;
     const lv_image_dsc_t *ico;
 
+    const deck_obj_t *fo;
+    const deck_focus_attr_t *f;
+
     deck_get(&snap);
-    if (s_min == NULL || snap.seq == s_seq) {
+    fo = deck_snap_type(&snap, DECK_TYPE_FOCUS);
+    if (s_min == NULL || fo == NULL || snap.seq == s_seq) {
         return;
     }
     s_seq = snap.seq;
-    snprintf(buf, sizeof(buf), "%02u", snap.focus_remain_s / 60);
+    f = &fo->attr.focus;
+    snprintf(buf, sizeof(buf), "%02u", f->remain_s / 60);
     lv_label_set_text(s_min, buf);
-    snprintf(buf, sizeof(buf), "%02u", snap.focus_remain_s % 60);
+    snprintf(buf, sizeof(buf), "%02u", f->remain_s % 60);
     lv_label_set_text(s_sec, buf);
-    if (snap.focus_len_s == 0) {
+    if (f->len_s == 0) {
         ang = 0;
     } else {
-        ang = (int32_t)((360u * snap.focus_remain_s) / snap.focus_len_s);
+        ang = (int32_t)((360u * f->remain_s) / f->len_s);
     }
     lv_arc_set_value(s_arc, ang);
-    if (snap.focus_run) {
+    if (f->run) {
         st = "Stay focused";
         go = "Pause";
         ico = &ui_ico_pause;
-    } else if (snap.focus_remain_s == 0) {
+    } else if (f->remain_s == 0) {
         st = "Nice work";
         go = "Again";
         ico = &ui_ico_play;
@@ -211,14 +224,14 @@ static void poll_focus(void)
     lv_label_set_text(s_status, st);
     lv_label_set_text(s_start_lab, go);
     lv_image_set_src(s_start_ico, ico);
-    paint_preset(s_p15, snap.focus_len_s == 15 * 60);
-    paint_preset(s_p25, snap.focus_len_s == 25 * 60);
-    paint_preset(s_p45, snap.focus_len_s == 45 * 60);
+    paint_preset(s_p15, f->len_s == 15 * 60);
+    paint_preset(s_p25, f->len_s == 25 * 60);
+    paint_preset(s_p45, f->len_s == 45 * 60);
 }
 
 static void exit_focus(void)
 {
-    deck_focus_pause();
+    (void)deck_action(s_id_focus, DECK_ACT_PAUSE, NULL);
     s_arc = NULL;
     s_status = NULL;
     s_min = NULL;

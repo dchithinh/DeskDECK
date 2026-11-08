@@ -15,25 +15,32 @@ static lv_obj_t *s_fan_icon;
 static lv_obj_t *s_fan_sub;
 static lv_obj_t *s_fan_dot;
 static uint32_t s_seq;
+static deck_id_t s_id_light;
+static deck_id_t s_id_fan;
+static deck_id_t s_id_climate;
 
 static void poll_room(void);
 
 static void on_light(lv_event_t *e)
 {
     (void)e;
-    deck_toggle_lights();
+    (void)deck_action(s_id_light, DECK_ACT_TOGGLE_ON, NULL);
+    poll_room();
 }
 
 static void on_fan(lv_event_t *e)
 {
     (void)e;
-    deck_toggle_fan();
+    (void)deck_action(s_id_fan, DECK_ACT_TOGGLE_ON, NULL);
+    poll_room();
 }
 
 static void on_temp(lv_event_t *e)
 {
     int delta = (int)(intptr_t)lv_event_get_user_data(e);
-    deck_set_target_c(delta);
+    deck_act_arg_t arg = { .i = delta };
+    (void)deck_action(s_id_climate, DECK_ACT_NUDGE_TARGET, &arg);
+    poll_room();
 }
 
 static lv_obj_t *device_card(lv_obj_t *grid, const lv_image_dsc_t *src, const char *title,
@@ -103,6 +110,9 @@ static void enter_room(lv_obj_t *root)
     lv_obj_t *row;
     lv_obj_t *mid;
 
+    s_id_light = deck_create(DECK_TYPE_LIGHT, "Desk light");
+    s_id_fan = deck_create(DECK_TYPE_FAN, "Air flow");
+    s_id_climate = deck_create(DECK_TYPE_CLIMATE, "Climate");
     ui_title_bar(root, "ROOM CONTROLS", "My room");
 
     climate = lv_obj_create(root);
@@ -198,24 +208,40 @@ static void poll_room(void)
     deck_snapshot_t snap;
     char buf[24];
 
+    const deck_obj_t *light;
+    const deck_obj_t *fan;
+    const deck_obj_t *cl;
+
     deck_get(&snap);
     if (s_temp == NULL || snap.seq == s_seq) {
         return;
     }
     s_seq = snap.seq;
-    snprintf(buf, sizeof(buf), "%d°", snap.temp_c);
+    cl = deck_snap_type(&snap, DECK_TYPE_CLIMATE);
+    light = deck_snap_type(&snap, DECK_TYPE_LIGHT);
+    fan = deck_snap_type(&snap, DECK_TYPE_FAN);
+    snprintf(buf, sizeof(buf), "%d°", cl != NULL ? cl->attr.climate.temp_c : 0);
     lv_label_set_text(s_temp, buf);
-    snprintf(buf, sizeof(buf), "%d°C", snap.target_c);
+    snprintf(buf, sizeof(buf), "%d°C", cl != NULL ? cl->attr.climate.target_c : 0);
     lv_label_set_text(s_target, buf);
-    paint_device(s_light_icon, s_light_dot, snap.lights);
-    paint_device(s_fan_icon, s_fan_dot, snap.fan);
-    if (snap.lights) {
-        snprintf(buf, sizeof(buf), "%u%% brightness", snap.brightness);
-        lv_label_set_text(s_light_sub, buf);
-    } else {
-        lv_label_set_text(s_light_sub, "Off");
+    if (light != NULL) {
+        paint_device(s_light_icon, s_light_dot, light->attr.light.on);
+        if (light->attr.light.on) {
+            snprintf(buf, sizeof(buf), "%u%% brightness", light->attr.light.brightness_pct);
+            lv_label_set_text(s_light_sub, buf);
+        } else {
+            lv_label_set_text(s_light_sub, "Off");
+        }
     }
-    lv_label_set_text(s_fan_sub, snap.fan ? "Speed 2" : "Off");
+    if (fan != NULL) {
+        paint_device(s_fan_icon, s_fan_dot, fan->attr.fan.on);
+        if (fan->attr.fan.on) {
+            snprintf(buf, sizeof(buf), "Speed %u", fan->attr.fan.speed);
+            lv_label_set_text(s_fan_sub, buf);
+        } else {
+            lv_label_set_text(s_fan_sub, "Off");
+        }
+    }
 }
 
 static void exit_room(void)

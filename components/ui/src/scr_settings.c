@@ -10,13 +10,16 @@ static lv_obj_t *s_bright_lab;
 static lv_obj_t *s_slider;
 static lv_obj_t *s_wifi_sub;
 static uint32_t s_seq;
+static deck_id_t s_id_panel;
 
 static void poll_settings(void);
 
 static void on_bright(lv_event_t *e)
 {
     int32_t v = lv_slider_get_value(lv_event_get_target_obj(e));
-    deck_set_brightness((uint8_t)v);
+    deck_act_arg_t arg = { .u8 = (uint8_t)v };
+    (void)deck_action(s_id_panel, DECK_ACT_SET_BACKLIGHT, &arg);
+    poll_settings();
 }
 
 static lv_obj_t *setting_row(lv_obj_t *list, const lv_image_dsc_t *src, const char *title,
@@ -71,8 +74,11 @@ static void enter_settings(lv_obj_t *root)
     lv_obj_t *icon;
     lv_obj_t *txt;
     deck_snapshot_t snap;
+    const deck_obj_t *panel;
 
+    s_id_panel = deck_create(DECK_TYPE_PANEL, "Panel");
     deck_get(&snap);
+    panel = deck_snap_type(&snap, DECK_TYPE_PANEL);
     ui_title_bar(root, "PANEL CONTROLS", "Settings");
 
     list = lv_obj_create(root);
@@ -121,7 +127,8 @@ static void enter_settings(lv_obj_t *root)
     lv_obj_set_width(s_slider, lv_pct(100));
     lv_obj_set_style_margin_top(s_slider, 16, 0);
     lv_slider_set_range(s_slider, 20, 100);
-    lv_slider_set_value(s_slider, (int32_t)snap.brightness, LV_ANIM_OFF);
+    lv_slider_set_value(s_slider, (int32_t)(panel != NULL ? panel->attr.panel.backlight_pct : 80),
+            LV_ANIM_OFF);
     lv_obj_set_style_bg_color(s_slider, ui_col(0x45483F), LV_PART_MAIN);
     lv_obj_set_style_bg_color(s_slider, ui_col(COL_LIME), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(s_slider, ui_col(COL_FACE), LV_PART_KNOB);
@@ -129,8 +136,10 @@ static void enter_settings(lv_obj_t *root)
     lv_obj_set_style_border_color(s_slider, ui_col(COL_LIME), LV_PART_KNOB);
     lv_obj_add_event_cb(s_slider, on_bright, LV_EVENT_VALUE_CHANGED, NULL);
 
-    setting_row(list, &ui_ico_wifi, "Wi-Fi", snap.wifi_ssid, snap.wifi_on ? "Connected" : "Off",
-                &s_wifi_sub);
+    setting_row(list, &ui_ico_wifi, "Wi-Fi",
+            panel != NULL ? panel->attr.panel.wifi_ssid : "",
+            (panel != NULL && panel->attr.panel.wifi_on) ? "Connected" : "Off",
+            &s_wifi_sub);
     setting_row(list, &ui_ico_moon, "Sleep display", "After 10 minutes", NULL, NULL);
     setting_row(list, &ui_ico_settings, "Panel info", "ESP32-S3 · v1.0", NULL, NULL);
 
@@ -143,18 +152,21 @@ static void poll_settings(void)
     deck_snapshot_t snap;
     char buf[8];
 
+    const deck_obj_t *panel;
+
     deck_get(&snap);
-    if (s_bright_lab == NULL || snap.seq == s_seq) {
+    panel = deck_snap_type(&snap, DECK_TYPE_PANEL);
+    if (s_bright_lab == NULL || panel == NULL || snap.seq == s_seq) {
         return;
     }
     s_seq = snap.seq;
-    snprintf(buf, sizeof(buf), "%u%%", snap.brightness);
+    snprintf(buf, sizeof(buf), "%u%%", panel->attr.panel.backlight_pct);
     lv_label_set_text(s_bright_lab, buf);
     if (s_wifi_sub != NULL) {
-        lv_label_set_text(s_wifi_sub, snap.wifi_ssid);
+        lv_label_set_text(s_wifi_sub, panel->attr.panel.wifi_ssid);
     }
     if (lv_slider_is_dragged(s_slider) == false) {
-        lv_slider_set_value(s_slider, (int32_t)snap.brightness, LV_ANIM_OFF);
+        lv_slider_set_value(s_slider, (int32_t)panel->attr.panel.backlight_pct, LV_ANIM_OFF);
     }
 }
 

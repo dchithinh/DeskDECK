@@ -7,13 +7,12 @@
 #include <stddef.h>
 #include <stdio.h>
 
-typedef void (*tile_cmd_t)(void);
-
 typedef struct {
     const char *title;
     const lv_image_dsc_t *ico;
     sm_event_t event;
-    tile_cmd_t cmd;
+    deck_type_t type;
+    deck_act_t act;
     bool light_dot;
     bool fan_dot;
     bool outline;
@@ -21,26 +20,26 @@ typedef struct {
 } ui_tile_desc_t;
 
 static const ui_tile_desc_t s_page0[] = {
-    { "Focus", &ui_ico_focus, EVENT_OPEN_FOCUS, NULL, false, false, false, true },
-    { "My room", &ui_ico_home, EVENT_OPEN_ROOM, NULL, false, false, false, false },
-    { "Sounds", &ui_ico_music, EVENT_OPEN_MUSIC, NULL, false, false, false, false },
-    { "Settings", &ui_ico_settings, EVENT_OPEN_SETTINGS, NULL, false, false, false, false },
-    { "Timer", &ui_ico_clock, EVENT_OPEN_FOCUS, NULL, false, false, false, false },
-    { "Evening", &ui_ico_moon, EVENT_NONE, deck_apply_evening, false, false, false, false },
+    { "Focus", &ui_ico_focus, EVENT_OPEN_FOCUS, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, true },
+    { "My room", &ui_ico_home, EVENT_OPEN_ROOM, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
+    { "Sounds", &ui_ico_music, EVENT_OPEN_MUSIC, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
+    { "Settings", &ui_ico_settings, EVENT_OPEN_SETTINGS, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
+    { "Timer", &ui_ico_clock, EVENT_OPEN_FOCUS, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
+    { "Evening", &ui_ico_moon, EVENT_NONE, DECK_TYPE_PANEL, DECK_ACT_EVENING, false, false, false, false },
 };
 
 static const ui_tile_desc_t s_page1[] = {
-    { "Weather", &ui_ico_sun, EVENT_OPEN_ROOM, NULL, false, false, false, false },
-    { "Desk light", &ui_ico_bulb, EVENT_NONE, deck_toggle_lights, true, false, false, false },
-    { "Air flow", &ui_ico_fan, EVENT_NONE, deck_toggle_fan, false, true, false, false },
-    { "Climate", &ui_ico_thermometer, EVENT_OPEN_ROOM, NULL, false, false, false, false },
-    { "Radio", &ui_ico_play, EVENT_OPEN_MUSIC, NULL, false, false, false, false },
-    { "Scenes", &ui_ico_spark, EVENT_OPEN_ADD, NULL, false, false, false, false },
+    { "Weather", &ui_ico_sun, EVENT_OPEN_ROOM, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
+    { "Desk light", &ui_ico_bulb, EVENT_NONE, DECK_TYPE_LIGHT, DECK_ACT_TOGGLE_ON, true, false, false, false },
+    { "Air flow", &ui_ico_fan, EVENT_NONE, DECK_TYPE_FAN, DECK_ACT_TOGGLE_ON, false, true, false, false },
+    { "Climate", &ui_ico_thermometer, EVENT_OPEN_ROOM, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
+    { "Radio", &ui_ico_play, EVENT_OPEN_MUSIC, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
+    { "Scenes", &ui_ico_spark, EVENT_OPEN_ADD, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
 };
 
 static const ui_tile_desc_t s_page2[] = {
-    { "Display", &ui_ico_sun, EVENT_OPEN_SETTINGS, NULL, false, false, false, false },
-    { "Tasks", &ui_ico_check, EVENT_OPEN_FOCUS, NULL, false, false, false, false },
+    { "Display", &ui_ico_sun, EVENT_OPEN_SETTINGS, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
+    { "Tasks", &ui_ico_check, EVENT_OPEN_FOCUS, DECK_TYPE_NONE, DECK_ACT_NONE, false, false, false, false },
 };
 
 static lv_obj_t *s_greet;
@@ -58,8 +57,16 @@ static void on_tile(lv_event_t *e)
     if (d == NULL) {
         return;
     }
-    if (d->cmd != NULL) {
-        d->cmd();
+    if (d->act != DECK_ACT_NONE && d->type != DECK_TYPE_NONE) {
+        const char *nm = d->title;
+        deck_id_t id;
+
+        if (d->type == DECK_TYPE_PANEL) {
+            nm = "Panel";
+        }
+        id = deck_create(d->type, nm);
+        (void)deck_action(id, d->act, NULL);
+        poll_home();
     }
     if (d->event != EVENT_NONE) {
         ui_sm_post(d->event);
@@ -172,6 +179,10 @@ static void enter_home(lv_obj_t *root)
 
     s_light_dot = NULL;
     s_fan_dot = NULL;
+    (void)deck_create(DECK_TYPE_PANEL, "Panel");
+    (void)deck_create(DECK_TYPE_WEATHER, "Weather");
+    (void)deck_create(DECK_TYPE_LIGHT, "Desk light");
+    (void)deck_create(DECK_TYPE_FAN, "Air flow");
     deck_get(&snap);
 
     welcome = lv_obj_create(root);
@@ -188,7 +199,11 @@ static void enter_home(lv_obj_t *root)
         ui_strip(left);
         lv_obj_set_size(left, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(left, LV_FLEX_FLOW_COLUMN);
-        s_greet = ui_label(left, snap.greeting, &ui_font_dm_16, COL_MUTED);
+        {
+            const deck_obj_t *panel = deck_snap_type(&snap, DECK_TYPE_PANEL);
+            s_greet = ui_label(left, panel != NULL ? panel->attr.panel.greeting : "",
+                    &ui_font_dm_16, COL_MUTED);
+        }
         lv_obj_set_style_text_letter_space(s_greet, 2, 0);
         {
             lv_obj_t *title = ui_label(left, "DeskDeck", &ui_font_sg_27, COL_INK);
@@ -208,7 +223,10 @@ static void enter_home(lv_obj_t *root)
     lv_obj_set_flex_align(chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(chip, 7, 0);
     ui_icon(chip, &ui_ico_sun, 20, COL_LIME);
-    snprintf(buf, sizeof(buf), "%d°", snap.weather_c);
+    {
+        const deck_obj_t *wx = deck_snap_type(&snap, DECK_TYPE_WEATHER);
+        snprintf(buf, sizeof(buf), "%d°", wx != NULL ? wx->attr.weather.temp_c : 0);
+    }
     s_weather = ui_label(chip, buf, &ui_font_sg_16, COL_INK);
 
     carousel = lv_obj_create(root);
@@ -244,10 +262,16 @@ static void poll_home(void)
     }
     s_seq = snap.seq;
     {
+        const deck_obj_t *panel = deck_snap_type(&snap, DECK_TYPE_PANEL);
+        const deck_obj_t *wx = deck_snap_type(&snap, DECK_TYPE_WEATHER);
+        const deck_obj_t *light = deck_snap_type(&snap, DECK_TYPE_LIGHT);
+        const deck_obj_t *fan = deck_snap_type(&snap, DECK_TYPE_FAN);
         char greet[DECK_GREET_LEN];
         size_t i;
-        for (i = 0; snap.greeting[i] != '\0' && i + 1 < sizeof(greet); i++) {
-            char c = snap.greeting[i];
+        const char *src = panel != NULL ? panel->attr.panel.greeting : "";
+
+        for (i = 0; src[i] != '\0' && i + 1 < sizeof(greet); i++) {
+            char c = src[i];
             if (c >= 'a' && c <= 'z') {
                 c = (char)(c - 'a' + 'A');
             }
@@ -255,14 +279,14 @@ static void poll_home(void)
         }
         greet[i] = '\0';
         lv_label_set_text(s_greet, greet);
-    }
-    snprintf(buf, sizeof(buf), "%d°", snap.weather_c);
-    lv_label_set_text(s_weather, buf);
-    if (s_light_dot != NULL) {
-        lv_obj_set_style_bg_color(s_light_dot, ui_col(snap.lights ? COL_LIME : 0x55584F), 0);
-    }
-    if (s_fan_dot != NULL) {
-        lv_obj_set_style_bg_color(s_fan_dot, ui_col(snap.fan ? COL_LIME : 0x55584F), 0);
+        snprintf(buf, sizeof(buf), "%d°", wx != NULL ? wx->attr.weather.temp_c : 0);
+        lv_label_set_text(s_weather, buf);
+        if (s_light_dot != NULL && light != NULL) {
+            lv_obj_set_style_bg_color(s_light_dot, ui_col(light->attr.light.on ? COL_LIME : 0x55584F), 0);
+        }
+        if (s_fan_dot != NULL && fan != NULL) {
+            lv_obj_set_style_bg_color(s_fan_dot, ui_col(fan->attr.fan.on ? COL_LIME : 0x55584F), 0);
+        }
     }
 }
 
