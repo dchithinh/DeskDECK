@@ -1,0 +1,108 @@
+cmake_minimum_required(VERSION 3.16)
+project(deskdeck_sim C CXX)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
+set(DESKDECK_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
+set(LVGL_DIR ${DESKDECK_ROOT}/managed_components/lvgl__lvgl)
+set(LV_CONF_OUT ${CMAKE_CURRENT_BINARY_DIR}/lv_conf.h)
+
+file(READ ${LVGL_DIR}/lv_conf_template.h LV_CONF)
+string(REPLACE "#if 0 /* Set this to \"1\" to enable content */" "#if 1"
+       LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_USE_STDLIB_MALLOC LV_STDLIB_BUILTIN"
+       "#define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB" LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_USE_STDLIB_STRING LV_STDLIB_BUILTIN"
+       "#define LV_USE_STDLIB_STRING LV_STDLIB_CLIB" LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_USE_STDLIB_SPRINTF LV_STDLIB_BUILTIN"
+       "#define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB" LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_DEF_REFR_PERIOD 33" "#define LV_DEF_REFR_PERIOD 16"
+       LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_FONT_MONTSERRAT_16 0" "#define LV_FONT_MONTSERRAT_16 1"
+       LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_FONT_MONTSERRAT_20 0" "#define LV_FONT_MONTSERRAT_20 1"
+       LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_FONT_MONTSERRAT_28 0" "#define LV_FONT_MONTSERRAT_28 1"
+       LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_FONT_MONTSERRAT_48 0" "#define LV_FONT_MONTSERRAT_48 1"
+       LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_USE_SDL 0" "#define LV_USE_SDL 1" LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_SDL_ACCELERATED 1" "#define LV_SDL_ACCELERATED 0"
+       LV_CONF "${LV_CONF}")
+file(WRITE ${LV_CONF_OUT} "${LV_CONF}")
+
+set(LV_BUILD_CONF_PATH ${LV_CONF_OUT} CACHE PATH "" FORCE)
+set(CONFIG_LV_USE_SDL ON CACHE BOOL "" FORCE)
+set(CONFIG_LV_BUILD_DEMOS OFF CACHE BOOL "" FORCE)
+set(CONFIG_LV_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(CONFIG_LV_USE_THORVG OFF CACHE BOOL "" FORCE)
+set(CONFIG_LV_USE_THORVG_INTERNAL OFF CACHE BOOL "" FORCE)
+set(LV_FETCH_DEPENDENCIES ON CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+set(SDL_STATIC ON CACHE BOOL "" FORCE)
+set(SDL_TEST OFF CACHE BOOL "" FORCE)
+set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+set(SDL_X11 OFF CACHE BOOL "" FORCE)
+set(SDL_WAYLAND OFF CACHE BOOL "" FORCE)
+set(SDL_KMSDRM OFF CACHE BOOL "" FORCE)
+set(SDL_OPENGLES OFF CACHE BOOL "" FORCE)
+
+add_subdirectory(${LVGL_DIR} ${CMAKE_CURRENT_BINARY_DIR}/lvgl)
+
+add_executable(deskdeck_sim
+    main.c
+    board_host.c
+    hw_host.c
+    ${DESKDECK_ROOT}/components/deck/src/deck.c
+    ${DESKDECK_ROOT}/components/ui/src/ui.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_theme.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_dm_11.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_dm_14.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_dm_16.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_dm_18.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_12.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_16.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_22.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_27.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_48.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_icons.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_chrome.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_widgets.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_sm.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_scr_table.c
+    ${DESKDECK_ROOT}/components/ui/src/scr_home.c
+    ${DESKDECK_ROOT}/components/ui/src/scr_focus.c
+    ${DESKDECK_ROOT}/components/ui/src/scr_room.c
+    ${DESKDECK_ROOT}/components/ui/src/scr_music.c
+    ${DESKDECK_ROOT}/components/ui/src/scr_settings.c
+    ${DESKDECK_ROOT}/components/ui/src/scr_add.c
+)
+
+target_include_directories(deskdeck_sim PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/ui/include
+    ${DESKDECK_ROOT}/components/ui/src
+)
+
+target_compile_definitions(deskdeck_sim PRIVATE
+    UI_SIM=1
+    SDL_MAIN_HANDLED=1
+)
+
+target_link_libraries(deskdeck_sim PRIVATE lvgl::lvgl)
+
+if(TARGET SDL2::SDL2-static)
+    target_link_libraries(deskdeck_sim PRIVATE SDL2::SDL2-static)
+elseif(TARGET SDL2::SDL2)
+    target_link_libraries(deskdeck_sim PRIVATE SDL2::SDL2)
+endif()
+
+if(MINGW)
+    target_link_libraries(deskdeck_sim PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
+    target_link_options(deskdeck_sim PRIVATE -mwindows)
+endif()

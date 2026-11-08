@@ -15,6 +15,36 @@ Display bring-up is **Board**. All `lv_*` from a non-LVGL task must take `board_
 
 Boot: `board_init` → `board_display_start` → `hw_init` → `deck_init` → `ui_init`.
 
+## PC simulator
+
+Same UI sources run on the PC in a 480×480 SDL window so you can click through screens without flashing.
+
+From the repo root (MinGW `gcc` on PATH):
+
+```powershell
+.\sim\run.ps1
+```
+
+Or configure once and rebuild:
+
+```powershell
+cmake -S sim -B sim/build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+cmake --build sim/build
+.\sim\build\deskdeck_sim.exe
+```
+
+The first configure fetches SDL2. Host stubs live in `sim/`; they do not replace the ESP-IDF board/HAL.
+
+## Figma Make (browser)
+
+The React source in `figma/src/App.tsx` is the layout reference. Run it beside the LVGL window:
+
+```powershell
+.\figma\run.ps1
+```
+
+Then open http://localhost:8443
+
 ## FSM (flat)
 
 Navigation is a **UML 2.5 flat FSM**: one region, sibling leaves, no outer box.
@@ -58,4 +88,4 @@ Status bar is **chrome**: created once in `boot_ui`, not destroyed on screen cha
 | Lime | `#D6F66F` |
 | Lime ink | `#20231B` |
 
-Type on device is Montserrat (LVGL built-in). Figma uses Space Grotesk / DM Sans; sizes map to 14 / 16 / 20 / 28 / 48.
+Type is converted from Figma: **Space Grotesk** (titles, clock, climate) and **DM Sans** (labels, eyebrows). Icons are the Figma stroke SVGs rasterized at 60px and tinted.

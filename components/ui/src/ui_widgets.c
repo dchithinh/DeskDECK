@@ -115,8 +115,11 @@ lv_obj_t *ui_title_bar(lv_obj_t *parent, const char *eyebrow, const char *title)
     lv_obj_set_height(mid, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(mid, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(mid, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ui_label(mid, eyebrow, &lv_font_montserrat_14, COL_MUTED);
-    ui_label(mid, title, &lv_font_montserrat_20, COL_INK);
+    {
+        lv_obj_t *eye = ui_label(mid, eyebrow, &ui_font_dm_11, COL_MUTED);
+        lv_obj_set_style_text_letter_space(eye, 1, 0);
+        ui_label(mid, title, &ui_font_sg_22, COL_INK);
+    }
 
     spacer = lv_obj_create(bar);
     ui_strip(spacer);

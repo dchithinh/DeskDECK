@@ -8,7 +8,8 @@
 
 static lv_obj_t *s_arc;
 static lv_obj_t *s_status;
-static lv_obj_t *s_time;
+static lv_obj_t *s_min;
+static lv_obj_t *s_sec;
 static lv_obj_t *s_start_ico;
 static lv_obj_t *s_start_lab;
 static lv_obj_t *s_p15;
@@ -60,7 +61,7 @@ static lv_obj_t *preset_btn(lv_obj_t *row, const char *txt, uint8_t min)
     lv_obj_set_style_radius(btn, 99, 0);
     lv_obj_set_style_border_width(btn, 1, 0);
     lv_obj_set_style_border_color(btn, ui_col(COL_LINE), 0);
-    lab = ui_label(btn, txt, &lv_font_montserrat_14, COL_MUTED);
+    lab = ui_label(btn, txt, &ui_font_dm_11, COL_MUTED);
     lv_obj_center(lab);
     lv_obj_add_event_cb(btn, on_preset, LV_EVENT_SHORT_CLICKED, (void *)(uintptr_t)min);
     return btn;
@@ -79,12 +80,12 @@ static void enter_focus(lv_obj_t *root)
     wrap = lv_obj_create(root);
     ui_strip(wrap);
     lv_obj_set_width(wrap, lv_pct(100));
-    lv_obj_set_height(wrap, 220);
+    lv_obj_set_height(wrap, 244);
     lv_obj_set_flex_flow(wrap, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(wrap, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
     s_arc = lv_arc_create(wrap);
-    lv_obj_set_size(s_arc, 200, 200);
+    lv_obj_set_size(s_arc, 220, 220);
     lv_arc_set_rotation(s_arc, 270);
     lv_arc_set_bg_angles(s_arc, 0, 360);
     lv_arc_set_range(s_arc, 0, 360);
@@ -97,13 +98,26 @@ static void enter_focus(lv_obj_t *root)
 
     face = lv_obj_create(s_arc);
     ui_strip(face);
-    lv_obj_set_size(face, 150, 150);
+    lv_obj_set_size(face, 168, 168);
     lv_obj_center(face);
     lv_obj_set_flex_flow(face, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(face, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    s_status = ui_label(face, "Ready when you are", &lv_font_montserrat_14, COL_MUTED);
-    s_time = ui_label(face, "25:00", &lv_font_montserrat_28, COL_INK);
-    ui_label(face, "SESSION 01 OF 04", &lv_font_montserrat_14, 0x686C62);
+    s_status = ui_label(face, "Ready when you are", &ui_font_dm_11, COL_MUTED);
+    {
+        lv_obj_t *clock = lv_obj_create(face);
+        ui_strip(clock);
+        lv_obj_set_size(clock, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(clock, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(clock, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(clock, 2, 0);
+        s_min = ui_label(clock, "25", &ui_font_sg_48, COL_INK);
+        ui_label(clock, ":", &ui_font_sg_48, COL_LIME);
+        s_sec = ui_label(clock, "00", &ui_font_sg_48, COL_INK);
+    }
+    {
+        lv_obj_t *ses = ui_label(face, "SESSION 01 OF 04", &ui_font_dm_11, 0x686C62);
+        lv_obj_set_style_text_letter_space(ses, 1, 0);
+    }
 
     presets = lv_obj_create(root);
     ui_strip(presets);
@@ -125,7 +139,12 @@ static void enter_focus(lv_obj_t *root)
     lv_obj_set_flex_align(actions, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(actions, 15, 0);
 
-    (void)ui_icon_btn(actions, &ui_ico_clock, on_reset, NULL);
+    {
+        lv_obj_t *reset = ui_icon_btn(actions, &ui_ico_clock, on_reset, NULL);
+        lv_obj_set_size(reset, 45, 45);
+        lv_obj_set_style_radius(reset, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_image_recolor(lv_obj_get_child(reset, 0), ui_col(COL_MUTED), 0);
+    }
 
     start = lv_button_create(actions);
     ui_strip(start);
@@ -138,10 +157,15 @@ static void enter_focus(lv_obj_t *root)
     lv_obj_set_flex_align(start, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(start, 8, 0);
     s_start_ico = ui_icon(start, &ui_ico_play, 28, COL_LIME_INK);
-    s_start_lab = ui_label(start, "Start", &lv_font_montserrat_16, COL_LIME_INK);
+    s_start_lab = ui_label(start, "Start", &ui_font_dm_14, COL_LIME_INK);
     lv_obj_add_event_cb(start, on_toggle, LV_EVENT_SHORT_CLICKED, NULL);
 
-    (void)ui_icon_btn(actions, &ui_ico_chevron, on_skip, NULL);
+    {
+        lv_obj_t *skip = ui_icon_btn(actions, &ui_ico_chevron, on_skip, NULL);
+        lv_obj_set_size(skip, 45, 45);
+        lv_obj_set_style_radius(skip, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_image_recolor(lv_obj_get_child(skip, 0), ui_col(COL_MUTED), 0);
+    }
 
     s_seq = 0;
     poll_focus();
@@ -157,12 +181,14 @@ static void poll_focus(void)
     const lv_image_dsc_t *ico;
 
     deck_get(&snap);
-    if (s_time == NULL || snap.seq == s_seq) {
+    if (s_min == NULL || snap.seq == s_seq) {
         return;
     }
     s_seq = snap.seq;
-    snprintf(buf, sizeof(buf), "%02u:%02u", snap.focus_remain_s / 60, snap.focus_remain_s % 60);
-    lv_label_set_text(s_time, buf);
+    snprintf(buf, sizeof(buf), "%02u", snap.focus_remain_s / 60);
+    lv_label_set_text(s_min, buf);
+    snprintf(buf, sizeof(buf), "%02u", snap.focus_remain_s % 60);
+    lv_label_set_text(s_sec, buf);
     if (snap.focus_len_s == 0) {
         ang = 0;
     } else {
@@ -195,7 +221,8 @@ static void exit_focus(void)
     deck_focus_pause();
     s_arc = NULL;
     s_status = NULL;
-    s_time = NULL;
+    s_min = NULL;
+    s_sec = NULL;
     s_start_ico = NULL;
     s_start_lab = NULL;
     s_p15 = NULL;

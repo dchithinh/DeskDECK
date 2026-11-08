@@ -49,15 +49,15 @@ static lv_obj_t *setting_row(lv_obj_t *list, const lv_image_dsc_t *src, const ch
     lv_obj_set_flex_grow(txt, 1);
     lv_obj_set_height(txt, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
-    ui_label(txt, title, &lv_font_montserrat_16, COL_INK);
+    ui_label(txt, title, &ui_font_sg_16, COL_INK);
     {
-        lv_obj_t *s = ui_label(txt, sub, &lv_font_montserrat_14, COL_MUTED);
+        lv_obj_t *s = ui_label(txt, sub, &ui_font_dm_14, COL_MUTED);
         if (sub_out != NULL) {
             *sub_out = s;
         }
     }
     if (trail != NULL) {
-        ui_label(row, trail, &lv_font_montserrat_14, COL_LIME);
+        ui_label(row, trail, &ui_font_dm_14, COL_LIME);
     }
     ui_icon(row, &ui_ico_chevron, 20, COL_MUTED);
     return row;
@@ -113,9 +113,9 @@ static void enter_settings(lv_obj_t *root)
     lv_obj_set_flex_grow(txt, 1);
     lv_obj_set_height(txt, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
-    ui_label(txt, "Brightness", &lv_font_montserrat_16, COL_INK);
-    ui_label(txt, "Display intensity", &lv_font_montserrat_14, COL_MUTED);
-    s_bright_lab = ui_label(head, "80%", &lv_font_montserrat_16, COL_LIME);
+    ui_label(txt, "Brightness", &ui_font_sg_16, COL_INK);
+    ui_label(txt, "Display intensity", &ui_font_dm_14, COL_MUTED);
+    s_bright_lab = ui_label(head, "80%", &ui_font_sg_16, COL_LIME);
 
     s_slider = lv_slider_create(range);
     lv_obj_set_width(s_slider, lv_pct(100));

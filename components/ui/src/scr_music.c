@@ -75,9 +75,9 @@ static void enter_music(lv_obj_t *root)
         lv_obj_set_height(info, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(info, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(info, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        ui_label(info, "DESK RADIO", &lv_font_montserrat_14, COL_LIME);
-        s_track = ui_label(info, "Slow Sunday", &lv_font_montserrat_20, COL_INK);
-        s_artist = ui_label(info, "Lo-Fi Fruits Music", &lv_font_montserrat_14, COL_MUTED);
+        ui_label(info, "DESK RADIO", &ui_font_dm_11, COL_LIME);
+        s_track = ui_label(info, "Slow Sunday", &ui_font_sg_22, COL_INK);
+        s_artist = ui_label(info, "Lo-Fi Fruits Music", &ui_font_dm_14, COL_MUTED);
     }
 
     prog = lv_obj_create(root);
@@ -100,8 +100,8 @@ static void enter_music(lv_obj_t *root)
     lv_obj_set_size(times, 340, 18);
     lv_obj_set_flex_flow(times, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(times, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    s_t0 = ui_label(times, "1:42", &lv_font_montserrat_14, 0x676B61);
-    s_t1 = ui_label(times, "3:18", &lv_font_montserrat_14, 0x676B61);
+    s_t0 = ui_label(times, "1:42", &ui_font_dm_11, 0x676B61);
+    s_t1 = ui_label(times, "3:18", &ui_font_dm_11, 0x676B61);
 
     ctrl = lv_obj_create(root);
     ui_strip(ctrl);
@@ -111,7 +111,13 @@ static void enter_music(lv_obj_t *root)
     lv_obj_set_flex_flow(ctrl, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(ctrl, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(ctrl, 21, 0);
-    (void)ui_icon_btn(ctrl, &ui_ico_back, on_skip, (void *)(intptr_t)-1);
+    {
+        lv_obj_t *prev = ui_icon_btn(ctrl, &ui_ico_back, on_skip, (void *)(intptr_t)-1);
+        lv_obj_set_size(prev, 42, 42);
+        lv_obj_set_style_radius(prev, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(prev, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(prev, 0, 0);
+    }
 
     main_btn = lv_button_create(ctrl);
     ui_strip(main_btn);
@@ -123,7 +129,13 @@ static void enter_music(lv_obj_t *root)
     s_play = ui_icon(main_btn, &ui_ico_play, 31, COL_LIME_INK);
     lv_obj_center(s_play);
     lv_obj_add_event_cb(main_btn, on_play, LV_EVENT_SHORT_CLICKED, NULL);
-    (void)ui_icon_btn(ctrl, &ui_ico_chevron, on_skip, (void *)(intptr_t)1);
+    {
+        lv_obj_t *next = ui_icon_btn(ctrl, &ui_ico_chevron, on_skip, (void *)(intptr_t)1);
+        lv_obj_set_size(next, 42, 42);
+        lv_obj_set_style_radius(next, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(next, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(next, 0, 0);
+    }
 
     s_seq = 0;
     poll_music();

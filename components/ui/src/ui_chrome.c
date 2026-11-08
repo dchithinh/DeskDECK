@@ -9,6 +9,7 @@ static lv_obj_t *s_content;
 static lv_obj_t *s_clock;
 static lv_obj_t *s_wifi;
 static lv_obj_t *s_batt;
+static lv_obj_t *s_batt_fill;
 static uint32_t s_seq;
 
 lv_obj_t *ui_content(void)
@@ -42,15 +43,30 @@ void ui_chrome_create(void)
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
-    s_clock = ui_label(bar, "--:--", &lv_font_montserrat_14, COL_INK);
+    s_clock = ui_label(bar, "--:--", &ui_font_sg_12, COL_INK);
+    lv_obj_set_style_text_letter_space(s_clock, 1, 0);
 
     right = lv_obj_create(bar);
     ui_strip(right);
     lv_obj_set_size(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(right, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(right, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(right, 8, 0);
-    s_wifi = ui_icon(right, &ui_ico_wifi, 17, COL_MUTED);
-    s_batt = ui_label(right, "75%", &lv_font_montserrat_14, COL_LIME);
+    s_wifi = ui_icon(right, &ui_ico_wifi, 17, COL_INK);
+    s_batt = lv_obj_create(right);
+    ui_strip(s_batt);
+    lv_obj_set_size(s_batt, 20, 10);
+    lv_obj_set_style_border_width(s_batt, 2, 0);
+    lv_obj_set_style_border_color(s_batt, ui_col(COL_INK), 0);
+    lv_obj_set_style_radius(s_batt, 3, 0);
+    lv_obj_set_style_pad_all(s_batt, 1, 0);
+    s_batt_fill = lv_obj_create(s_batt);
+    ui_strip(s_batt_fill);
+    lv_obj_set_size(s_batt_fill, 12, 4);
+    lv_obj_set_style_bg_opa(s_batt_fill, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(s_batt_fill, ui_col(COL_LIME), 0);
+    lv_obj_set_style_radius(s_batt_fill, 1, 0);
+    lv_obj_align(s_batt_fill, LV_ALIGN_LEFT_MID, 0, 0);
 
     s_content = lv_obj_create(scr);
     ui_strip(s_content);
@@ -80,7 +96,12 @@ void ui_chrome_paint(void)
     s_seq = snap.seq;
     snprintf(buf, sizeof(buf), "%02u:%02u", snap.hour, snap.minute);
     lv_label_set_text(s_clock, buf);
-    lv_obj_set_style_image_recolor(s_wifi, ui_col(snap.wifi_on ? COL_LIME : COL_MUTED), 0);
-    snprintf(buf, sizeof(buf), "%u%%", snap.battery_pct);
-    lv_label_set_text(s_batt, buf);
+    lv_obj_set_style_image_recolor(s_wifi, ui_col(snap.wifi_on ? COL_INK : COL_MUTED), 0);
+    if (s_batt_fill != NULL) {
+        int32_t w = (int32_t)((14u * snap.battery_pct) / 100u);
+        if (w < 2) {
+            w = 2;
+        }
+        lv_obj_set_width(s_batt_fill, w);
+    }
 }

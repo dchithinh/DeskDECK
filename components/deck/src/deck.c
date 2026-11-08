@@ -13,6 +13,21 @@ static void bump(void)
     s_snap.seq++;
 }
 
+static void deck_localtime(time_t now, struct tm *out)
+{
+#ifdef _WIN32
+    struct tm *tmp = localtime(&now);
+
+    if (tmp != NULL) {
+        *out = *tmp;
+    } else {
+        memset(out, 0, sizeof(*out));
+    }
+#else
+    localtime_r(&now, out);
+#endif
+}
+
 static void fill_clock(void)
 {
     time_t now;
@@ -21,7 +36,7 @@ static void fill_clock(void)
     if (!hw_clock_get(&now)) {
         now = time(NULL);
     }
-    localtime_r(&now, &tmv);
+    deck_localtime(now, &tmv);
     s_snap.hour = (uint8_t)tmv.tm_hour;
     s_snap.minute = (uint8_t)tmv.tm_min;
     if (tmv.tm_hour < 12) {

@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 
-const SIZE = 48;
+const SIZE = 60;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUT_H = join(ROOT, "components", "ui", "src", "ui_icons.h");
 const OUT_C = join(ROOT, "components", "ui", "src", "ui_icons.c");

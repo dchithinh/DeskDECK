@@ -2,6 +2,7 @@
 #define UI_THEME_H
 
 #include "lvgl.h"
+#include "ui_fonts.h"
 
 #define COL_BG 0x1C1E1A
 #define COL_INK 0xF5F6F2

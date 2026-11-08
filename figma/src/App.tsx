@@ -152,6 +152,8 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [brightness, setBrightness] = useState(74);
   const carousel = useRef<HTMLDivElement>(null);
+  const dragStart = useRef<{ x: number; scrollLeft: number } | null>(null);
+  const didDrag = useRef(false);
 
   useEffect(() => {
     const clock = window.setInterval(() => setNow(new Date()), 1000);
@@ -191,7 +193,8 @@ export default function App() {
   const handleScroll = () => {
     const el = carousel.current;
     if (el) {
-      const progress = Math.min(1, Math.max(0, el.scrollLeft / el.clientWidth));
+      const pagePosition = Math.max(0, el.scrollLeft / el.clientWidth);
+      const progress = Math.min(1, pagePosition);
       el.style.setProperty("--swipe", String(progress));
       el.style.setProperty("--first-opacity", String(1 - progress * 0.38));
       el.style.setProperty("--second-opacity", String(0.62 + progress * 0.38));
@@ -199,8 +202,43 @@ export default function App() {
       el.style.setProperty("--second-depth", `${(1 - progress) * -55}px`);
       el.style.setProperty("--first-angle", `${progress * -2.5}deg`);
       el.style.setProperty("--second-angle", `${(1 - progress) * 2.5}deg`);
-      setPage(Math.round(progress));
+      setPage(Math.round(pagePosition));
     }
+  };
+
+  const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse") return;
+    const el = carousel.current;
+    if (!el) return;
+    dragStart.current = { x: event.clientX, scrollLeft: el.scrollLeft };
+    didDrag.current = false;
+    el.setPointerCapture(event.pointerId);
+    el.classList.add("is-dragging");
+  };
+
+  const moveDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const el = carousel.current;
+    if (!el || !dragStart.current) return;
+    const distance = event.clientX - dragStart.current.x;
+    if (Math.abs(distance) > 5) didDrag.current = true;
+    el.scrollLeft = dragStart.current.scrollLeft - distance;
+  };
+
+  const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const el = carousel.current;
+    if (!el || !dragStart.current) return;
+    dragStart.current = null;
+    el.releasePointerCapture(event.pointerId);
+    el.classList.remove("is-dragging");
+    const targetPage = Math.round(el.scrollLeft / el.clientWidth);
+    el.scrollTo({ left: targetPage * el.clientWidth, behavior: "smooth" });
+  };
+
+  const blockDraggedClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!didDrag.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    didDrag.current = false;
   };
 
   const status = (
@@ -243,7 +281,7 @@ export default function App() {
             <div className="welcome">
               <div>
                 <span className="eyebrow">Good afternoon</span>
-                <h1>DeskDeck</h1>
+                <h1 style={{ transform: "translateY(4px)" }}>DeskDeck</h1>
               </div>
               <div className="weather">
                 <Icon name="sun" size={17} />
@@ -251,8 +289,17 @@ export default function App() {
               </div>
             </div>
 
-            <div className="carousel" ref={carousel} onScroll={handleScroll}>
-              <div className="app-page launcher-page" style={{ paddingTop: 7, paddingBottom: 7 }}>
+            <div
+              className="carousel"
+              ref={carousel}
+              onScroll={handleScroll}
+              onPointerDown={startDrag}
+              onPointerMove={moveDrag}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onClickCapture={blockDraggedClick}
+            >
+              <div className="app-page launcher-page" style={{ paddingTop: 4, paddingBottom: 4 }}>
                 <button className="launcher-app lime" onClick={() => open("focus")}>
                   <span>
                     <Icon name="focus" size={30} />
@@ -295,14 +342,14 @@ export default function App() {
                   </span>
                   <b>Evening</b>
                 </button>
+              </div>
+              <div className="app-page launcher-page">
                 <button className="launcher-app yellow" onClick={() => open("room")}>
                   <span>
                     <Icon name="sun" size={30} />
                   </span>
                   <b>Weather</b>
                 </button>
-              </div>
-              <div className="app-page launcher-page">
                 <button
                   className={`launcher-app ${lights ? "yellow" : "gray"}`}
                   onClick={() => setLights(!lights)}
@@ -341,6 +388,8 @@ export default function App() {
                   </span>
                   <b>Scenes</b>
                 </button>
+              </div>
+              <div className="app-page launcher-page">
                 <button className="launcher-app orange" onClick={() => open("settings")}>
                   <span>
                     <Icon name="sun" size={30} />
@@ -352,12 +401,6 @@ export default function App() {
                     <Icon name="check" size={30} />
                   </span>
                   <b>Tasks</b>
-                </button>
-                <button className="launcher-app outline" onClick={() => open("add")}>
-                  <span>
-                    <Icon name="plus" size={30} />
-                  </span>
-                  <b>New app</b>
                 </button>
               </div>
             </div>

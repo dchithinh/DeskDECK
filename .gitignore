@@ -64,6 +64,9 @@ env/
 # Icon rasterizer (generated C is checked in)
 tools/figma_icons/node_modules/
 
+# PC UI simulator fetched deps (SDL2)
+sim/.deps/
+
 # Language Servers
 .clangd/
 .ccls-cache/
