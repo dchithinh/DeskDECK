@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DeskDECK Vector Architecture Viewer</title>
+  <!-- Mermaid.js for SVG generation -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.0/dist/mermaid.min.js"></script>
+  <!-- svg-pan-zoom for 100% razor-sharp vector zooming & panning -->
+  <script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --header-bg: #1e293b;
+      --border: #334155;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      height: 52px;
+      background: var(--header-bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      color: #fff;
+    }
+
+    .brand .badge {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 3px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 5px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0b0f17;
+      font-weight: 600;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    #view-container {
+      flex: 1;
+      width: 100%;
+      height: calc(100vh - 52px);
+      position: relative;
+      background-color: var(--bg);
+      background-image: 
+        radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.05) 1px, transparent 0);
+      background-size: 24px 24px;
+      overflow: hidden;
+    }
+
+    #active-panel {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    #active-panel svg {
+      width: 100% !important;
+      height: 100% !important;
+      cursor: grab;
+    }
+
+    #active-panel svg:active {
+      cursor: grabbing;
+    }
+
+    /* Crisp typography & SVG styling */
+    #active-panel svg text {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+      text-rendering: geometricPrecision !important;
+      -webkit-font-smoothing: antialiased !important;
+    }
+
+    /* Softer, high-readability box backgrounds */
+    .node rect, .node polygon, .node circle, .node ellipse {
+      fill: #223049 !important;
+      stroke: #38bdf8 !important;
+      stroke-width: 1.5px !important;
+    }
+
+    .node .label text, .node text {
+      fill: #ffffff !important;
+      font-weight: 500 !important;
+    }
+
+    .cluster rect {
+      fill: #162032 !important;
+      stroke: #334e68 !important;
+      stroke-width: 1.5px !important;
+      rx: 8px !important;
+    }
+
+    .cluster text {
+      fill: #38bdf8 !important;
+      font-weight: 700 !important;
+      font-size: 13px !important;
+    }
+
+    /* Actor boxes in sequence diagrams */
+    .actor, rect.actor {
+      fill: #223049 !important;
+      stroke: #38bdf8 !important;
+      stroke-width: 1.5px !important;
+    }
+
+    .actor text, text.actor {
+      fill: #ffffff !important;
+      font-weight: 600 !important;
+    }
+
+    /* Notes in sequence diagrams */
+    .note, .note rect {
+      fill: #273750 !important;
+      stroke: #60a5fa !important;
+      stroke-width: 1.5px !important;
+    }
+
+    .note text {
+      fill: #e2e8f0 !important;
+      font-size: 12px !important;
+    }
+
+    /* Sequence Diagram Number & Arrowhead Styling */
+    .messageLine0, .messageLine1 {
+      stroke: #60a5fa !important;
+      stroke-width: 2px !important;
+    }
+
+    marker path, .arrowMarkerPath {
+      fill: #60a5fa !important;
+      stroke: #60a5fa !important;
+    }
+
+    circle.sequenceNumber {
+      fill: #38bdf8 !important;
+      stroke: #0284c7 !important;
+      stroke-width: 1.5px !important;
+    }
+
+    text.sequenceNumber {
+      fill: #0b0f17 !important;
+      font-weight: 700 !important;
+      font-size: 11px !important;
+    }
+
+    .loopLine {
+      stroke: #38bdf8 !important;
+      stroke-dasharray: 4, 3 !important;
+    }
+
+    .labelBox {
+      stroke: #38bdf8 !important;
+      fill: #223049 !important;
+    }
+
+    .labelText {
+      fill: #93c5fd !important;
+      font-weight: 600 !important;
+    }
+
+    .hud-hint {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 11px;
+      color: var(--text-muted);
+      pointer-events: none;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      z-index: 50;
+    }
+
+    .hud-hint strong {
+      color: var(--text);
+    }
+
+    .loading-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 200;
+      color: var(--text-muted);
+      font-size: 13px;
+      transition: opacity 0.2s ease;
+    }
+
+    .loading-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid rgba(56, 189, 248, 0.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <h1>DeskDECK</h1>
+      <span class="badge">Razor-Sharp Vector Zoom</span>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="activateTab(0)">1. System Layers</button>
+      <button class="tab-btn" onclick="activateTab(1)">2. Pluggable Storage Drivers</button>
+      <button class="tab-btn" onclick="activateTab(2)">3. Boot & Restore</button>
+      <button class="tab-btn" onclick="activateTab(3)">4. Background Sync</button>
+      <button class="tab-btn" onclick="activateTab(4)">5. Hub Outbox (User Tap)</button>
+      <button class="tab-btn" onclick="activateTab(5)">6. Hub Ingest (Server Update)</button>
+      <button class="tab-btn" onclick="activateTab(6)">7. Tap & Immediate Repaint</button>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn" onclick="activeZoom(1.25)" title="Zoom In (+)">+ Zoom</button>
+      <button class="btn" onclick="activeZoom(0.8)" title="Zoom Out (-)">- Zoom</button>
+      <button class="btn" onclick="activeFit()" title="Fit to Screen (0)">Fit</button>
+      <button class="btn" onclick="activeReset()" title="Reset Zoom (1)">1:1</button>
+      <button class="btn" onclick="toggleFullscreen()" id="fsBtn" title="Fullscreen (F)">⛶ Fullscreen</button>
+    </div>
+  </header>
+
+  <div id="view-container">
+    <div id="loading" class="loading-overlay">
+      <div class="spinner"></div>
+      <span>Rendering sharp vector diagram...</span>
+    </div>
+
+    <div id="active-panel"></div>
+
+    <div class="hud-hint">
+      <strong>Scroll wheel</strong> to zoom &bull; <strong>Click & drag</strong> to pan &bull; <strong>Double-click</strong> to fit
+    </div>
+  </div>
+
+  <script>
+    const DIAGRAM_DEFINITIONS = [
+      // 0. System Layers
+      `%%{init: {"theme": "dark", "themeVariables": { "darkMode": true, "background": "#0f172a", "primaryColor": "#223049", "primaryBorderColor": "#38bdf8", "primaryTextColor": "#ffffff", "lineColor": "#60a5fa", "secondaryColor": "#162032", "tertiaryColor": "#223049" }}}%%
+flowchart LR
+    subgraph UI["UI"]
+        direction TB
+        INPUT["Touch"]
+        STATUS["Status bar"]
+        SCREEN["Active screen"]
+    end
+
+    subgraph Backend["Backend"]
+        direction TB
+        TYPES["Type catalog"]
+        API["Create / get / action"]
+        DB[("Object database")]
+        TIME["Time tick"]
+    end
+
+    subgraph Outside["Hardware / network"]
+        direction TB
+        HW["Hardware"]
+        NET["MQTT / hub"]
+    end
+
+    SCREEN -->|create type| API
+    INPUT -->|action id| API
+    TIME -->|patch snapshot + ids| API
+    HW -->|ingest id| API
+    NET -->|ingest id| API
+    TYPES --> API
+    API -->|locked write| DB
+    DB -->|locked copy| STATUS
+    DB -->|locked copy| SCREEN
+    DB -->|read| NET`,
+
+      // 1. Persistence & Pluggable Storage Drivers
+      `%%{init: {"theme": "dark", "themeVariables": { "darkMode": true, "background": "#0f172a", "primaryColor": "#223049", "primaryBorderColor": "#38bdf8", "primaryTextColor": "#ffffff", "lineColor": "#60a5fa", "secondaryColor": "#162032", "tertiaryColor": "#223049" }}}%%
+flowchart LR
+    subgraph UI ["UI Layer (Core 1, Prio 5)"]
+        TOUCH["Touch / Gesture"]
+        SCREEN["Screens & Widgets"]
+    end
+
+    subgraph Backend ["Backend (deck)"]
+        direction TB
+        ACT["deck_act()"]
+        RAM[("In-Memory DB")]
+        NOTIFY["xTaskNotifyGive()"]
+    end
+
+    subgraph Worker ["Dedicated Worker (Core 0, Prio 1)"]
+        direction TB
+        TASK["deck_sync task"]
+        DEBOUNCE["ulTaskNotifyTake(1000ms)"]
+        SNAP["Locked snapshot copy"]
+    end
+
+    subgraph HAL ["Storage Abstraction (hw_storage)"]
+        direction TB
+        PORT["Unified API: load() / save()"]
+        ROUTER{"Driver Router"}
+    end
+
+    subgraph Drivers ["Pluggable Storage Drivers"]
+        direction TB
+        DRV_SD[("SD Card (FATFS / VFS)\nTesting & Zero Flash Wear")]
+        DRV_NVS[("ESP32 NVS Flash\nInternal Production")]
+        DRV_HOST[("Host Filesystem\nPC Simulator")]
+    end
+
+    TOUCH -->|actions| ACT
+    ACT -->|immediate write| RAM
+    RAM -->|read / paint| SCREEN
+    ACT -->|notify dirty| NOTIFY
+    NOTIFY -.->|FreeRTOS signal| TASK
+    TASK --> DEBOUNCE
+    DEBOUNCE -->|timeout| SNAP
+    SNAP -->|save payload| PORT
+    PORT --> ROUTER
+    ROUTER -->|SD detected / test mode| DRV_SD
+    ROUTER -->|fallback / production| DRV_NVS
+    ROUTER -->|simulator build| DRV_HOST`,
+
+      // 2. Boot & Restore Sequence
+      `%%{init: {"theme": "dark", "themeVariables": { "darkMode": true, "background": "#0f172a", "actorBkg": "#223049", "actorBorder": "#38bdf8", "actorTextColor": "#ffffff", "signalColor": "#60a5fa", "signalTextColor": "#f8fafc", "labelBoxBkgColor": "#223049", "labelBoxBorderColor": "#38bdf8", "labelTextColor": "#93c5fd" }}}%%
+sequenceDiagram
+    autonumber
+    participant App as "app_main"
+    participant Board as "board / hal"
+    participant Deck as "deck (Backend)"
+    participant Storage as "hw_storage (Port)"
+    participant Medium as "Medium (SD Card / NVS)"
+    participant UI as "ui (LVGL)"
+
+    App->>Board: board_init() + hw_init()
+    Note over Board: Probes SD card, binds active storage driver
+    App->>Deck: deck_init()
+    Deck->>Storage: hw_storage_load_settings()
+    Storage->>Medium: read stored payload (SD file / NVS keys)
+    Medium-->>Storage: return stored values (or defaults if missing)
+    Storage-->>Deck: restored settings payload
+    Deck->>Deck: populate settings object attributes
+    App->>Board: hw_backlight_set(saved_pct)
+    opt Wi-Fi auto-connect enabled
+        Deck->>Board: hw_wifi_connect(saved_ssid, saved_pass)
+    end
+    Deck->>Deck: spawn deck_sync task (waiting on notification)
+    App->>UI: ui_init()
+    UI->>Deck: deck_get_obj(id_settings)
+    Deck-->>UI: return populated object
+    UI->>UI: paint restored values`,
+
+      // 3. Background Sync Sequence
+      `%%{init: {"theme": "dark", "themeVariables": { "darkMode": true, "background": "#0f172a", "actorBkg": "#223049", "actorBorder": "#38bdf8", "actorTextColor": "#ffffff", "signalColor": "#60a5fa", "signalTextColor": "#f8fafc", "labelBoxBkgColor": "#223049", "labelBoxBorderColor": "#38bdf8", "labelTextColor": "#93c5fd" }}}%%
+sequenceDiagram
+    autonumber
+    participant UI as "UI / LVGL Task"
+    participant Deck as "Backend (deck)"
+    participant Sync as "Sync Task (deck_sync)"
+    participant Storage as "hw_storage (Port)"
+    participant Medium as "Medium (SD Card / NVS)"
+
+    UI->>Deck: deck_act(id, SET_BACKLIGHT, pct)
+    Deck->>Deck: update in-memory attributes
+    Deck-->>UI: return true (UI paints immediately)
+    Deck->>Sync: xTaskNotifyGive()
+    Note over UI,Sync: UI continues rendering without storage lag
+
+    loop Continuous dragging (e.g. brightness slider)
+        UI->>Deck: deck_act(id, SET_BACKLIGHT, ...)
+        Deck->>Sync: xTaskNotifyGive()
+        Sync->>Sync: ulTaskNotifyTake(pdTRUE, 1000ms) resets timer
+    end
+
+    Note over Sync: 1000ms inactivity elapsed (no new notifications)
+    Sync->>Deck: deck_lock()
+    Sync->>Deck: copy settings snapshot
+    Sync->>Deck: deck_unlock()
+    Note over Deck,Sync: Lock held only for microsecond RAM copy
+
+    Sync->>Storage: hw_storage_save_settings(snapshot)
+    Storage->>Medium: write payload (to SD card file or NVS commit)
+    Medium-->>Storage: OK
+    Storage-->>Sync: write complete (sleeps until next notify)`,
+
+      // 4. Server Communication & Hub Outbox Queue
+      `%%{init: {"theme": "dark", "themeVariables": { "darkMode": true, "background": "#0f172a", "primaryColor": "#223049", "primaryBorderColor": "#38bdf8", "primaryTextColor": "#ffffff", "lineColor": "#60a5fa", "secondaryColor": "#162032", "tertiaryColor": "#223049" }}}%%
+flowchart TD
+    subgraph UI ["UI Layer (Core 1)"]
+        TOUCH["User Touch / Gesture"]
+        PAINT["Render Widgets"]
+    end
+
+    subgraph Backend ["Backend: components/deck (In-Memory DB)"]
+        ACT["deck_act(source = USER)"]
+        RAM[("RAM Database\nProtected by s_lock")]
+        INGEST["deck_ingest(source = NET)"]
+    end
+
+    subgraph IPC ["FreeRTOS Inter-Task Queue"]
+        QUEUE[("hub_outbox_queue\n(Action Structs)")]
+    end
+
+    subgraph HubWorker ["Dedicated Worker: hub_task (Core 0, Prio 3)"]
+        DEQUEUE["xQueueReceive()"]
+        SERIALIZE["Format JSON Payload"]
+        MQTT_PUB["MQTT Publish: .../set"]
+        MQTT_SUB["MQTT Subscribe: .../state"]
+    end
+
+    subgraph Server ["Smart Home Server / Hub"]
+        BROKER[("MQTT Broker / Home Assistant")]
+    end
+
+    TOUCH -->|instant action| ACT
+    ACT -->|immediate write & seq++| RAM
+    RAM -.->|repaint| PAINT
+    ACT -->|xQueueSend| QUEUE
+    QUEUE -->|dequeue| DEQUEUE
+    DEQUEUE --> SERIALIZE
+    SERIALIZE --> MQTT_PUB
+    MQTT_PUB -->|Wi-Fi / TCP / TLS| BROKER
+
+    BROKER -->|Inbound State Msg| MQTT_SUB
+    MQTT_SUB -->|parse JSON| INGEST
+    INGEST -->|locked write & seq++| RAM`,
+
+      // 5. Inbound Server Update to Screen Repaint
+      `%%{init: {"theme": "dark", "themeVariables": { "darkMode": true, "background": "#0f172a", "actorBkg": "#223049", "actorBorder": "#38bdf8", "actorTextColor": "#ffffff", "signalColor": "#60a5fa", "signalTextColor": "#f8fafc", "labelBoxBkgColor": "#223049", "labelBoxBorderColor": "#38bdf8", "labelTextColor": "#93c5fd" }}}%%
+sequenceDiagram
+    autonumber
+    participant Broker as "MQTT Broker / Server"
+    participant HubTask as "hub_task (Core 0)"
+    participant Deck as "Backend (deck)"
+    participant UI as "UI / LVGL Task (Core 1)"
+    participant Widget as "Active Screen Widget"
+
+    Broker->>HubTask: MQTT Inbound: "desk/{panel}/dev/light/1/state" {"on": false}
+    HubTask->>HubTask: Parse topic and JSON payload (id=1, on=false)
+    HubTask->>Deck: deck_ingest(id=1, patch, DECK_SRC_NET)
+    Deck->>Deck: acquire db_lock()
+    Deck->>Deck: merge patch into s_objs[id] attributes
+    Deck->>Deck: bump revision (seq++)
+    Note over Deck: source is DECK_SRC_NET -> do NOT push to outbox queue (Echo loop prevented)
+    Deck->>Deck: release db_lock()
+    Deck-->>HubTask: return true
+
+    Note over UI: UI poll loop checks deck_seq() on display tick (~16-33ms)
+
+    UI->>Deck: deck_get_obj(id=1)
+    Deck-->>UI: return updated object (seq changed)
+    UI->>Widget: lv_obj_clear_state(btn, LV_STATE_CHECKED)
+    Widget-->>UI: Repaint widget with new server state`,
+
+      // 6. User Tap to Synchronous RAM Update and Immediate Poll
+      `%%{init: {"theme": "dark", "themeVariables": { "darkMode": true, "background": "#0f172a", "actorBkg": "#223049", "actorBorder": "#38bdf8", "actorTextColor": "#ffffff", "signalColor": "#60a5fa", "signalTextColor": "#f8fafc", "labelBoxBkgColor": "#223049", "labelBoxBorderColor": "#38bdf8", "labelTextColor": "#93c5fd" }}}%%
+sequenceDiagram
+    autonumber
+    actor User as "User Touch"
+    participant LVGL as "LVGL Framework"
+    participant Screen as "Screen Handler (on_light)"
+    participant Deck as "Backend (deck_action)"
+    participant DB as "In-Memory RAM (s_objs)"
+    participant Outbox as "hub_outbox_queue"
+
+    User->>LVGL: Taps Light Card on screen
+    LVGL->>Screen: on_light(event) callback
+
+    Note over Screen,DB: 1. Synchronous Action (< 1 microsecond)
+    Screen->>Deck: deck_action(id_light, DECK_ACT_TOGGLE_ON)
+    Deck->>Deck: db_lock()
+    Deck->>DB: o->attr.light.on = !o->attr.light.on (RAM write)
+    Deck->>DB: o->seq++ and bump() (revision incremented)
+    opt Network Enabled
+        Deck->>Outbox: xQueueSend(outbox_job)
+    end
+    Deck->>Deck: db_unlock()
+    Deck-->>Screen: returns true (RAM already updated!)
+
+    Note over Screen,DB: 2. Immediate Poll on Next Line (< 1 microsecond)
+    Screen->>Screen: poll_room()
+    Screen->>Deck: deck_seq()
+    Deck-->>Screen: returns new seq (seq != s_seq)
+    Screen->>Deck: deck_get_obj(id_light, &light)
+    Deck-->>Screen: returns NEW STATE (light.on == true)
+    Screen->>LVGL: paint_device(on = true)
+
+    LVGL-->>User: Screen renders new state in current display frame`
+    ];
+
+    let panZoomInstance = null;
+    let currentTabIndex = 0;
+    let renderCounter = 0;
+
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'dark',
+      securityLevel: 'loose',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    });
+
+    async function activateTab(index) {
+      currentTabIndex = index;
+
+      document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+        btn.classList.toggle('active', i === index);
+      });
+
+      const loading = document.getElementById('loading');
+      loading.classList.remove('hidden');
+
+      if (panZoomInstance) {
+        panZoomInstance.destroy();
+        panZoomInstance = null;
+      }
+
+      const panel = document.getElementById('active-panel');
+      panel.innerHTML = '';
+
+      try {
+        renderCounter++;
+        const uniqueId = `mermaid-view-${index}-${renderCounter}`;
+        const { svg } = await mermaid.render(uniqueId, DIAGRAM_DEFINITIONS[index]);
+        panel.innerHTML = svg;
+
+        const svgElem = panel.querySelector('svg');
+        if (svgElem) {
+          svgElem.removeAttribute('height');
+          svgElem.removeAttribute('width');
+          svgElem.style.width = '100%';
+          svgElem.style.height = '100%';
+
+          panZoomInstance = svgPanZoom(svgElem, {
+            zoomEnabled: true,
+            controlIconsEnabled: false,
+            fit: true,
+            center: true,
+            minZoom: 0.15,
+            maxZoom: 20,
+            zoomScaleSensitivity: 0.25,
+            dblClickZoomEnabled: true
+          });
+
+          panZoomInstance.resize();
+          panZoomInstance.fit();
+          panZoomInstance.center();
+        }
+      } catch (err) {
+        panel.innerHTML = `<div style="color: #ef4444; padding: 40px; text-align: center;">Rendering error: ${err.message}</div>`;
+      }
+
+      loading.classList.add('hidden');
+    }
+
+    function activeZoom(scaleMultiplier) {
+      if (!panZoomInstance) return;
+      if (scaleMultiplier > 1) {
+        panZoomInstance.zoomIn();
+      } else {
+        panZoomInstance.zoomOut();
+      }
+    }
+
+    function activeFit() {
+      if (panZoomInstance) {
+        panZoomInstance.fit();
+        panZoomInstance.center();
+      }
+    }
+
+    function activeReset() {
+      if (panZoomInstance) {
+        panZoomInstance.resetZoom();
+        panZoomInstance.center();
+      }
+    }
+
+    function toggleFullscreen() {
+      const fsBtn = document.getElementById('fsBtn');
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+        fsBtn.textContent = '✕ Exit Fullscreen';
+      } else {
+        document.exitFullscreen().catch(() => {});
+        fsBtn.textContent = '⛶ Fullscreen';
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      const fsBtn = document.getElementById('fsBtn');
+      fsBtn.textContent = document.fullscreenElement ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+      if (panZoomInstance) {
+        setTimeout(() => {
+          panZoomInstance.resize();
+          panZoomInstance.fit();
+          panZoomInstance.center();
+        }, 150);
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (panZoomInstance) {
+        panZoomInstance.resize();
+        panZoomInstance.fit();
+        panZoomInstance.center();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === '+' || e.key === '=') activeZoom(1.25);
+      if (e.key === '-' || e.key === '_') activeZoom(0.8);
+      if (e.key === '0') activeFit();
+      if (e.key === '1') activeReset();
+      if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+      if (e.key >= '1' && e.key <= '7') activateTab(parseInt(e.key) - 1);
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      activateTab(0);
+    });
+  </script>
+</body>
+</html>
