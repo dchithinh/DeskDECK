@@ -85,11 +85,18 @@ typedef struct {
 
 typedef struct {
     uint8_t backlight_pct;
+    uint8_t hour;
+    uint8_t minute;
+    char greeting[DECK_GREET_LEN];
+    bool wifi_on;
+    char wifi_ssid[DECK_SSID_LEN];
+    uint8_t battery_pct;
 } deck_settings_attr_t;
 
 typedef struct {
     deck_id_t id;
     deck_type_t type;
+    uint32_t seq;
     char name[DECK_NAME_LEN];
     union {
         deck_light_attr_t light;
@@ -101,18 +108,6 @@ typedef struct {
         deck_settings_attr_t settings;
     } attr;
 } deck_obj_t;
-
-typedef struct {
-    uint32_t seq;
-    uint8_t hour;
-    uint8_t minute;
-    char greeting[DECK_GREET_LEN];
-    bool wifi_on;
-    char wifi_ssid[DECK_SSID_LEN];
-    uint8_t battery_pct;
-    uint8_t count;
-    deck_obj_t obj[DECK_OBJ_MAX];
-} deck_snapshot_t;
 
 typedef struct {
     int i;
@@ -128,24 +123,9 @@ deck_id_t deck_create(deck_type_t type, const char *name);
 /* First instance of this type, or 0. */
 deck_id_t deck_find(deck_type_t type);
 
-void deck_get(deck_snapshot_t *out);
+uint32_t deck_seq(void);
 bool deck_get_obj(deck_id_t id, deck_obj_t *out);
 bool deck_action(deck_id_t id, deck_act_t act, const deck_act_arg_t *arg);
-
-static inline const deck_obj_t *deck_snap_type(const deck_snapshot_t *snap, deck_type_t type)
-{
-    uint8_t i;
-
-    if (snap == NULL) {
-        return NULL;
-    }
-    for (i = 0; i < snap->count; i++) {
-        if (snap->obj[i].type == type) {
-            return &snap->obj[i];
-        }
-    }
-    return NULL;
-}
 
 #ifdef __cplusplus
 }

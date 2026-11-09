@@ -148,29 +148,25 @@ static void enter_music(lv_obj_t *root)
 
 static void poll_music(void)
 {
-    deck_snapshot_t snap;
+    deck_obj_t pl;
     char buf[8];
     int32_t w;
 
-    const deck_obj_t *pl;
-
-    deck_get(&snap);
-    pl = deck_snap_type(&snap, DECK_TYPE_PLAYER);
-    if (s_track == NULL || pl == NULL || snap.seq == s_seq) {
+    if (s_track == NULL || !deck_get_obj(s_id_player, &pl) || pl.seq == s_seq) {
         return;
     }
-    s_seq = snap.seq;
-    lv_label_set_text(s_track, pl->attr.player.track);
-    lv_label_set_text(s_artist, pl->attr.player.artist);
-    lv_image_set_src(s_play, pl->attr.player.playing ? &ui_ico_pause : &ui_ico_play);
-    fmt_time(buf, sizeof(buf), pl->attr.player.pos_s);
+    s_seq = pl.seq;
+    lv_label_set_text(s_track, pl.attr.player.track);
+    lv_label_set_text(s_artist, pl.attr.player.artist);
+    lv_image_set_src(s_play, pl.attr.player.playing ? &ui_ico_pause : &ui_ico_play);
+    fmt_time(buf, sizeof(buf), pl.attr.player.pos_s);
     lv_label_set_text(s_t0, buf);
-    fmt_time(buf, sizeof(buf), pl->attr.player.len_s);
+    fmt_time(buf, sizeof(buf), pl.attr.player.len_s);
     lv_label_set_text(s_t1, buf);
-    if (pl->attr.player.len_s == 0) {
+    if (pl.attr.player.len_s == 0) {
         w = 0;
     } else {
-        w = (int32_t)((340u * pl->attr.player.pos_s) / pl->attr.player.len_s);
+        w = (int32_t)((340u * pl.attr.player.pos_s) / pl.attr.player.len_s);
     }
     lv_obj_set_width(s_bar, w);
 }

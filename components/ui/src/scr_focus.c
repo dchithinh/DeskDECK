@@ -181,23 +181,19 @@ static void enter_focus(lv_obj_t *root)
 
 static void poll_focus(void)
 {
-    deck_snapshot_t snap;
+    deck_obj_t fo;
     char buf[16];
     int32_t ang;
     const char *st;
     const char *go;
     const lv_image_dsc_t *ico;
-
-    const deck_obj_t *fo;
     const deck_focus_attr_t *f;
 
-    deck_get(&snap);
-    fo = deck_snap_type(&snap, DECK_TYPE_FOCUS);
-    if (s_min == NULL || fo == NULL || snap.seq == s_seq) {
+    if (s_min == NULL || !deck_get_obj(s_id_focus, &fo) || fo.seq == s_seq) {
         return;
     }
-    s_seq = snap.seq;
-    f = &fo->attr.focus;
+    s_seq = fo.seq;
+    f = &fo.attr.focus;
     snprintf(buf, sizeof(buf), "%02u", f->remain_s / 60);
     lv_label_set_text(s_min, buf);
     snprintf(buf, sizeof(buf), "%02u", f->remain_s % 60);

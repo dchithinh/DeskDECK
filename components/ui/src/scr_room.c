@@ -205,38 +205,39 @@ static void paint_device(lv_obj_t *icon, lv_obj_t *dot, bool on)
 
 static void poll_room(void)
 {
-    deck_snapshot_t snap;
+    uint32_t seq;
     char buf[24];
+    deck_obj_t light;
+    deck_obj_t fan;
+    deck_obj_t cl;
+    bool has_cl;
 
-    const deck_obj_t *light;
-    const deck_obj_t *fan;
-    const deck_obj_t *cl;
-
-    deck_get(&snap);
-    if (s_temp == NULL || snap.seq == s_seq) {
+    if (s_temp == NULL) {
         return;
     }
-    s_seq = snap.seq;
-    cl = deck_snap_type(&snap, DECK_TYPE_CLIMATE);
-    light = deck_snap_type(&snap, DECK_TYPE_LIGHT);
-    fan = deck_snap_type(&snap, DECK_TYPE_FAN);
-    snprintf(buf, sizeof(buf), "%d°", cl != NULL ? cl->attr.climate.temp_c : 0);
+    seq = deck_seq();
+    if (seq == s_seq) {
+        return;
+    }
+    s_seq = seq;
+    has_cl = deck_get_obj(s_id_climate, &cl);
+    snprintf(buf, sizeof(buf), "%d°", has_cl ? cl.attr.climate.temp_c : 0);
     lv_label_set_text(s_temp, buf);
-    snprintf(buf, sizeof(buf), "%d°C", cl != NULL ? cl->attr.climate.target_c : 0);
+    snprintf(buf, sizeof(buf), "%d°C", has_cl ? cl.attr.climate.target_c : 0);
     lv_label_set_text(s_target, buf);
-    if (light != NULL) {
-        paint_device(s_light_icon, s_light_dot, light->attr.light.on);
-        if (light->attr.light.on) {
-            snprintf(buf, sizeof(buf), "%u%% brightness", light->attr.light.brightness_pct);
+    if (deck_get_obj(s_id_light, &light)) {
+        paint_device(s_light_icon, s_light_dot, light.attr.light.on);
+        if (light.attr.light.on) {
+            snprintf(buf, sizeof(buf), "%u%% brightness", light.attr.light.brightness_pct);
             lv_label_set_text(s_light_sub, buf);
         } else {
             lv_label_set_text(s_light_sub, "Off");
         }
     }
-    if (fan != NULL) {
-        paint_device(s_fan_icon, s_fan_dot, fan->attr.fan.on);
-        if (fan->attr.fan.on) {
-            snprintf(buf, sizeof(buf), "Speed %u", fan->attr.fan.speed);
+    if (deck_get_obj(s_id_fan, &fan)) {
+        paint_device(s_fan_icon, s_fan_dot, fan.attr.fan.on);
+        if (fan.attr.fan.on) {
+            snprintf(buf, sizeof(buf), "Speed %u", fan.attr.fan.speed);
             lv_label_set_text(s_fan_sub, buf);
         } else {
             lv_label_set_text(s_fan_sub, "Off");

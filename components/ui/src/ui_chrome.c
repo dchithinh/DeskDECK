@@ -11,6 +11,7 @@ static lv_obj_t *s_wifi;
 static lv_obj_t *s_batt;
 static lv_obj_t *s_batt_fill;
 static uint32_t s_seq;
+static deck_id_t s_id_settings;
 
 lv_obj_t *ui_content(void)
 {
@@ -81,24 +82,24 @@ void ui_chrome_create(void)
     lv_obj_set_clickable(s_content, false);
     lv_obj_set_overflow_visible(s_content, true);
     lv_obj_set_style_clip_corner(s_content, false, 0);
+    s_id_settings = deck_create(DECK_TYPE_SETTINGS, "Settings");
     s_seq = 0;
 }
 
 void ui_chrome_paint(void)
 {
-    deck_snapshot_t snap;
+    deck_obj_t set;
     char buf[8];
 
-    deck_get(&snap);
-    if (s_clock == NULL || snap.seq == s_seq) {
+    if (s_clock == NULL || !deck_get_obj(s_id_settings, &set) || set.seq == s_seq) {
         return;
     }
-    s_seq = snap.seq;
-    snprintf(buf, sizeof(buf), "%02u:%02u", snap.hour, snap.minute);
+    s_seq = set.seq;
+    snprintf(buf, sizeof(buf), "%02u:%02u", set.attr.settings.hour, set.attr.settings.minute);
     lv_label_set_text(s_clock, buf);
-    lv_obj_set_style_image_recolor(s_wifi, ui_col(snap.wifi_on ? COL_INK : COL_MUTED), 0);
+    lv_obj_set_style_image_recolor(s_wifi, ui_col(set.attr.settings.wifi_on ? COL_INK : COL_MUTED), 0);
     if (s_batt_fill != NULL) {
-        int32_t w = (int32_t)((14u * snap.battery_pct) / 100u);
+        int32_t w = (int32_t)((14u * set.attr.settings.battery_pct) / 100u);
         if (w < 2) {
             w = 2;
         }

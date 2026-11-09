@@ -34,7 +34,9 @@ static void copy_str(char *dst, size_t dst_n, const char *src)
     dst[i] = '\0';
 }
 
-static deck_snapshot_t s_snap;
+static deck_obj_t s_objs[DECK_OBJ_MAX];
+static uint8_t s_count;
+static uint32_t s_seq;
 static deck_id_t s_next_id;
 static time_t s_last_tick;
 
@@ -66,7 +68,7 @@ static void db_unlock(void)
 
 static void bump(void)
 {
-    s_snap.seq++;
+    s_seq++;
 }
 
 static bool type_known(deck_type_t type)
@@ -117,9 +119,9 @@ static deck_obj_t *find_id(deck_id_t id)
     if (id == DECK_ID_NONE) {
         return NULL;
     }
-    for (i = 0; i < s_snap.count; i++) {
-        if (s_snap.obj[i].id == id) {
-            return &s_snap.obj[i];
+    for (i = 0; i < s_count; i++) {
+        if (s_objs[i].id == id) {
+            return &s_objs[i];
         }
     }
     return NULL;
@@ -129,51 +131,13 @@ static deck_obj_t *find_named(deck_type_t type, const char *name)
 {
     uint8_t i;
 
-    for (i = 0; i < s_snap.count; i++) {
-        if (s_snap.obj[i].type == type &&
-                strncmp(s_snap.obj[i].name, name, DECK_NAME_LEN) == 0) {
-            return &s_snap.obj[i];
+    for (i = 0; i < s_count; i++) {
+        if (s_objs[i].type == type &&
+                strncmp(s_objs[i].name, name, DECK_NAME_LEN) == 0) {
+            return &s_objs[i];
         }
     }
     return NULL;
-}
-
-static void fill_defaults(deck_obj_t *o)
-{
-    memset(&o->attr, 0, sizeof(o->attr));
-    switch (o->type) {
-    case DECK_TYPE_LIGHT:
-        o->attr.light.on = true;
-        o->attr.light.brightness_pct = 80;
-        break;
-    case DECK_TYPE_FAN:
-        o->attr.fan.on = false;
-        o->attr.fan.speed = 2;
-        o->attr.fan.wing = 0;
-        break;
-    case DECK_TYPE_CLIMATE:
-        o->attr.climate.temp_c = 23;
-        o->attr.climate.target_c = 23;
-        break;
-    case DECK_TYPE_PLAYER:
-        copy_str(o->attr.player.track, DECK_TRACK_LEN, "Slow Sunday");
-        copy_str(o->attr.player.artist, DECK_ARTIST_LEN, "Lo-Fi Fruits Music");
-        o->attr.player.pos_s = 102;
-        o->attr.player.len_s = 198;
-        break;
-    case DECK_TYPE_FOCUS:
-        o->attr.focus.len_s = 25 * 60;
-        o->attr.focus.remain_s = 25 * 60;
-        break;
-    case DECK_TYPE_WEATHER:
-        o->attr.weather.temp_c = 23;
-        break;
-    case DECK_TYPE_SETTINGS:
-        o->attr.settings.backlight_pct = 80;
-        break;
-    default:
-        break;
-    }
 }
 
 static void deck_localtime(time_t now, struct tm *out)
@@ -207,13 +171,240 @@ static void fill_clock(uint8_t *hour, uint8_t *minute, char *greet, time_t now)
     }
 }
 
+static void fill_defaults(deck_obj_t *o)
+{
+    time_t now;
+
+    memset(&o->attr, 0, sizeof(o->attr));
+    switch (o->type) {
+    case DECK_TYPE_LIGHT:
+        o->attr.light.on = true;
+        o->attr.light.brightness_pct = 80;
+        break;
+    case DECK_TYPE_FAN:
+        o->attr.fan.on = false;
+        o->attr.fan.speed = 2;
+        o->attr.fan.wing = 0;
+        break;
+    case DECK_TYPE_CLIMATE:
+        o->attr.climate.temp_c = 23;
+        o->attr.climate.target_c = 23;
+        break;
+    case DECK_TYPE_PLAYER:
+        copy_str(o->attr.player.track, DECK_TRACK_LEN, "Slow Sunday");
+        copy_str(o->attr.player.artist, DECK_ARTIST_LEN, "Lo-Fi Fruits Music");
+        o->attr.player.pos_s = 102;
+        o->attr.player.len_s = 198;
+        break;
+    case DECK_TYPE_FOCUS:
+        o->attr.focus.len_s = 25 * 60;
+        o->attr.focus.remain_s = 25 * 60;
+        break;
+    case DECK_TYPE_WEATHER:
+        o->attr.weather.temp_c = 23;
+        break;
+    case DECK_TYPE_SETTINGS:
+        if (!hw_clock_get(&now)) {
+            now = time(NULL);
+        }
+        fill_clock(&o->attr.settings.hour, &o->attr.settings.minute,
+                o->attr.settings.greeting, now);
+        o->attr.settings.backlight_pct = 80;
+        o->attr.settings.wifi_on = true;
+        copy_str(o->attr.settings.wifi_ssid, DECK_SSID_LEN, "Desk Network");
+        o->attr.settings.battery_pct = 75;
+        break;
+    default:
+        break;
+    }
+}
+
+static uint8_t clamp_u8(uint8_t v, uint8_t lo, uint8_t hi)
+{
+    if (v < lo) {
+        return lo;
+    }
+    if (v > hi) {
+        return hi;
+    }
+    return v;
+}
+
+static int clamp_int(int v, int lo, int hi)
+{
+    if (v < lo) {
+        return lo;
+    }
+    if (v > hi) {
+        return hi;
+    }
+    return v;
+}
+
+static bool act_light(deck_light_attr_t *a, deck_act_t act, const deck_act_arg_t *arg)
+{
+    uint8_t pct;
+
+    switch (act) {
+    case DECK_ACT_TOGGLE_ON:
+        a->on = !a->on;
+        return true;
+    case DECK_ACT_SET_ON:
+        if (a->on == arg->b) {
+            return false;
+        }
+        a->on = arg->b;
+        return true;
+    case DECK_ACT_SET_BRIGHTNESS:
+        pct = clamp_u8(arg->u8, 20, 100);
+        if (a->brightness_pct == pct) {
+            return false;
+        }
+        a->brightness_pct = pct;
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool act_fan(deck_fan_attr_t *a, deck_act_t act, const deck_act_arg_t *arg)
+{
+    uint8_t spd;
+
+    switch (act) {
+    case DECK_ACT_TOGGLE_ON:
+        a->on = !a->on;
+        return true;
+    case DECK_ACT_SET_ON:
+        if (a->on == arg->b) {
+            return false;
+        }
+        a->on = arg->b;
+        return true;
+    case DECK_ACT_SET_SPEED:
+        spd = clamp_u8(arg->u8, 1, 3);
+        if (a->speed == spd) {
+            return false;
+        }
+        a->speed = spd;
+        return true;
+    case DECK_ACT_SET_WING:
+        if (a->wing == arg->u8) {
+            return false;
+        }
+        a->wing = arg->u8;
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool act_climate(deck_climate_attr_t *a, deck_act_t act, const deck_act_arg_t *arg)
+{
+    int t = (act == DECK_ACT_NUDGE_TARGET) ? (a->target_c + arg->i) : arg->i;
+
+    t = clamp_int(t, 16, 30);
+    if (a->target_c == t && a->temp_c == t) {
+        return false;
+    }
+    a->target_c = t;
+    a->temp_c = t;
+    return true;
+}
+
+static bool act_player(deck_player_attr_t *a, deck_act_t act, const deck_act_arg_t *arg)
+{
+    if (act == DECK_ACT_TOGGLE_PLAY) {
+        a->playing = !a->playing;
+        return true;
+    }
+    a->pos_s = 0;
+    if (arg->i >= 0) {
+        copy_str(a->track, DECK_TRACK_LEN, "Next mix");
+    }
+    return true;
+}
+
+static bool act_focus(deck_focus_attr_t *a, deck_act_t act, const deck_act_arg_t *arg)
+{
+    switch (act) {
+    case DECK_ACT_SET_MINUTES:
+        a->len_s = (uint16_t)arg->u8 * 60;
+        a->remain_s = a->len_s;
+        a->run = false;
+        return true;
+    case DECK_ACT_TOGGLE_RUN:
+        if (a->remain_s == 0) {
+            a->remain_s = a->len_s;
+        }
+        a->run = !a->run;
+        return true;
+    case DECK_ACT_PAUSE:
+        if (!a->run) {
+            return false;
+        }
+        a->run = false;
+        return true;
+    case DECK_ACT_RESET:
+        a->remain_s = a->len_s;
+        a->run = false;
+        return true;
+    case DECK_ACT_SKIP_S:
+        if (a->remain_s > arg->u16) {
+            a->remain_s = (uint16_t)(a->remain_s - arg->u16);
+        } else {
+            a->remain_s = 0;
+            a->run = false;
+        }
+        return true;
+    default:
+        return false;
+    }
+}
+
+static void dim_all_lights(uint8_t pct)
+{
+    uint8_t i;
+
+    for (i = 0; i < s_count; i++) {
+        if (s_objs[i].type == DECK_TYPE_LIGHT) {
+            s_objs[i].attr.light.on = true;
+            s_objs[i].attr.light.brightness_pct = pct;
+            s_objs[i].seq++;
+        }
+    }
+}
+
+static bool act_settings(deck_settings_attr_t *a, deck_act_t act,
+                         const deck_act_arg_t *arg, uint8_t *bl_out)
+{
+    uint8_t pct;
+
+    if (act == DECK_ACT_SET_BACKLIGHT) {
+        pct = clamp_u8(arg->u8, 20, 100);
+        if (a->backlight_pct == pct) {
+            return false;
+        }
+        a->backlight_pct = pct;
+        if (bl_out != NULL) {
+            *bl_out = pct;
+        }
+        return true;
+    }
+    if (act == DECK_ACT_EVENING) {
+        a->backlight_pct = 35;
+        if (bl_out != NULL) {
+            *bl_out = 35;
+        }
+        dim_all_lights(35);
+        return true;
+    }
+    return false;
+}
+
 static bool apply_act(deck_obj_t *o, deck_act_t act, const deck_act_arg_t *arg, uint8_t *bl_out)
 {
     const deck_act_arg_t z = {0};
-    int t;
-    uint8_t pct;
-    uint16_t sec;
-    uint8_t i;
 
     if (arg == NULL) {
         arg = &z;
@@ -223,150 +414,17 @@ static bool apply_act(deck_obj_t *o, deck_act_t act, const deck_act_arg_t *arg, 
     }
     switch (o->type) {
     case DECK_TYPE_LIGHT:
-        if (act == DECK_ACT_TOGGLE_ON) {
-            o->attr.light.on = !o->attr.light.on;
-            return true;
-        }
-        if (act == DECK_ACT_SET_ON && o->attr.light.on != arg->b) {
-            o->attr.light.on = arg->b;
-            return true;
-        }
-        if (act == DECK_ACT_SET_BRIGHTNESS) {
-            pct = arg->u8;
-            if (pct < 20) {
-                pct = 20;
-            }
-            if (pct > 100) {
-                pct = 100;
-            }
-            if (o->attr.light.brightness_pct != pct) {
-                o->attr.light.brightness_pct = pct;
-                return true;
-            }
-        }
-        return false;
+        return act_light(&o->attr.light, act, arg);
     case DECK_TYPE_FAN:
-        if (act == DECK_ACT_TOGGLE_ON) {
-            o->attr.fan.on = !o->attr.fan.on;
-            return true;
-        }
-        if (act == DECK_ACT_SET_ON && o->attr.fan.on != arg->b) {
-            o->attr.fan.on = arg->b;
-            return true;
-        }
-        if (act == DECK_ACT_SET_SPEED) {
-            pct = arg->u8;
-            if (pct < 1) {
-                pct = 1;
-            }
-            if (pct > 3) {
-                pct = 3;
-            }
-            if (o->attr.fan.speed != pct) {
-                o->attr.fan.speed = pct;
-                return true;
-            }
-        }
-        if (act == DECK_ACT_SET_WING && o->attr.fan.wing != arg->u8) {
-            o->attr.fan.wing = arg->u8;
-            return true;
-        }
-        return false;
+        return act_fan(&o->attr.fan, act, arg);
     case DECK_TYPE_CLIMATE:
-        t = o->attr.climate.target_c;
-        if (act == DECK_ACT_NUDGE_TARGET) {
-            t += arg->i;
-        } else {
-            t = arg->i;
-        }
-        if (t < 16) {
-            t = 16;
-        }
-        if (t > 30) {
-            t = 30;
-        }
-        if (o->attr.climate.target_c != t || o->attr.climate.temp_c != t) {
-            o->attr.climate.target_c = t;
-            o->attr.climate.temp_c = t;
-            return true;
-        }
-        return false;
+        return act_climate(&o->attr.climate, act, arg);
     case DECK_TYPE_PLAYER:
-        if (act == DECK_ACT_TOGGLE_PLAY) {
-            o->attr.player.playing = !o->attr.player.playing;
-            return true;
-        }
-        o->attr.player.pos_s = 0;
-        if (arg->i >= 0) {
-            copy_str(o->attr.player.track, DECK_TRACK_LEN, "Next mix");
-        }
-        return true;
+        return act_player(&o->attr.player, act, arg);
     case DECK_TYPE_FOCUS:
-        if (act == DECK_ACT_SET_MINUTES) {
-            o->attr.focus.len_s = (uint16_t)arg->u8 * 60;
-            o->attr.focus.remain_s = o->attr.focus.len_s;
-            o->attr.focus.run = false;
-            return true;
-        }
-        if (act == DECK_ACT_TOGGLE_RUN) {
-            if (o->attr.focus.remain_s == 0) {
-                o->attr.focus.remain_s = o->attr.focus.len_s;
-            }
-            o->attr.focus.run = !o->attr.focus.run;
-            return true;
-        }
-        if (act == DECK_ACT_PAUSE) {
-            if (o->attr.focus.run) {
-                o->attr.focus.run = false;
-                return true;
-            }
-            return false;
-        }
-        if (act == DECK_ACT_RESET) {
-            o->attr.focus.remain_s = o->attr.focus.len_s;
-            o->attr.focus.run = false;
-            return true;
-        }
-        sec = arg->u16;
-        if (o->attr.focus.remain_s > sec) {
-            o->attr.focus.remain_s = (uint16_t)(o->attr.focus.remain_s - sec);
-        } else {
-            o->attr.focus.remain_s = 0;
-            o->attr.focus.run = false;
-        }
-        return true;
+        return act_focus(&o->attr.focus, act, arg);
     case DECK_TYPE_SETTINGS:
-        if (act == DECK_ACT_SET_BACKLIGHT) {
-            pct = arg->u8;
-            if (pct < 20) {
-                pct = 20;
-            }
-            if (pct > 100) {
-                pct = 100;
-            }
-            if (o->attr.settings.backlight_pct != pct) {
-                o->attr.settings.backlight_pct = pct;
-                if (bl_out != NULL) {
-                    *bl_out = pct;
-                }
-                return true;
-            }
-            return false;
-        }
-        if (act == DECK_ACT_EVENING) {
-            o->attr.settings.backlight_pct = 35;
-            if (bl_out != NULL) {
-                *bl_out = 35;
-            }
-            for (i = 0; i < s_snap.count; i++) {
-                if (s_snap.obj[i].type == DECK_TYPE_LIGHT) {
-                    s_snap.obj[i].attr.light.on = true;
-                    s_snap.obj[i].attr.light.brightness_pct = 35;
-                }
-            }
-            return true;
-        }
-        return false;
+        return act_settings(&o->attr.settings, act, arg, bl_out);
     default:
         return false;
     }
@@ -376,33 +434,40 @@ static void tick_locked(time_t now, uint8_t hour, uint8_t minute, const char *gr
 {
     bool dirty = false;
     uint8_t i;
+    deck_settings_attr_t *st;
     deck_focus_attr_t *f;
     deck_player_attr_t *pl;
 
-    if (s_snap.hour != hour || s_snap.minute != minute) {
-        s_snap.hour = hour;
-        s_snap.minute = minute;
-        copy_str(s_snap.greeting, DECK_GREET_LEN, greet);
-        dirty = true;
-    }
-    for (i = 0; i < s_snap.count; i++) {
+    for (i = 0; i < s_count; i++) {
+        if (s_objs[i].type == DECK_TYPE_SETTINGS) {
+            st = &s_objs[i].attr.settings;
+            if (st->hour != hour || st->minute != minute) {
+                st->hour = hour;
+                st->minute = minute;
+                copy_str(st->greeting, DECK_GREET_LEN, greet);
+                s_objs[i].seq++;
+                dirty = true;
+            }
+        }
         if (now == s_last_tick) {
             continue;
         }
-        if (s_snap.obj[i].type == DECK_TYPE_FOCUS) {
-            f = &s_snap.obj[i].attr.focus;
+        if (s_objs[i].type == DECK_TYPE_FOCUS) {
+            f = &s_objs[i].attr.focus;
             if (f->run && f->remain_s > 0) {
                 f->remain_s--;
                 if (f->remain_s == 0) {
                     f->run = false;
                 }
+                s_objs[i].seq++;
                 dirty = true;
             }
         }
-        if (s_snap.obj[i].type == DECK_TYPE_PLAYER) {
-            pl = &s_snap.obj[i].attr.player;
+        if (s_objs[i].type == DECK_TYPE_PLAYER) {
+            pl = &s_objs[i].attr.player;
             if (pl->playing && pl->pos_s < pl->len_s) {
                 pl->pos_s++;
+                s_objs[i].seq++;
                 dirty = true;
             }
         }
@@ -472,9 +537,6 @@ static void start_time_tick(void)
 void deck_init(void)
 {
     time_t now;
-    uint8_t hour;
-    uint8_t minute;
-    char greet[DECK_GREET_LEN];
 
 #ifdef UI_SIM
     InitializeCriticalSection(&s_lock);
@@ -485,21 +547,16 @@ void deck_init(void)
     if (!hw_clock_get(&now)) {
         now = time(NULL);
     }
-    fill_clock(&hour, &minute, greet, now);
 
     db_lock();
-    memset(&s_snap, 0, sizeof(s_snap));
+    memset(s_objs, 0, sizeof(s_objs));
+    s_count = 0;
     s_next_id = 0;
     s_last_tick = now;
-    s_snap.hour = hour;
-    s_snap.minute = minute;
-    copy_str(s_snap.greeting, DECK_GREET_LEN, greet);
-    s_snap.wifi_on = true;
-    copy_str(s_snap.wifi_ssid, DECK_SSID_LEN, "Desk Network");
-    s_snap.battery_pct = 75;
-    s_snap.seq = 1;
+    s_seq = 1;
     db_unlock();
 
+    (void)deck_create(DECK_TYPE_SETTINGS, "Settings");
     start_time_tick();
 }
 
@@ -509,9 +566,9 @@ deck_id_t deck_find(deck_type_t type)
     deck_id_t id = DECK_ID_NONE;
 
     db_lock();
-    for (i = 0; i < s_snap.count; i++) {
-        if (s_snap.obj[i].type == type) {
-            id = s_snap.obj[i].id;
+    for (i = 0; i < s_count; i++) {
+        if (s_objs[i].type == type) {
+            id = s_objs[i].id;
             break;
         }
     }
@@ -552,15 +609,16 @@ deck_id_t deck_create(deck_type_t type, const char *name)
         db_unlock();
         return id;
     }
-    if (s_snap.count >= DECK_OBJ_MAX || s_next_id == 255) {
+    if (s_count >= DECK_OBJ_MAX || s_next_id == 255) {
         db_unlock();
         return DECK_ID_NONE;
     }
-    o = &s_snap.obj[s_snap.count];
+    o = &s_objs[s_count];
     memset(o, 0, sizeof(*o));
     o->id = (deck_id_t)(s_next_id + 1);
     s_next_id = o->id;
     o->type = type;
+    o->seq = 1;
     copy_str(o->name, DECK_NAME_LEN, n);
     fill_defaults(o);
     if (type == DECK_TYPE_SETTINGS) {
@@ -575,7 +633,7 @@ deck_id_t deck_create(deck_type_t type, const char *name)
             o->attr.weather.temp_c = tc;
         }
     }
-    s_snap.count++;
+    s_count++;
     bump();
     {
         deck_id_t id = o->id;
@@ -584,14 +642,14 @@ deck_id_t deck_create(deck_type_t type, const char *name)
     }
 }
 
-void deck_get(deck_snapshot_t *out)
+uint32_t deck_seq(void)
 {
-    if (out == NULL) {
-        return;
-    }
+    uint32_t seq;
+
     db_lock();
-    *out = s_snap;
+    seq = s_seq;
     db_unlock();
+    return seq;
 }
 
 bool deck_get_obj(deck_id_t id, deck_obj_t *out)
@@ -627,6 +685,7 @@ bool deck_action(deck_id_t id, deck_act_t act, const deck_act_arg_t *arg)
     if (o != NULL) {
         dirty = apply_act(o, act, arg, &bl);
         if (dirty) {
+            o->seq++;
             bump();
             if (o->type == DECK_TYPE_SETTINGS &&
                     (act == DECK_ACT_SET_BACKLIGHT || act == DECK_ACT_EVENING)) {

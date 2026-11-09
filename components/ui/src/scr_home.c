@@ -47,6 +47,10 @@ static lv_obj_t *s_weather;
 static lv_obj_t *s_light_dot;
 static lv_obj_t *s_fan_dot;
 static uint32_t s_seq;
+static deck_id_t s_id_settings;
+static deck_id_t s_id_weather;
+static deck_id_t s_id_light;
+static deck_id_t s_id_fan;
 
 static void poll_home(void);
 
@@ -176,14 +180,19 @@ static void enter_home(lv_obj_t *root)
     lv_obj_t *chip;
     lv_obj_t *carousel;
     char buf[16];
-    deck_snapshot_t snap;
+    deck_obj_t set;
+    deck_obj_t wx;
+    bool has_set;
+    bool has_wx;
 
     s_light_dot = NULL;
     s_fan_dot = NULL;
-    (void)deck_create(DECK_TYPE_WEATHER, "Weather");
-    (void)deck_create(DECK_TYPE_LIGHT, "Desk light");
-    (void)deck_create(DECK_TYPE_FAN, "Air flow");
-    deck_get(&snap);
+    s_id_settings = deck_create(DECK_TYPE_SETTINGS, "Settings");
+    s_id_weather = deck_create(DECK_TYPE_WEATHER, "Weather");
+    s_id_light = deck_create(DECK_TYPE_LIGHT, "Desk light");
+    s_id_fan = deck_create(DECK_TYPE_FAN, "Air flow");
+    has_set = deck_get_obj(s_id_settings, &set);
+    has_wx = deck_get_obj(s_id_weather, &wx);
 
     welcome = lv_obj_create(root);
     ui_strip(welcome);
@@ -200,7 +209,8 @@ static void enter_home(lv_obj_t *root)
         lv_obj_set_size(left, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(left, LV_FLEX_FLOW_COLUMN);
         {
-            s_greet = ui_label(left, snap.greeting, &ui_font_dm_16, COL_MUTED);
+            s_greet = ui_label(left, has_set ? set.attr.settings.greeting : "",
+                    &ui_font_dm_16, COL_MUTED);
         }
         lv_obj_set_style_text_letter_space(s_greet, 2, 0);
         {
@@ -221,10 +231,7 @@ static void enter_home(lv_obj_t *root)
     lv_obj_set_flex_align(chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(chip, 7, 0);
     ui_icon(chip, &ui_ico_sun, 20, COL_LIME);
-    {
-        const deck_obj_t *wx = deck_snap_type(&snap, DECK_TYPE_WEATHER);
-        snprintf(buf, sizeof(buf), "%d°", wx != NULL ? wx->attr.weather.temp_c : 0);
-    }
+    snprintf(buf, sizeof(buf), "%d°", has_wx ? wx.attr.weather.temp_c : 0);
     s_weather = ui_label(chip, buf, &ui_font_sg_16, COL_INK);
 
     carousel = lv_obj_create(root);
@@ -251,21 +258,25 @@ static void enter_home(lv_obj_t *root)
 
 static void poll_home(void)
 {
-    deck_snapshot_t snap;
+    uint32_t seq;
     char buf[16];
+    deck_obj_t set;
+    deck_obj_t wx;
+    deck_obj_t light;
+    deck_obj_t fan;
 
-    deck_get(&snap);
-    if (s_greet == NULL || snap.seq == s_seq) {
+    if (s_greet == NULL) {
         return;
     }
-    s_seq = snap.seq;
-    {
-        const deck_obj_t *wx = deck_snap_type(&snap, DECK_TYPE_WEATHER);
-        const deck_obj_t *light = deck_snap_type(&snap, DECK_TYPE_LIGHT);
-        const deck_obj_t *fan = deck_snap_type(&snap, DECK_TYPE_FAN);
+    seq = deck_seq();
+    if (seq == s_seq) {
+        return;
+    }
+    s_seq = seq;
+    if (deck_get_obj(s_id_settings, &set)) {
         char greet[DECK_GREET_LEN];
         size_t i;
-        const char *src = snap.greeting;
+        const char *src = set.attr.settings.greeting;
 
         for (i = 0; src[i] != '\0' && i + 1 < sizeof(greet); i++) {
             char c = src[i];
@@ -276,14 +287,16 @@ static void poll_home(void)
         }
         greet[i] = '\0';
         lv_label_set_text(s_greet, greet);
-        snprintf(buf, sizeof(buf), "%d°", wx != NULL ? wx->attr.weather.temp_c : 0);
+    }
+    if (deck_get_obj(s_id_weather, &wx)) {
+        snprintf(buf, sizeof(buf), "%d°", wx.attr.weather.temp_c);
         lv_label_set_text(s_weather, buf);
-        if (s_light_dot != NULL && light != NULL) {
-            lv_obj_set_style_bg_color(s_light_dot, ui_col(light->attr.light.on ? COL_LIME : 0x55584F), 0);
-        }
-        if (s_fan_dot != NULL && fan != NULL) {
-            lv_obj_set_style_bg_color(s_fan_dot, ui_col(fan->attr.fan.on ? COL_LIME : 0x55584F), 0);
-        }
+    }
+    if (s_light_dot != NULL && deck_get_obj(s_id_light, &light)) {
+        lv_obj_set_style_bg_color(s_light_dot, ui_col(light.attr.light.on ? COL_LIME : 0x55584F), 0);
+    }
+    if (s_fan_dot != NULL && deck_get_obj(s_id_fan, &fan)) {
+        lv_obj_set_style_bg_color(s_fan_dot, ui_col(fan.attr.fan.on ? COL_LIME : 0x55584F), 0);
     }
 }
 
