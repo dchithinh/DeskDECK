@@ -6,7 +6,8 @@ import { spawnSync } from "node:child_process";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const FONT_DIR = join(ROOT, "tools", "figma_fonts");
 const OUT_DIR = join(ROOT, "components", "ui", "src");
-const ASCII = "0x20-0x7E,0xB0";
+/* ASCII + degree (°), multiply (×) and bullet (•, LVGL password mask). */
+const ASCII = "0x20-0x7E,0xB0,0xD7,0x2022";
 const CLOCK = "0x20,0x25,0x2B,0x2D-0x3A,0xB0,0x43";
 
 const JOBS = [

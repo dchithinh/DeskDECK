@@ -39,6 +39,7 @@ static void enter_add(lv_obj_t *root)
     lv_obj_set_flex_flow(hero, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(hero, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_ver(hero, 16, 0);
+    lv_obj_set_style_pad_row(hero, 5, 0);
 
     badge = lv_obj_create(hero);
     ui_strip(badge);
@@ -91,6 +92,7 @@ static void enter_add(lv_obj_t *root)
         lv_obj_set_flex_grow(txt, 1);
         lv_obj_set_height(txt, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(txt, 4, 0);
         ui_label(txt, s_opts[i].title, &ui_font_sg_16, COL_INK);
         ui_label(txt, s_opts[i].sub, &ui_font_dm_11, COL_MUTED);
         ui_icon(row, &ui_ico_plus, 20, COL_MUTED);

@@ -31,6 +31,7 @@ lv_obj_t *ui_label(lv_obj_t *parent, const char *text, const lv_font_t *font, ui
     lv_obj_set_clickable(lab, false);
     lv_obj_set_style_text_font(lab, font, 0);
     lv_obj_set_style_text_color(lab, ui_col(col), 0);
+    lv_obj_set_style_text_line_space(lab, 4, 0);
     lv_label_set_text(lab, text);
     return lab;
 }
@@ -95,7 +96,8 @@ lv_obj_t *ui_icon_btn(lv_obj_t *parent, const lv_image_dsc_t *src, lv_event_cb_t
     return btn;
 }
 
-lv_obj_t *ui_title_bar(lv_obj_t *parent, const char *eyebrow, const char *title)
+lv_obj_t *ui_title_bar_back(lv_obj_t *parent, const char *eyebrow, const char *title,
+                            lv_event_cb_t back_cb)
 {
     lv_obj_t *bar = lv_obj_create(parent);
     lv_obj_t *mid;
@@ -107,7 +109,7 @@ lv_obj_t *ui_title_bar(lv_obj_t *parent, const char *eyebrow, const char *title)
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
-    (void)ui_icon_btn(bar, &ui_ico_back, on_back_home, NULL);
+    (void)ui_icon_btn(bar, &ui_ico_back, back_cb != NULL ? back_cb : on_back_home, NULL);
 
     mid = lv_obj_create(bar);
     ui_strip(mid);
@@ -115,6 +117,7 @@ lv_obj_t *ui_title_bar(lv_obj_t *parent, const char *eyebrow, const char *title)
     lv_obj_set_height(mid, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(mid, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(mid, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(mid, 3, 0);
     {
         lv_obj_t *eye = ui_label(mid, eyebrow, &ui_font_dm_11, COL_MUTED);
         lv_obj_set_style_text_letter_space(eye, 1, 0);
@@ -125,4 +128,9 @@ lv_obj_t *ui_title_bar(lv_obj_t *parent, const char *eyebrow, const char *title)
     ui_strip(spacer);
     lv_obj_set_size(spacer, 39, 39);
     return bar;
+}
+
+lv_obj_t *ui_title_bar(lv_obj_t *parent, const char *eyebrow, const char *title)
+{
+    return ui_title_bar_back(parent, eyebrow, title, on_back_home);
 }

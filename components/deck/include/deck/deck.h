@@ -9,6 +9,7 @@ extern "C" {
 #endif
 
 #define DECK_SSID_LEN 32
+#define DECK_WIFI_AP_MAX 6
 #define DECK_TRACK_LEN 32
 #define DECK_ARTIST_LEN 32
 #define DECK_GREET_LEN 24
@@ -47,6 +48,11 @@ typedef enum {
     DECK_ACT_SKIP_S,
     DECK_ACT_SET_BACKLIGHT,
     DECK_ACT_EVENING,
+    DECK_ACT_SCAN_WIFI,
+    DECK_ACT_SELECT_WIFI,
+    DECK_ACT_CONNECT_WIFI,
+    DECK_ACT_SET_SLEEP,
+    DECK_ACT_TOGGLE_NIGHT_DIM,
 } deck_act_t;
 
 typedef struct {
@@ -84,13 +90,51 @@ typedef struct {
 } deck_weather_attr_t;
 
 typedef struct {
+    char ssid[DECK_SSID_LEN];
+    int8_t rssi;
+} deck_wifi_ap_t;
+
+typedef enum {
+    DECK_WIFI_STATE_DISCONNECTED = 0,
+    DECK_WIFI_STATE_CONNECTING,
+    DECK_WIFI_STATE_CONNECTED,
+    DECK_WIFI_STATE_AUTH_FAIL,
+    DECK_WIFI_STATE_FAIL,
+} deck_wifi_state_t;
+
+typedef struct {
     uint8_t backlight_pct;
+} deck_settings_display_t;
+
+typedef struct {
     uint8_t hour;
     uint8_t minute;
     char greeting[DECK_GREET_LEN];
-    bool wifi_on;
-    char wifi_ssid[DECK_SSID_LEN];
-    uint8_t battery_pct;
+} deck_settings_time_t;
+
+typedef struct {
+    bool on;
+    deck_wifi_state_t state;
+    char ssid[DECK_SSID_LEN];
+    uint8_t ap_count;
+    deck_wifi_ap_t aps[DECK_WIFI_AP_MAX];
+} deck_settings_wifi_t;
+
+typedef struct {
+    uint8_t pct;
+} deck_settings_battery_t;
+
+typedef struct {
+    uint8_t min;
+    bool night_dim;
+} deck_settings_sleep_t;
+
+typedef struct {
+    deck_settings_display_t display;
+    deck_settings_time_t time;
+    deck_settings_wifi_t wifi;
+    deck_settings_battery_t battery;
+    deck_settings_sleep_t sleep;
 } deck_settings_attr_t;
 
 typedef struct {
@@ -114,6 +158,7 @@ typedef struct {
     uint8_t u8;
     uint16_t u16;
     bool b;
+    const char *s;
 } deck_act_arg_t;
 
 void deck_init(void);

@@ -86,8 +86,14 @@ static lv_obj_t *device_card(lv_obj_t *grid, const lv_image_dsc_t *src, const ch
     lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(dot, ui_col(0x55584F), 0);
 
-    ui_label(btn, title, &ui_font_sg_16, COL_INK);
-    sub = ui_label(btn, "Off", &ui_font_dm_14, COL_MUTED);
+    lv_obj_t *txt = lv_obj_create(btn);
+    ui_strip(txt);
+    lv_obj_set_width(txt, lv_pct(100));
+    lv_obj_set_height(txt, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(txt, 4, 0);
+    ui_label(txt, title, &ui_font_sg_16, COL_INK);
+    sub = ui_label(txt, "Off", &ui_font_dm_14, COL_MUTED);
     if (is_light) {
         s_light_icon = icon;
         s_light_dot = dot;
@@ -137,6 +143,7 @@ static void enter_room(lv_obj_t *root)
     ui_strip(copy);
     lv_obj_set_size(copy, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(copy, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(copy, 3, 0);
     ui_label(copy, "Current climate", &ui_font_dm_11, COL_MUTED);
     ui_label(copy, "Comfortable", &ui_font_dm_11, COL_MUTED);
 
@@ -181,6 +188,7 @@ static void enter_room(lv_obj_t *root)
     lv_obj_set_size(mid, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(mid, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(mid, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(mid, 3, 0);
     ui_label(mid, "TARGET TEMPERATURE", &ui_font_dm_11, COL_MUTED);
     s_target = ui_label(mid, "23°C", &ui_font_sg_16, COL_INK);
     (void)ui_icon_btn(row, &ui_ico_plus, on_temp, (void *)(intptr_t)1);

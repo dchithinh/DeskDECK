@@ -138,6 +138,11 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
 }
 
 const pad = (value: number) => String(value).padStart(2, "0");
+const wifiNetworks = [
+  { name: "Desk Network", signal: "Strong" },
+  { name: "Home 5G", signal: "Strong" },
+  { name: "Studio Guest", signal: "Good" },
+];
 
 export default function App() {
   const [screen, setScreen] = useState("home");
@@ -151,9 +156,15 @@ export default function App() {
   const [temperature, setTemperature] = useState(23);
   const [playing, setPlaying] = useState(false);
   const [brightness, setBrightness] = useState(74);
+  const [wifiNetwork, setWifiNetwork] = useState("Desk Network");
+  const [wifiPassword, setWifiPassword] = useState("");
+  const [wifiConnected, setWifiConnected] = useState(true);
+  const [sleepAfter, setSleepAfter] = useState("10 min");
+  const [nightDim, setNightDim] = useState(true);
   const carousel = useRef<HTMLDivElement>(null);
   const dragStart = useRef<{ x: number; scrollLeft: number } | null>(null);
   const didDrag = useRef(false);
+  const suppressClickUntil = useRef(0);
 
   useEffect(() => {
     const clock = window.setInterval(() => setNow(new Date()), 1000);
@@ -212,15 +223,18 @@ export default function App() {
     if (!el) return;
     dragStart.current = { x: event.clientX, scrollLeft: el.scrollLeft };
     didDrag.current = false;
-    el.setPointerCapture(event.pointerId);
-    el.classList.add("is-dragging");
   };
 
   const moveDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     const el = carousel.current;
     if (!el || !dragStart.current) return;
     const distance = event.clientX - dragStart.current.x;
-    if (Math.abs(distance) > 5) didDrag.current = true;
+    if (Math.abs(distance) <= 5) return;
+    if (!didDrag.current) {
+      didDrag.current = true;
+      el.setPointerCapture(event.pointerId);
+      el.classList.add("is-dragging");
+    }
     el.scrollLeft = dragStart.current.scrollLeft - distance;
   };
 
@@ -228,17 +242,19 @@ export default function App() {
     const el = carousel.current;
     if (!el || !dragStart.current) return;
     dragStart.current = null;
-    el.releasePointerCapture(event.pointerId);
+    if (!didDrag.current) return;
+    if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
     el.classList.remove("is-dragging");
     const targetPage = Math.round(el.scrollLeft / el.clientWidth);
     el.scrollTo({ left: targetPage * el.clientWidth, behavior: "smooth" });
+    if (didDrag.current) suppressClickUntil.current = performance.now() + 120;
+    didDrag.current = false;
   };
 
   const blockDraggedClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!didDrag.current) return;
+    if (performance.now() > suppressClickUntil.current) return;
     event.preventDefault();
     event.stopPropagation();
-    didDrag.current = false;
   };
 
   const status = (
@@ -255,9 +271,9 @@ export default function App() {
     </header>
   );
 
-  const titleBar = (title: string, eyebrow: string) => (
+  const titleBar = (title: string, eyebrow: string, onBack = goHome) => (
     <div className="title-bar">
-      <button className="icon-button" onClick={goHome} aria-label="Back to home">
+      <button className="icon-button" onClick={onBack} aria-label="Go back">
         <Icon name="back" />
       </button>
       <div>
@@ -590,37 +606,217 @@ export default function App() {
                   onChange={(e) => setBrightness(Number(e.target.value))}
                 />
               </div>
-              <button className="setting-row">
+              <button className="setting-row" onClick={() => open("wifi-settings")}>
                 <span className="setting-symbol">
                   <Icon name="wifi" />
                 </span>
                 <span>
                   <b>Wi-Fi</b>
-                  <small>Desk Network</small>
+                  <small>{wifiNetwork}</small>
                 </span>
-                <em>Connected</em>
+                <em>{wifiConnected ? "Connected" : "Setup"}</em>
                 <Icon name="chevron" size={20} />
               </button>
-              <button className="setting-row">
+              <button className="setting-row" onClick={() => open("sleep-settings")}>
                 <span className="setting-symbol">
                   <Icon name="moon" />
                 </span>
                 <span>
                   <b>Sleep display</b>
-                  <small>After 10 minutes</small>
+                  <small>{sleepAfter === "Never" ? "Never sleeps" : `After ${sleepAfter}`}</small>
                 </span>
                 <Icon name="chevron" size={20} />
               </button>
-              <button className="setting-row">
+              <button className="setting-row" onClick={() => open("panel-info")}>
                 <span className="setting-symbol">
                   <Icon name="settings" />
                 </span>
                 <span>
                   <b>Panel info</b>
-                  <small>ESP32-S3 · v1.0</small>
+                  <small>ESP32-S3 - v1.0</small>
                 </span>
                 <Icon name="chevron" size={20} />
               </button>
+            </div>
+          </div>
+        )}
+
+        {screen === "wifi-settings" && (
+          <div className="screen detail-screen">
+            {titleBar("Wi-Fi", "Connectivity", () => open("settings"))}
+            <div className="sub-settings">
+              <div className="wifi-current">
+                <span className="setting-symbol">
+                  <Icon name="wifi" />
+                </span>
+                <div>
+                  <small>{wifiConnected ? "Connected to" : "Selected network"}</small>
+                  <strong>{wifiNetwork}</strong>
+                </div>
+                <i className={wifiConnected ? "online" : ""} />
+              </div>
+
+              <span className="section-label">Available networks</span>
+              <div className="wifi-select">
+                <Icon name="wifi" size={22} />
+                <label>
+                  <select
+                    aria-label="Available Wi-Fi networks"
+                    value={wifiNetwork}
+                    onChange={(event) => {
+                      setWifiNetwork(event.target.value);
+                      setWifiConnected(false);
+                      setWifiPassword("");
+                    }}
+                  >
+                    {wifiNetworks.map(({ name }) => (
+                      <option value={name} key={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  <small>
+                    {wifiNetworks.find(({ name }) => name === wifiNetwork)?.signal} signal - Secured
+                  </small>
+                </label>
+                <Icon name="chevron" size={20} />
+              </div>
+
+              <div className="wifi-form">
+                <label htmlFor="wifi-password">Password</label>
+                <input
+                  id="wifi-password"
+                  type="password"
+                  value={wifiPassword}
+                  placeholder="Enter network password"
+                  onChange={(event) => setWifiPassword(event.target.value)}
+                />
+              </div>
+              <button
+                className="primary-setting-button"
+                onClick={() => setWifiConnected(true)}
+                disabled={!wifiPassword && !wifiConnected}
+              >
+                <Icon name={wifiConnected ? "check" : "wifi"} size={20} />
+                {wifiConnected ? "Connected" : "Connect"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {screen === "sleep-settings" && (
+          <div className="screen detail-screen">
+            {titleBar("Sleep display", "Power control", () => open("settings"))}
+            <div className="sub-settings">
+              <div className="sleep-hero">
+                <span>
+                  <Icon name="moon" size={32} />
+                </span>
+                <div>
+                  <small>Display turns off</small>
+                  <strong>{sleepAfter === "Never" ? "Never" : `After ${sleepAfter}`}</strong>
+                </div>
+              </div>
+              <span className="section-label">Sleep after</span>
+              <button className="sleep-options" onClick={() => open("sleep-timeout")}>
+                <span>
+                  <b>Screen timeout</b>
+                  <small>Choose when the display sleeps</small>
+                </span>
+                <strong>{sleepAfter}</strong>
+                <Icon name="chevron" size={22} />
+              </button>
+              <button className="toggle-setting" onClick={() => setNightDim(!nightDim)}>
+                <span className="setting-symbol">
+                  <Icon name="moon" />
+                </span>
+                <span>
+                  <b>Night dimming</b>
+                  <small>Lower brightness after 10 PM</small>
+                </span>
+                <i className={nightDim ? "on" : ""}>
+                  <u />
+                </i>
+              </button>
+              <div className="sleep-note">
+                <Icon name="spark" size={18} />
+                <p>Tap the screen once to wake DeskDeck.</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {screen === "sleep-timeout" && (
+          <div className="screen detail-screen">
+            {titleBar("Screen timeout", "Sleep display", () => open("sleep-settings"))}
+            <div className="timeout-select">
+              <div className="timeout-intro">
+                <Icon name="clock" size={25} />
+                <p>Select how long DeskDeck waits before turning off the display.</p>
+              </div>
+              <div className="timeout-list">
+                {[
+                  ["2 min", "Best for saving power"],
+                  ["5 min", "Short idle time"],
+                  ["10 min", "Recommended"],
+                  ["30 min", "Keep controls visible"],
+                  ["Never", "Display always stays on"],
+                ].map(([option, description]) => (
+                  <button
+                    className={sleepAfter === option ? "selected" : ""}
+                    key={option}
+                    onClick={() => {
+                      setSleepAfter(option);
+                      open("sleep-settings");
+                    }}
+                  >
+                    <span>
+                      <b>{option}</b>
+                      <small>{description}</small>
+                    </span>
+                    <i>{sleepAfter === option && <Icon name="check" size={16} />}</i>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {screen === "panel-info" && (
+          <div className="screen detail-screen">
+            {titleBar("Panel info", "About DeskDeck", () => open("settings"))}
+            <div className="sub-settings">
+              <div className="panel-identity">
+                <span>
+                  <Icon name="settings" size={33} />
+                </span>
+                <div>
+                  <small>DESK PANEL</small>
+                  <h2>DeskDeck</h2>
+                  <p>ESP32-S3 - 480 × 480</p>
+                </div>
+              </div>
+              <div className="info-list">
+                {[
+                  ["Software", "DeskDeck OS 1.0.0"],
+                  ["Processor", "ESP32-S3 - Dual-core"],
+                  ["Memory", "8 MB PSRAM"],
+                  ["Display", "4.0 inch - 480 × 480"],
+                  ["Network", wifiConnected ? wifiNetwork : "Not connected"],
+                ].map(([label, value]) => (
+                  <div className="info-row" key={label}>
+                    <span>{label}</span>
+                    <strong>{value}</strong>
+                  </div>
+                ))}
+              </div>
+              <div className="system-ready">
+                <i />
+                <span>
+                  <b>System ready</b>
+                  <small>All services are running normally</small>
+                </span>
+              </div>
             </div>
           </div>
         )}

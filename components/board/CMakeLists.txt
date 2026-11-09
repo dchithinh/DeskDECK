@@ -4,7 +4,8 @@ idf_component_register(
         "src/board_i2c.c"
         "src/board_display.c"
         "src/board_rtc.c"
+        "src/board_wifi.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "src"
-    REQUIRES driver esp32_s3_touch_lcd_4 esp_lcd esp_lcd_touch
+    REQUIRES driver esp32_s3_touch_lcd_4 esp_lcd esp_lcd_touch esp_wifi esp_netif esp_event nvs_flash
 )

@@ -80,6 +80,7 @@ static void enter_music(lv_obj_t *root)
         lv_obj_set_height(info, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(info, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(info, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_row(info, 4, 0);
         ui_label(info, "DESK RADIO", &ui_font_dm_11, COL_LIME);
         s_track = ui_label(info, "Slow Sunday", &ui_font_sg_22, COL_INK);
         s_artist = ui_label(info, "Lo-Fi Fruits Music", &ui_font_dm_14, COL_MUTED);

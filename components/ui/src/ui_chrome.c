@@ -95,11 +95,11 @@ void ui_chrome_paint(void)
         return;
     }
     s_seq = set.seq;
-    snprintf(buf, sizeof(buf), "%02u:%02u", set.attr.settings.hour, set.attr.settings.minute);
+    snprintf(buf, sizeof(buf), "%02u:%02u", set.attr.settings.time.hour, set.attr.settings.time.minute);
     lv_label_set_text(s_clock, buf);
-    lv_obj_set_style_image_recolor(s_wifi, ui_col(set.attr.settings.wifi_on ? COL_INK : COL_MUTED), 0);
+    lv_obj_set_style_image_recolor(s_wifi, ui_col(set.attr.settings.wifi.on ? COL_INK : COL_MUTED), 0);
     if (s_batt_fill != NULL) {
-        int32_t w = (int32_t)((14u * set.attr.settings.battery_pct) / 100u);
+        int32_t w = (int32_t)((14u * set.attr.settings.battery.pct) / 100u);
         if (w < 2) {
             w = 2;
         }

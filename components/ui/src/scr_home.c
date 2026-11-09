@@ -208,8 +208,9 @@ static void enter_home(lv_obj_t *root)
         ui_strip(left);
         lv_obj_set_size(left, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(left, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(left, 4, 0);
         {
-            s_greet = ui_label(left, has_set ? set.attr.settings.greeting : "",
+            s_greet = ui_label(left, has_set ? set.attr.settings.time.greeting : "",
                     &ui_font_dm_16, COL_MUTED);
         }
         lv_obj_set_style_text_letter_space(s_greet, 2, 0);
@@ -276,7 +277,7 @@ static void poll_home(void)
     if (deck_get_obj(s_id_settings, &set)) {
         char greet[DECK_GREET_LEN];
         size_t i;
-        const char *src = set.attr.settings.greeting;
+        const char *src = set.attr.settings.time.greeting;
 
         for (i = 0; src[i] != '\0' && i + 1 < sizeof(greet); i++) {
             char c = src[i];

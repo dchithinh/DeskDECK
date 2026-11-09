@@ -110,6 +110,7 @@ static void enter_focus(lv_obj_t *root)
     lv_obj_center(face);
     lv_obj_set_flex_flow(face, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(face, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(face, 6, 0);
     s_status = ui_label(face, "Ready when you are", &ui_font_dm_11, COL_MUTED);
     {
         lv_obj_t *clock = lv_obj_create(face);
