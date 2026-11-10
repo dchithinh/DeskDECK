@@ -50,6 +50,49 @@ uint8_t hw_wifi_scan(hw_wifi_ap_t *out, uint8_t max_ap);
 bool hw_wifi_connect(const char *ssid, const char *pass);
 hw_wifi_state_t hw_wifi_status(void);
 
+#define HW_STORAGE_MAGIC 0x4445434B /* 'DECK' */
+#define HW_STORAGE_VERSION 1
+
+typedef enum {
+    HW_STORAGE_BACKEND_NONE = 0,
+    HW_STORAGE_BACKEND_SD,
+    HW_STORAGE_BACKEND_NVS,
+    HW_STORAGE_BACKEND_HOST,
+} hw_storage_backend_t;
+
+typedef struct {
+    uint32_t magic;
+    uint16_t version;
+    uint8_t  backlight_pct;
+    uint8_t  sleep_minutes;
+    bool     night_dim;
+    char     wifi_ssid[HW_WIFI_SSID_LEN];
+    char     wifi_pass[64];
+    bool     wifi_autoconnect;
+    uint8_t  _pad[1];
+    uint32_t crc32;
+} hw_persisted_settings_t;
+
+#ifndef DECK_STORAGE_FORMAT_JSON
+#define DECK_STORAGE_FORMAT_JSON 1
+#endif
+
+typedef enum {
+    HW_STORAGE_FORMAT_BIN = 0,
+    HW_STORAGE_FORMAT_JSON = 1,
+} hw_storage_format_t;
+
+bool hw_storage_init(void);
+hw_storage_backend_t hw_storage_get_backend(void);
+const char *hw_storage_get_backend_name(void);
+hw_storage_format_t hw_storage_get_format(void);
+const char *hw_storage_get_format_name(void);
+bool hw_storage_load_settings(hw_persisted_settings_t *out);
+bool hw_storage_save_settings(const hw_persisted_settings_t *in);
+bool hw_storage_read_raw(const char *filename, void *buf, size_t max_len, size_t *out_len);
+bool hw_storage_write_raw(const char *filename, const void *buf, size_t len);
+const char *hw_storage_get_filename(const char *ext);
+
 #ifdef __cplusplus
 }
 #endif

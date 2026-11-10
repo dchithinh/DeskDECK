@@ -142,3 +142,81 @@ board_wifi_state_t board_wifi_status(void)
     }
     return s_sim_wifi_state;
 }
+
+#include "esp_log.h"
+#include <stdio.h>
+
+static const char *TAG_SIM_ST = "STORAGE_HOST";
+#define SIM_CFG_PATH "deskdeck_sim.cfg"
+
+bool board_storage_init(void)
+{
+    ESP_LOGI(TAG_SIM_ST, "Host storage initialized (target='%s')", SIM_CFG_PATH);
+    return true;
+}
+
+board_storage_type_t board_storage_get_type(void)
+{
+    return BOARD_STORAGE_HOST;
+}
+
+const char *board_storage_get_name(void)
+{
+    return "Host File (deskdeck_sim.cfg)";
+}
+
+bool board_storage_read_file(const char *filename, void *buf, size_t max_len, size_t *out_len)
+{
+    FILE *f;
+    size_t n;
+
+    if (filename == NULL || buf == NULL || max_len == 0) {
+        return false;
+    }
+    f = fopen(filename, "rb");
+    if (f == NULL) {
+        ESP_LOGD(TAG_SIM_ST, "File '%s' does not exist yet", filename);
+        return false;
+    }
+    n = fread(buf, 1, max_len, f);
+    fclose(f);
+    if (out_len != NULL) {
+        *out_len = n;
+    }
+    ESP_LOGD(TAG_SIM_ST, "Read %zu bytes from '%s'", n, filename);
+    return n > 0;
+}
+
+bool board_storage_write_file(const char *filename, const void *buf, size_t len)
+{
+    FILE *f;
+    size_t n;
+
+    if (filename == NULL || buf == NULL || len == 0) {
+        return false;
+    }
+    f = fopen(filename, "wb");
+    if (f == NULL) {
+        ESP_LOGE(TAG_SIM_ST, "Failed to open '%s' for writing", filename);
+        return false;
+    }
+    n = fwrite(buf, 1, len, f);
+    fclose(f);
+    if (n != len) {
+        ESP_LOGE(TAG_SIM_ST, "Short write (%zu / %zu bytes) to '%s'", n, len, filename);
+        return false;
+    }
+    ESP_LOGD(TAG_SIM_ST, "Wrote %zu bytes to '%s'", n, filename);
+    return true;
+}
+
+bool board_storage_read(void *buf, size_t len)
+{
+    size_t actual = 0;
+    return board_storage_read_file(SIM_CFG_PATH, buf, len, &actual) && (actual == len);
+}
+
+bool board_storage_write(const void *buf, size_t len)
+{
+    return board_storage_write_file(SIM_CFG_PATH, buf, len);
+}

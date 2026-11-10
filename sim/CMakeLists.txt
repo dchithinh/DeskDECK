@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.16)
 project(deskdeck_sim C CXX)
 
+if(NOT DEFINED DECK_STORAGE_FORMAT_JSON)
+    set(DECK_STORAGE_FORMAT_JSON 1)
+endif()
+add_compile_definitions(DECK_STORAGE_FORMAT_JSON=${DECK_STORAGE_FORMAT_JSON})
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
@@ -55,7 +60,11 @@ add_executable(deskdeck_sim
     main.c
     board_host.c
     hw_host.c
+    ${DESKDECK_ROOT}/components/hw/src/hal_storage_json.c
     ${DESKDECK_ROOT}/components/deck/src/deck.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_sync.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
     ${DESKDECK_ROOT}/components/ui/src/ui.c
     ${DESKDECK_ROOT}/components/ui/src/ui_theme.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_dm_11.c
@@ -84,6 +93,7 @@ target_include_directories(deskdeck_sim PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${DESKDECK_ROOT}/components/board/include
     ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
     ${DESKDECK_ROOT}/components/deck/include
     ${DESKDECK_ROOT}/components/ui/include
     ${DESKDECK_ROOT}/components/ui/src
@@ -105,4 +115,28 @@ endif()
 if(MINGW)
     target_link_libraries(deskdeck_sim PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_options(deskdeck_sim PRIVATE -mwindows)
+endif()
+
+add_executable(test_pipeline
+    test_pipeline.c
+    board_host.c
+    hw_host.c
+    ${DESKDECK_ROOT}/components/hw/src/hal_storage_json.c
+    ${DESKDECK_ROOT}/components/deck/src/deck.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_sync.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
+)
+target_include_directories(test_pipeline PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+)
+target_compile_definitions(test_pipeline PRIVATE
+    UI_SIM=1
+)
+if(MINGW)
+    target_link_libraries(test_pipeline PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
 endif()

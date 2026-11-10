@@ -27,6 +27,13 @@ typedef enum {
     BOARD_WIFI_STATE_FAIL,
 } board_wifi_state_t;
 
+typedef enum {
+    BOARD_STORAGE_NONE = 0,
+    BOARD_STORAGE_SD,
+    BOARD_STORAGE_NVS,
+    BOARD_STORAGE_HOST,
+} board_storage_type_t;
+
 bool board_init(void);
 bool board_display_start(void);
 bool board_display_started(void);
@@ -40,6 +47,14 @@ bool board_wifi_init(void);
 uint8_t board_wifi_scan(board_wifi_ap_t *out, uint8_t max_ap);
 bool board_wifi_connect(const char *ssid, const char *pass);
 board_wifi_state_t board_wifi_status(void);
+
+bool board_storage_init(void);
+board_storage_type_t board_storage_get_type(void);
+const char *board_storage_get_name(void);
+bool board_storage_read(void *buf, size_t len);
+bool board_storage_write(const void *buf, size_t len);
+bool board_storage_read_file(const char *filename, void *buf, size_t max_len, size_t *out_len);
+bool board_storage_write_file(const char *filename, const void *buf, size_t len);
 
 #ifdef __cplusplus
 }

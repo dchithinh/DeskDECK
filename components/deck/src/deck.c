@@ -1,5 +1,7 @@
 #include "deck/deck.h"
-
+#include "deck/deck_hub.h"
+#include "deck_sync.h"
+#include "esp_log.h"
 #include "hal/hal.h"
 
 #include <string.h>
@@ -15,6 +17,20 @@
 #endif
 
 #define DECK_TICK_MS 200
+
+static deck_obj_t   s_objs[DECK_OBJ_MAX];
+static uint8_t      s_count;
+static uint32_t     s_seq;
+static deck_id_t    s_next_id;
+static time_t       s_last_tick;
+
+#ifdef UI_SIM
+static CRITICAL_SECTION s_lock;
+static HANDLE s_timer;
+#else
+static SemaphoreHandle_t s_lock;
+static esp_timer_handle_t s_timer;
+#endif
 
 static void copy_str(char *dst, size_t dst_n, const char *src)
 {
@@ -34,19 +50,6 @@ static void copy_str(char *dst, size_t dst_n, const char *src)
     dst[i] = '\0';
 }
 
-static deck_obj_t s_objs[DECK_OBJ_MAX];
-static uint8_t s_count;
-static uint32_t s_seq;
-static deck_id_t s_next_id;
-static time_t s_last_tick;
-
-#ifdef UI_SIM
-static CRITICAL_SECTION s_lock;
-static HANDLE s_timer;
-#else
-static SemaphoreHandle_t s_lock;
-static esp_timer_handle_t s_timer;
-#endif
 
 static void db_lock(void)
 {
@@ -668,9 +671,30 @@ static void start_time_tick(void)
 #endif
 }
 
+static void init_settings_from_storage(deck_id_t sid)
+{
+    deck_settings_attr_t loaded;
+    deck_obj_t *sobj;
+
+    if (sid == DECK_ID_NONE) {
+        return;
+    }
+    db_lock();
+    sobj = find_id(sid);
+    if (sobj != NULL) {
+        loaded = sobj->attr.settings;
+        if (deck_sync_load_initial(&loaded)) {
+            sobj->attr.settings = loaded;
+            hw_backlight_set(loaded.display.backlight_pct);
+        }
+    }
+    db_unlock();
+}
+
 void deck_init(void)
 {
     time_t now;
+    deck_id_t sid;
 
 #ifdef UI_SIM
     InitializeCriticalSection(&s_lock);
@@ -690,8 +714,41 @@ void deck_init(void)
     s_seq = 1;
     db_unlock();
 
-    (void)deck_create(DECK_TYPE_SETTINGS, "Settings");
+    (void)hw_storage_init();
+    sid = deck_create(DECK_TYPE_SETTINGS, "Settings");
+    init_settings_from_storage(sid);
+    (void)deck_sync_init();
+    (void)hub_init();
     start_time_tick();
+}
+
+const char *deck_type_to_str(deck_type_t type)
+{
+    switch (type) {
+    case DECK_TYPE_LIGHT:    return "light";
+    case DECK_TYPE_FAN:      return "fan";
+    case DECK_TYPE_CLIMATE:  return "climate";
+    case DECK_TYPE_PLAYER:   return "player";
+    case DECK_TYPE_FOCUS:    return "focus";
+    case DECK_TYPE_WEATHER:  return "weather";
+    case DECK_TYPE_SETTINGS: return "settings";
+    default:                 return "none";
+    }
+}
+
+deck_type_t deck_type_from_str(const char *str)
+{
+    if (str == NULL) {
+        return DECK_TYPE_NONE;
+    }
+    if (strcmp(str, "light") == 0)    return DECK_TYPE_LIGHT;
+    if (strcmp(str, "fan") == 0)      return DECK_TYPE_FAN;
+    if (strcmp(str, "climate") == 0)  return DECK_TYPE_CLIMATE;
+    if (strcmp(str, "player") == 0)   return DECK_TYPE_PLAYER;
+    if (strcmp(str, "focus") == 0)    return DECK_TYPE_FOCUS;
+    if (strcmp(str, "weather") == 0)  return DECK_TYPE_WEATHER;
+    if (strcmp(str, "settings") == 0) return DECK_TYPE_SETTINGS;
+    return DECK_TYPE_NONE;
 }
 
 deck_id_t deck_find(deck_type_t type)
@@ -710,7 +767,24 @@ deck_id_t deck_find(deck_type_t type)
     return id;
 }
 
-deck_id_t deck_create(deck_type_t type, const char *name)
+deck_id_t deck_find_by_name(deck_type_t type, const char *name)
+{
+    deck_obj_t *o;
+    deck_id_t id = DECK_ID_NONE;
+
+    if (name == NULL) {
+        return DECK_ID_NONE;
+    }
+    db_lock();
+    o = find_named(type, name);
+    if (o != NULL) {
+        id = o->id;
+    }
+    db_unlock();
+    return id;
+}
+
+deck_id_t deck_create_ext(deck_type_t type, const char *name, const char *room, bool pinned)
 {
     deck_obj_t *ex;
     deck_obj_t *o;
@@ -753,7 +827,11 @@ deck_id_t deck_create(deck_type_t type, const char *name)
     s_next_id = o->id;
     o->type = type;
     o->seq = 1;
+    o->pinned = pinned;
     copy_str(o->name, DECK_NAME_LEN, n);
+    if (room != NULL) {
+        copy_str(o->room, DECK_NAME_LEN, room);
+    }
     fill_defaults(o);
     if (type == DECK_TYPE_SETTINGS) {
         o->attr.settings.display.backlight_pct = bl;
@@ -774,6 +852,101 @@ deck_id_t deck_create(deck_type_t type, const char *name)
         db_unlock();
         return id;
     }
+}
+
+deck_id_t deck_create(deck_type_t type, const char *name)
+{
+    return deck_create_ext(type, name, "", true);
+}
+
+uint8_t deck_get_all(deck_obj_t *out_arr, uint8_t max_count)
+{
+    uint8_t i, copied = 0;
+
+    if (out_arr == NULL || max_count == 0) {
+        return 0;
+    }
+    db_lock();
+    for (i = 0; i < s_count && copied < max_count; i++) {
+        out_arr[copied++] = s_objs[i];
+    }
+    db_unlock();
+    return copied;
+}
+
+uint8_t deck_get_by_room(const char *room, deck_obj_t *out_arr, uint8_t max_count)
+{
+    uint8_t i, copied = 0;
+
+    if (room == NULL || out_arr == NULL || max_count == 0) {
+        return 0;
+    }
+    db_lock();
+    for (i = 0; i < s_count && copied < max_count; i++) {
+        if (strcmp(s_objs[i].room, room) == 0) {
+            out_arr[copied++] = s_objs[i];
+        }
+    }
+    db_unlock();
+    return copied;
+}
+
+uint8_t deck_get_pinned(deck_obj_t *out_arr, uint8_t max_count)
+{
+    uint8_t i, copied = 0;
+
+    if (out_arr == NULL || max_count == 0) {
+        return 0;
+    }
+    db_lock();
+    for (i = 0; i < s_count && copied < max_count; i++) {
+        if (s_objs[i].pinned && s_objs[i].type != DECK_TYPE_SETTINGS) {
+            out_arr[copied++] = s_objs[i];
+        }
+    }
+    db_unlock();
+    return copied;
+}
+
+static void merge_restored_obj(deck_obj_t *dst, const deck_obj_t *src)
+{
+    dst->attr = src->attr;
+    copy_str(dst->room, DECK_NAME_LEN, src->room);
+    dst->pinned = src->pinned;
+    dst->seq++;
+}
+
+static void insert_restored_obj(const deck_obj_t *src)
+{
+    if (s_count >= DECK_OBJ_MAX) {
+        return;
+    }
+    s_objs[s_count] = *src;
+    if (s_objs[s_count].id >= s_next_id) {
+        s_next_id = s_objs[s_count].id;
+    }
+    s_objs[s_count].seq = 1;
+    s_count++;
+}
+
+void deck_restore_objects(const deck_obj_t *objs, uint8_t count)
+{
+    uint8_t i;
+
+    if (objs == NULL || count == 0) {
+        return;
+    }
+    db_lock();
+    for (i = 0; i < count; i++) {
+        deck_obj_t *ex = find_named(objs[i].type, objs[i].name);
+        if (ex != NULL) {
+            merge_restored_obj(ex, &objs[i]);
+        } else {
+            insert_restored_obj(&objs[i]);
+        }
+    }
+    bump();
+    db_unlock();
 }
 
 uint32_t deck_seq(void)
@@ -804,9 +977,29 @@ bool deck_get_obj(deck_id_t id, deck_obj_t *out)
     return ok;
 }
 
+static void enqueue_user_job(deck_id_t id, deck_type_t type, deck_act_t act, const deck_act_arg_t *arg)
+{
+    static uint32_t s_req_seq = 0;
+    hub_job_t job;
+
+    if (type == DECK_TYPE_SETTINGS) {
+        return;
+    }
+    memset(&job, 0, sizeof(job));
+    job.req_seq = ++s_req_seq;
+    job.obj_id = id;
+    job.obj_type = type;
+    job.act = act;
+    if (arg != NULL) {
+        job.arg = *arg;
+    }
+    (void)hub_enqueue_action(&job);
+}
+
 bool deck_action(deck_id_t id, deck_act_t act, const deck_act_arg_t *arg)
 {
     deck_obj_t *o;
+    deck_type_t type = DECK_TYPE_NONE;
     bool dirty = false;
     uint8_t bl = 0;
     bool set_bl = false;
@@ -817,6 +1010,7 @@ bool deck_action(deck_id_t id, deck_act_t act, const deck_act_arg_t *arg)
     db_lock();
     o = find_id(id);
     if (o != NULL) {
+        type = o->type;
         dirty = apply_act(o, act, arg, &bl);
         if (dirty) {
             o->seq++;
@@ -831,8 +1025,47 @@ bool deck_action(deck_id_t id, deck_act_t act, const deck_act_arg_t *arg)
         }
     }
     db_unlock();
+
     if (set_bl) {
         hw_backlight_set(bl);
     }
+    if (dirty) {
+        if (deck_sync_is_persisted_act(act)) {
+            deck_sync_notify();
+        }
+        enqueue_user_job(id, type, act, arg);
+    }
     return dirty;
+}
+
+bool deck_ingest(deck_id_t id, const deck_obj_t *patch)
+{
+    deck_obj_t *o;
+    uint32_t old_seq;
+
+    if (patch == NULL || id == DECK_ID_NONE) {
+        return false;
+    }
+    db_lock();
+    o = find_id(id);
+    if (o == NULL) {
+        db_unlock();
+        ESP_LOGW("DECK", "Ingest dropped: object %u not found", id);
+        return false;
+    }
+    if (patch->seq < o->seq) {
+        ESP_LOGW("DECK", "Ingest discarded stale update for '%s' (patch_seq=%" PRIu32 " < cur_seq=%" PRIu32 ")",
+                 o->name, patch->seq, o->seq);
+        db_unlock();
+        return false;
+    }
+    old_seq = o->seq;
+    o->attr = patch->attr;
+    o->seq++;
+    bump();
+    db_unlock();
+
+    ESP_LOGI("DECK", "Ingest accepted update for '%s' (seq %" PRIu32 " -> %" PRIu32 ")",
+             o->name, old_seq, o->seq);
+    return true;
 }

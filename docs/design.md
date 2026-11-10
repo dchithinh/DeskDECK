@@ -323,9 +323,9 @@ flowchart TD
     end
 
     subgraph Backend ["Backend: components/deck (Thread-Safe In-Memory DB)"]
-        ACT["deck_act(source = USER)"]
+        ACT["deck_action() (UI / User Intent)"]
         RAM[("RAM Database\nProtected by s_lock")]
-        INGEST["deck_ingest(source = NET)"]
+        INGEST["deck_ingest(id, patch) (Server Fact)"]
     end
 
     subgraph IPC ["FreeRTOS Inter-Task Queue"]
@@ -398,11 +398,11 @@ sequenceDiagram
 
     Broker->>HubTask: MQTT Inbound: "desk/{panel}/dev/light/1/state" {"on": false}
     HubTask->>HubTask: Parse topic and JSON payload (id=1, on=false)
-    HubTask->>Deck: deck_ingest(id=1, patch, DECK_SRC_NET)
+    HubTask->>Deck: deck_ingest(id=1, patch)
     Deck->>Deck: acquire db_lock()
     Deck->>Deck: merge patch into s_objs[id] attributes
     Deck->>Deck: bump revision (seq++)
-    Note over Deck: source is DECK_SRC_NET -> do NOT push to outbox queue (Echo loop prevented)
+    Note over Deck: Ingest is server state -> do NOT push to outbox queue (Echo loop prevented)
     Deck->>Deck: release db_lock()
     Deck-->>HubTask: return true
 
@@ -580,6 +580,104 @@ The storage subsystem (`hw_storage`) decouples the application from the underlyi
 - **SD Card (Current target)**: Used at this stage for persistent storage to protect the ESP32-S3 internal SPI flash from wear during development and testing.
 - **Future backends**: Other media (e.g. internal NVS flash, cloud sync) can be plugged in later under the exact same abstraction without modifying the backend or UI.
 - **Simulator**: Persists to the host filesystem for local testing.
+
+### Storage Formats: Flexible Dual-Format Support (JSON & Binary)
+
+DeskDECK supports both human-readable **JSON** and an ultra-compact **Binary struct with CRC32**, switchable at build time via the `DECK_STORAGE_FORMAT_JSON` flag:
+
+```cmake
+# In CMakeLists.txt (or pass -DDECK_STORAGE_FORMAT_JSON=0/1 to cmake):
+set(DECK_STORAGE_FORMAT_JSON 1)  # 1 = JSON (testing/debug), 0 = Binary (production)
+```
+
+| Feature | JSON Format (`DECK_STORAGE_FORMAT_JSON=1`) | Binary Format (`DECK_STORAGE_FORMAT_JSON=0`) |
+|---|---|---|
+| **File Name** | `deskdeck.json` (or `deskdeck_sim.json`) | `deskdeck.cfg` (or `deskdeck_sim.cfg`) |
+| **Payload Size** | ~180 – 250 bytes | Exact 112 bytes |
+| **Integrity Check**| Schema parser validation | Hardware CRC32 checksum |
+| **Human Editable**| Yes (Notepad, VS Code, SD card reader) | No (packed binary struct) |
+| **Primary Use** | Development, testing, SD card configuration | Production internal flash / NVS, ultra-fast I/O |
+
+#### 1. Unified JSON Schema (Settings + Objects Array)
+
+Instead of categorizing widgets into arbitrary screens, DeskDECK models every item as an object in the `"objects"` table. The UI screens simply query and render these objects based on their `room`, `type`, or `pinned` status:
+
+```json
+{
+  "version": 1,
+  "settings": {
+    "backlight_pct": 80,
+    "sleep_minutes": 5,
+    "night_dim": true,
+    "wifi_ssid": "HomeNetwork",
+    "wifi_pass": "MySecretPassword",
+    "wifi_autoconnect": true
+  },
+  "objects": [
+    {
+      "id": 1,
+      "type": "light",
+      "name": "Desk light",
+      "room": "Office",
+      "pinned": true,
+      "attr": { "on": false, "brightness": 80 }
+    },
+    {
+      "id": 2,
+      "type": "fan",
+      "name": "Air flow",
+      "room": "Office",
+      "pinned": true,
+      "attr": { "on": false, "speed": 1, "wing": 0 }
+    },
+    {
+      "id": 3,
+      "type": "climate",
+      "name": "Climate",
+      "room": "Office",
+      "pinned": true,
+      "attr": { "temp_c": 24, "target_c": 22 }
+    },
+    {
+      "id": 4,
+      "type": "focus",
+      "name": "Focus",
+      "room": "",
+      "pinned": false,
+      "attr": { "duration_s": 1500, "remain_s": 1500 }
+    },
+    {
+      "id": 5,
+      "type": "player",
+      "name": "Sounds",
+      "room": "",
+      "pinned": false,
+      "attr": { "playing": false }
+    }
+  ]
+}
+```
+
+#### 2. Compact Binary Struct Layout (112 bytes)
+```c
+typedef struct __attribute__((packed)) {
+    uint32_t magic;           // 0x4445434B ("DECK")
+    uint16_t version;         // Config schema version (1)
+    uint8_t  backlight_pct;   // 0 - 100
+    uint8_t  sleep_min;       // Timeout in minutes
+    uint8_t  night_dim;       // 0 or 1
+    uint8_t  wifi_auto;       // 0 or 1
+    char     wifi_ssid[32];   // SSID string
+    char     wifi_pass[64];   // WPA2 passphrase
+    uint32_t crc32;           // CRC32 checksum of previous fields
+} hw_persisted_settings_t;
+```
+
+#### 3. Automatic Cross-Format Fallback
+Both storage drivers (`hal.c` on ESP32-S3 and `hw_host.c` on simulator) implement intelligent cross-format fallback:
+- If configured for JSON (`DECK_STORAGE_FORMAT_JSON=1`) but no `deskdeck.json` exists on the SD card, the driver attempts to load `deskdeck.cfg` before falling back to defaults.
+- Conversely, if configured for Binary (`DECK_STORAGE_FORMAT_JSON=0`) but no `deskdeck.cfg` is found, the driver attempts to parse `deskdeck.json`.
+- Zero-dependency custom micro-parser (`hal_storage_json.c`) ensures zero heap allocation overhead during parsing and serializing.
 
 ### Sequence 1: Boot & restore
 

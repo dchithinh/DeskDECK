@@ -4,6 +4,7 @@
 #include "ui/ui.h"
 
 #include "lvgl.h"
+#include <stdio.h>
 
 #define SIM_HOR 480
 #define SIM_VER 480
@@ -14,6 +15,8 @@ int main(int argc, char **argv)
 
     (void)argc;
     (void)argv;
+
+    setvbuf(stdout, NULL, _IONBF, 0);
 
     lv_init();
     disp = lv_sdl_window_create(SIM_HOR, SIM_VER);

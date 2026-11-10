@@ -142,6 +142,8 @@ typedef struct {
     deck_type_t type;
     uint32_t seq;
     char name[DECK_NAME_LEN];
+    char room[DECK_NAME_LEN];
+    bool pinned;
     union {
         deck_light_attr_t light;
         deck_fan_attr_t fan;
@@ -165,12 +167,45 @@ void deck_init(void);
 
 /* Create instance for a catalog type. Same type+name returns the existing id. 0 = unsupported. */
 deck_id_t deck_create(deck_type_t type, const char *name);
+/* Create with room grouping and dashboard pinned flag */
+deck_id_t deck_create_ext(deck_type_t type, const char *name, const char *room, bool pinned);
 /* First instance of this type, or 0. */
 deck_id_t deck_find(deck_type_t type);
+deck_id_t deck_find_by_name(deck_type_t type, const char *name);
+
+const char *deck_type_to_str(deck_type_t type);
+deck_type_t deck_type_from_str(const char *str);
 
 uint32_t deck_seq(void);
 bool deck_get_obj(deck_id_t id, deck_obj_t *out);
+uint8_t deck_get_all(deck_obj_t *out_arr, uint8_t max_count);
+uint8_t deck_get_by_room(const char *room, deck_obj_t *out_arr, uint8_t max_count);
+uint8_t deck_get_pinned(deck_obj_t *out_arr, uint8_t max_count);
+void deck_restore_objects(const deck_obj_t *objs, uint8_t count);
+
+/* 1. Outbound / Local User Action (Updates RAM + queues to Hub Outbox) */
 bool deck_action(deck_id_t id, deck_act_t act, const deck_act_arg_t *arg);
+
+/* 2. Inbound / Remote Server Ingest (Updates RAM from Hub/MQTT with sequence guard, zero echo) */
+bool deck_ingest(deck_id_t id, const deck_obj_t *patch);
+
+/* Ergonomic action helpers for UI code */
+static inline bool deck_act_toggle(deck_id_t id)
+{
+    return deck_action(id, DECK_ACT_TOGGLE_ON, 0);
+}
+
+static inline bool deck_act_u8(deck_id_t id, deck_act_t act, uint8_t val)
+{
+    deck_act_arg_t a = { .u8 = val };
+    return deck_action(id, act, &a);
+}
+
+static inline bool deck_act_bool(deck_id_t id, deck_act_t act, bool val)
+{
+    deck_act_arg_t a = { .b = val };
+    return deck_action(id, act, &a);
+}
 
 #ifdef __cplusplus
 }
