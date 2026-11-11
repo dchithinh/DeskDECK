@@ -130,6 +130,44 @@ lv_obj_t *ui_title_bar_back(lv_obj_t *parent, const char *eyebrow, const char *t
     return bar;
 }
 
+lv_obj_t *ui_title_bar_action(lv_obj_t *parent, const char *eyebrow, const char *title,
+                              lv_event_cb_t back_cb, const lv_image_dsc_t *right_ico,
+                              lv_event_cb_t right_cb)
+{
+    lv_obj_t *bar = lv_obj_create(parent);
+    lv_obj_t *mid;
+
+    ui_strip(bar);
+    lv_obj_set_width(bar, lv_pct(100));
+    lv_obj_set_height(bar, 48);
+    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    (void)ui_icon_btn(bar, &ui_ico_back, back_cb != NULL ? back_cb : on_back_home, NULL);
+
+    mid = lv_obj_create(bar);
+    ui_strip(mid);
+    lv_obj_set_flex_grow(mid, 1);
+    lv_obj_set_height(mid, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(mid, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(mid, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(mid, 3, 0);
+    {
+        lv_obj_t *eye = ui_label(mid, eyebrow, &ui_font_dm_11, COL_MUTED);
+        lv_obj_set_style_text_letter_space(eye, 1, 0);
+        ui_label(mid, title, &ui_font_sg_22, COL_INK);
+    }
+
+    if (right_ico != NULL) {
+        (void)ui_icon_btn(bar, right_ico, right_cb, NULL);
+    } else {
+        lv_obj_t *spacer = lv_obj_create(bar);
+        ui_strip(spacer);
+        lv_obj_set_size(spacer, 39, 39);
+    }
+    return bar;
+}
+
 lv_obj_t *ui_title_bar(lv_obj_t *parent, const char *eyebrow, const char *title)
 {
     return ui_title_bar_back(parent, eyebrow, title, on_back_home);

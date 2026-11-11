@@ -163,5 +163,10 @@ int main(void)
     printf("\n=======================================================\n");
     printf("ALL 5 ARCHITECTURAL TESTS PASSED CLEANLY!\n");
     printf("=======================================================\n\n");
+
+    /* Clean up test artifacts so deskdeck_sim.json does not pollute simulator */
+    (void)remove("deskdeck_sim.json");
+    (void)remove("deskdeck_sim.cfg");
+
     return 0;
 }

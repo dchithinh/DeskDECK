@@ -813,6 +813,11 @@ deck_id_t deck_create_ext(deck_type_t type, const char *name, const char *room, 
     db_lock();
     ex = find_named(type, n);
     if (ex != NULL) {
+        if (pinned && !ex->pinned) {
+            ex->pinned = true;
+            bump();
+            deck_sync_notify();
+        }
         deck_id_t id = ex->id;
         db_unlock();
         return id;
@@ -856,7 +861,7 @@ deck_id_t deck_create_ext(deck_type_t type, const char *name, const char *room, 
 
 deck_id_t deck_create(deck_type_t type, const char *name)
 {
-    return deck_create_ext(type, name, "", true);
+    return deck_create_ext(type, name, "", false);
 }
 
 uint8_t deck_get_all(deck_obj_t *out_arr, uint8_t max_count)
@@ -906,6 +911,46 @@ uint8_t deck_get_pinned(deck_obj_t *out_arr, uint8_t max_count)
     }
     db_unlock();
     return copied;
+}
+
+bool deck_set_pinned(deck_id_t id, bool pinned)
+{
+    deck_obj_t *o;
+    bool changed = false;
+
+    db_lock();
+    o = find_id(id);
+    if (o != NULL && o->pinned != pinned) {
+        o->pinned = pinned;
+        bump();
+        changed = true;
+    }
+    db_unlock();
+    if (changed) {
+        deck_sync_notify();
+    }
+    return changed;
+}
+
+bool deck_delete(deck_id_t id)
+{
+    uint8_t i, j;
+    bool found = false;
+
+    db_lock();
+    for (i = 0; i < s_count; i++) {
+        if (s_objs[i].id == id) {
+            found = true;
+            for (j = i; j + 1 < s_count; j++) {
+                s_objs[j] = s_objs[j + 1];
+            }
+            s_count--;
+            bump();
+            break;
+        }
+    }
+    db_unlock();
+    return found;
 }
 
 static void merge_restored_obj(deck_obj_t *dst, const deck_obj_t *src)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 type IconName =
   | "arrow"
@@ -143,6 +144,21 @@ const wifiNetworks = [
   { name: "Home 5G", signal: "Strong" },
   { name: "Studio Guest", signal: "Good" },
 ];
+const supportedButtons = [
+  { id: "light", label: "Light", description: "Toggle your desk light", icon: "bulb" },
+  { id: "fan", label: "Fan", description: "Control room air flow", icon: "fan" },
+  { id: "ac", label: "AC", description: "Set room temperature", icon: "thermometer" },
+  { id: "weather", label: "Weather", description: "View current conditions", icon: "sun" },
+  { id: "radio", label: "Radio", description: "Open your desk radio", icon: "play" },
+  { id: "scenes", label: "Scenes", description: "Run room automations", icon: "spark" },
+] as const satisfies ReadonlyArray<{
+  id: string;
+  label: string;
+  description: string;
+  icon: IconName;
+}>;
+type SupportedButtonId = (typeof supportedButtons)[number]["id"];
+type AddedButton = { instanceId: number; type: SupportedButtonId; active: boolean };
 
 export default function App() {
   const [screen, setScreen] = useState("home");
@@ -151,6 +167,13 @@ export default function App() {
   const [seconds, setSeconds] = useState(25 * 60);
   const [running, setRunning] = useState(false);
   const [sessionLength, setSessionLength] = useState(25);
+  const [focusTab, setFocusTab] = useState<"timer" | "today" | "week">("timer");
+  const [completedSessions, setCompletedSessions] = useState(5);
+  const [trackedMinutes, setTrackedMinutes] = useState(125);
+  const [dailyGoal, setDailyGoal] = useState(150);
+  const [autoBreak, setAutoBreak] = useState(true);
+  const [focusFullMode, setFocusFullMode] = useState(false);
+  const [lastFocusInteraction, setLastFocusInteraction] = useState(Date.now());
   const [lights, setLights] = useState(true);
   const [fan, setFan] = useState(false);
   const [temperature, setTemperature] = useState(23);
@@ -161,10 +184,21 @@ export default function App() {
   const [wifiConnected, setWifiConnected] = useState(true);
   const [sleepAfter, setSleepAfter] = useState("10 min");
   const [nightDim, setNightDim] = useState(true);
+  const [addedButtons, setAddedButtons] = useState<AddedButton[]>([]);
+  const [selectedButtonType, setSelectedButtonType] = useState<SupportedButtonId>("light");
+  const [launcherOrder, setLauncherOrder] = useState(["focus", "music", "settings", "add"]);
+  const [editMode, setEditMode] = useState(false);
+  const [draggingAppId, setDraggingAppId] = useState<string | null>(null);
+  const [dragPoint, setDragPoint] = useState<{ x: number; y: number } | null>(null);
   const carousel = useRef<HTMLDivElement>(null);
   const dragStart = useRef<{ x: number; scrollLeft: number } | null>(null);
   const didDrag = useRef(false);
   const suppressClickUntil = useRef(0);
+  const nextAddedButtonId = useRef(1);
+  const appPressTimer = useRef<number | null>(null);
+  const appPressOrigin = useRef<{ x: number; y: number } | null>(null);
+  const lastDragPageChange = useRef(0);
+  const lastAppReorder = useRef(0);
 
   useEffect(() => {
     const clock = window.setInterval(() => setNow(new Date()), 1000);
@@ -177,22 +211,38 @@ export default function App() {
       setSeconds((value) => {
         if (value <= 1) {
           setRunning(false);
+          setFocusFullMode(false);
+          setCompletedSessions((count) => count + 1);
+          setTrackedMinutes((minutes) => minutes + sessionLength);
           return 0;
         }
         return value - 1;
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [running]);
+  }, [running, sessionLength]);
+
+  useEffect(() => {
+    if (!running || screen !== "focus" || focusTab !== "timer" || focusFullMode) return;
+    const idleTimer = window.setTimeout(() => setFocusFullMode(true), 10_000);
+    return () => window.clearTimeout(idleTimer);
+  }, [running, screen, focusTab, focusFullMode, lastFocusInteraction]);
 
   const open = (next: string) => {
     setScreen(next);
     setRunning(false);
+    setFocusFullMode(false);
   };
 
   const goHome = () => {
     setScreen("home");
     setRunning(false);
+    setFocusFullMode(false);
+  };
+
+  const registerFocusInteraction = () => {
+    setFocusFullMode(false);
+    setLastFocusInteraction(Date.now());
   };
 
   const setFocusLength = (minutes: number) => {
@@ -218,7 +268,7 @@ export default function App() {
   };
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "mouse") return;
+    if (editMode) return;
     const el = carousel.current;
     if (!el) return;
     dragStart.current = { x: event.clientX, scrollLeft: el.scrollLeft };
@@ -226,10 +276,14 @@ export default function App() {
   };
 
   const moveDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (editMode) return;
     const el = carousel.current;
     if (!el || !dragStart.current) return;
     const distance = event.clientX - dragStart.current.x;
     if (Math.abs(distance) <= 5) return;
+    if (appPressTimer.current) window.clearTimeout(appPressTimer.current);
+    appPressTimer.current = null;
+    appPressOrigin.current = null;
     if (!didDrag.current) {
       didDrag.current = true;
       el.setPointerCapture(event.pointerId);
@@ -257,7 +311,234 @@ export default function App() {
     event.stopPropagation();
   };
 
-  const status = (
+  const startAppPress = (event: React.PointerEvent<HTMLDivElement>, appId: string) => {
+    if (appId === "add") return;
+    const target = event.currentTarget;
+    const pointerId = event.pointerId;
+    const panelRect = target.closest(".panel")?.getBoundingClientRect();
+    const initialPoint = {
+      x: event.clientX - (panelRect?.left ?? 0),
+      y: event.clientY - (panelRect?.top ?? 0),
+    };
+    appPressOrigin.current = { x: event.clientX, y: event.clientY };
+    if (editMode) {
+      setDraggingAppId(appId);
+      setDragPoint(initialPoint);
+      target.setPointerCapture(pointerId);
+      return;
+    }
+    if (appPressTimer.current) window.clearTimeout(appPressTimer.current);
+    appPressTimer.current = window.setTimeout(() => {
+      setEditMode(true);
+      setDraggingAppId(appId);
+      setDragPoint(initialPoint);
+      if (target.isConnected) target.setPointerCapture(pointerId);
+    }, 500);
+  };
+
+  const moveApp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingAppId) {
+      if (
+        appPressOrigin.current &&
+        Math.hypot(
+          event.clientX - appPressOrigin.current.x,
+          event.clientY - appPressOrigin.current.y,
+        ) > 7
+      ) {
+        if (appPressTimer.current) window.clearTimeout(appPressTimer.current);
+        appPressTimer.current = null;
+      }
+      return;
+    }
+    const panelRect = event.currentTarget.closest(".panel")?.getBoundingClientRect();
+    setDragPoint({
+      x: event.clientX - (panelRect?.left ?? 0),
+      y: event.clientY - (panelRect?.top ?? 0),
+    });
+    const el = carousel.current;
+    if (el && panelRect && performance.now() - lastDragPageChange.current > 650) {
+      const pageCount = Math.ceil(launcherOrder.length / 6);
+      let nextPage = page;
+      if (event.clientX > panelRect.right - 28) nextPage = Math.min(pageCount - 1, page + 1);
+      if (event.clientX < panelRect.left + 28) nextPage = Math.max(0, page - 1);
+      if (nextPage !== page) {
+        lastDragPageChange.current = performance.now();
+        el.scrollTo({ left: nextPage * el.clientWidth, behavior: "smooth" });
+        return;
+      }
+    }
+    const cells = Array.from(document.querySelectorAll<HTMLElement>("[data-launcher-id]")).filter(
+      (element) => {
+        const rect = element.getBoundingClientRect();
+        return (
+          !panelRect ||
+          (rect.right > panelRect.left &&
+            rect.left < panelRect.right &&
+            rect.bottom > panelRect.top &&
+            rect.top < panelRect.bottom)
+        );
+      },
+    );
+    const nearest = cells.reduce<{ element: HTMLElement; distance: number } | null>(
+      (nearest, element) => {
+        const rect = element.getBoundingClientRect();
+        const distance = Math.hypot(
+          event.clientX - (rect.left + rect.width / 2),
+          event.clientY - (rect.top + rect.height / 2),
+        );
+        return !nearest || distance < nearest.distance ? { element, distance } : nearest;
+      },
+      null,
+    );
+    const targetId = nearest?.element.dataset.launcherId;
+    if (!targetId || targetId === draggingAppId) return;
+    const currentCell = cells.find((element) => element.dataset.launcherId === draggingAppId);
+    if (currentCell && nearest) {
+      const rect = currentCell.getBoundingClientRect();
+      const currentDistance = Math.hypot(
+        event.clientX - (rect.left + rect.width / 2),
+        event.clientY - (rect.top + rect.height / 2),
+      );
+      if (nearest.distance + 16 >= currentDistance) return;
+    }
+    if (performance.now() - lastAppReorder.current < 180) return;
+    lastAppReorder.current = performance.now();
+    const previousPositions = new Map(
+      Array.from(document.querySelectorAll<HTMLElement>("[data-launcher-id]")).map((element) => [
+        element.dataset.launcherId,
+        element.getBoundingClientRect(),
+      ]),
+    );
+    flushSync(() => {
+      setLauncherOrder((order) => {
+        const next = [...order];
+        const fromIndex = next.indexOf(draggingAppId);
+        const toIndex = next.indexOf(targetId);
+        if (fromIndex < 0 || toIndex < 0) return order;
+        next.splice(fromIndex, 1);
+        const insertionIndex = targetId === "add" ? Math.max(0, next.indexOf("add")) : toIndex;
+        next.splice(insertionIndex, 0, draggingAppId);
+        return next;
+      });
+    });
+    requestAnimationFrame(() => {
+      document.querySelectorAll<HTMLElement>("[data-launcher-id]").forEach((element) => {
+        const id = element.dataset.launcherId;
+        if (!id || id === draggingAppId) return;
+        const previous = previousPositions.get(id);
+        if (!previous) return;
+        const current = element.getBoundingClientRect();
+        const x = previous.left - current.left;
+        const y = previous.top - current.top;
+        if (!x && !y) return;
+        element.animate(
+          [{ transform: `translate(${x}px, ${y}px)` }, { transform: "translate(0, 0)" }],
+          { duration: 210, easing: "cubic-bezier(.2,.8,.2,1)" },
+        );
+      });
+    });
+  };
+
+  const finishAppPress = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (appPressTimer.current) window.clearTimeout(appPressTimer.current);
+    appPressTimer.current = null;
+    appPressOrigin.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    setDraggingAppId(null);
+    setDragPoint(null);
+  };
+
+  const todayIndex = (now.getDay() + 6) % 7;
+  const weekData = [
+    { day: "M", minutes: 60 },
+    { day: "T", minutes: 95 },
+    { day: "W", minutes: 130 },
+    { day: "T", minutes: 80 },
+    { day: "F", minutes: 110 },
+    { day: "S", minutes: 35 },
+    { day: "S", minutes: 0 },
+  ].map((item, index) => (index === todayIndex ? { ...item, minutes: trackedMinutes } : item));
+  const weeklyMinutes = weekData.reduce((total, item) => total + item.minutes, 0);
+  const optionalLauncherItems = addedButtons.map((instance, index, instances) => {
+    const item = supportedButtons.find(({ id }) => id === instance.type)!;
+    const typeCount = instances.filter(({ type }) => type === instance.type).length;
+    const instanceNumber = instances
+      .slice(0, index + 1)
+      .filter(({ type }) => type === instance.type).length;
+    return {
+      ...item,
+      id: `${item.id}-${instance.instanceId}`,
+      label: typeCount > 1 ? `${item.label} ${instanceNumber}` : item.label,
+      className: "gray",
+      removable: true,
+      instanceId: instance.instanceId,
+      status: instance.active,
+      onClick: () => {
+        if (item.id === "light" || item.id === "fan") {
+          setAddedButtons((buttons) =>
+            buttons.map((button) =>
+              button.instanceId === instance.instanceId
+                ? { ...button, active: !button.active }
+                : button,
+            ),
+          );
+        }
+        if (item.id === "ac" || item.id === "weather") open("room");
+        if (item.id === "radio") open("music");
+        if (item.id === "scenes") {
+          setLights(true);
+          setBrightness(35);
+        }
+      },
+    };
+  });
+  const launcherItems = [
+    {
+      id: "focus",
+      label: "Focus",
+      icon: "focus" as IconName,
+      className: "lime",
+      removable: false,
+      onClick: () => open("focus"),
+    },
+    {
+      id: "music",
+      label: "Music",
+      icon: "music" as IconName,
+      className: "gray",
+      removable: false,
+      onClick: () => open("music"),
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      icon: "settings" as IconName,
+      className: "gray",
+      removable: false,
+      onClick: () => open("settings"),
+    },
+    ...optionalLauncherItems,
+    {
+      id: "add",
+      label: "Add",
+      icon: "plus" as IconName,
+      className: "gray",
+      removable: false,
+      onClick: () => open("add"),
+    },
+  ];
+  const orderedLauncherItems = [...launcherItems].sort(
+    (a, b) => launcherOrder.indexOf(a.id) - launcherOrder.indexOf(b.id),
+  );
+  const launcherPages = Array.from(
+    { length: Math.ceil(orderedLauncherItems.length / 6) },
+    (_, index) => orderedLauncherItems.slice(index * 6, index * 6 + 6),
+  );
+  const draggingLauncherItem = orderedLauncherItems.find(({ id }) => id === draggingAppId);
+
+  const status = !focusFullMode && (
     <header className="status-bar">
       <time>
         {pad(now.getHours())}:{pad(now.getMinutes())}
@@ -299,10 +580,23 @@ export default function App() {
                 <span className="eyebrow">Good afternoon</span>
                 <h1 style={{ transform: "translateY(4px)" }}>DeskDeck</h1>
               </div>
-              <div className="weather">
-                <Icon name="sun" size={17} />
-                <b>23°</b>
-              </div>
+              {editMode ? (
+                <button
+                  className="edit-done"
+                  onClick={() => {
+                    setEditMode(false);
+                    setDraggingAppId(null);
+                    setDragPoint(null);
+                  }}
+                >
+                  Done
+                </button>
+              ) : (
+                <div className="weather">
+                  <Icon name="sun" size={17} />
+                  <b>23°</b>
+                </div>
+              )}
             </div>
 
             <div
@@ -315,177 +609,339 @@ export default function App() {
               onPointerCancel={endDrag}
               onClickCapture={blockDraggedClick}
             >
-              <div className="app-page launcher-page" style={{ paddingTop: 4, paddingBottom: 4 }}>
-                <button className="launcher-app lime" onClick={() => open("focus")}>
-                  <span>
-                    <Icon name="focus" size={30} />
-                  </span>
-                  <b>Focus</b>
-                </button>
-                <button className="launcher-app blue" onClick={() => open("room")}>
-                  <span>
-                    <Icon name="home" size={30} />
-                  </span>
-                  <b>My room</b>
-                </button>
-                <button className="launcher-app pink" onClick={() => open("music")}>
-                  <span>
-                    <Icon name="music" size={30} />
-                  </span>
-                  <b>Sounds</b>
-                </button>
-                <button className="launcher-app gray" onClick={() => open("settings")}>
-                  <span>
-                    <Icon name="settings" size={30} />
-                  </span>
-                  <b>Settings</b>
-                </button>
-                <button className="launcher-app orange" onClick={() => open("focus")}>
-                  <span>
-                    <Icon name="clock" size={30} />
-                  </span>
-                  <b>Timer</b>
-                </button>
-                <button
-                  className="launcher-app purple"
-                  onClick={() => {
-                    setLights(true);
-                    setBrightness(35);
-                  }}
+              {launcherPages.map((items, pageIndex) => (
+                <div
+                  className="app-page launcher-page"
+                  style={pageIndex === 0 ? { paddingTop: 4, paddingBottom: 4 } : undefined}
+                  key={pageIndex}
                 >
-                  <span>
-                    <Icon name="moon" size={30} />
-                  </span>
-                  <b>Evening</b>
-                </button>
-              </div>
-              <div className="app-page launcher-page">
-                <button className="launcher-app yellow" onClick={() => open("room")}>
-                  <span>
-                    <Icon name="sun" size={30} />
-                  </span>
-                  <b>Weather</b>
-                </button>
-                <button
-                  className={`launcher-app ${lights ? "yellow" : "gray"}`}
-                  onClick={() => setLights(!lights)}
-                >
-                  <span>
-                    <Icon name="bulb" size={30} />
-                  </span>
-                  <b>Desk light</b>
-                  <i className="status-dot" />
-                </button>
-                <button
-                  className={`launcher-app ${fan ? "blue" : "gray"}`}
-                  onClick={() => setFan(!fan)}
-                >
-                  <span>
-                    <Icon name="fan" size={30} />
-                  </span>
-                  <b>Air flow</b>
-                  <i className="status-dot" />
-                </button>
-                <button className="launcher-app mint" onClick={() => open("room")}>
-                  <span>
-                    <Icon name="thermometer" size={30} />
-                  </span>
-                  <b>Climate</b>
-                </button>
-                <button className="launcher-app coral" onClick={() => open("music")}>
-                  <span>
-                    <Icon name="play" size={30} />
-                  </span>
-                  <b>Radio</b>
-                </button>
-                <button className="launcher-app purple" onClick={() => open("add")}>
-                  <span>
-                    <Icon name="spark" size={30} />
-                  </span>
-                  <b>Scenes</b>
-                </button>
-              </div>
-              <div className="app-page launcher-page">
-                <button className="launcher-app orange" onClick={() => open("settings")}>
-                  <span>
-                    <Icon name="sun" size={30} />
-                  </span>
-                  <b>Display</b>
-                </button>
-                <button className="launcher-app pink" onClick={() => open("focus")}>
-                  <span>
-                    <Icon name="check" size={30} />
-                  </span>
-                  <b>Tasks</b>
-                </button>
-              </div>
+                  {items.map((item) => (
+                    <div
+                      className={`launcher-cell ${editMode ? "is-editing" : ""} ${
+                        draggingAppId === item.id ? "is-dragging" : ""
+                      }`}
+                      data-launcher-id={item.id}
+                      onPointerDown={(event) => startAppPress(event, item.id)}
+                      onPointerMove={moveApp}
+                      onPointerUp={finishAppPress}
+                      onPointerCancel={finishAppPress}
+                      key={item.id}
+                    >
+                      <button
+                        className={`launcher-app ${item.className}`}
+                        onClick={() => {
+                          if (!editMode) item.onClick();
+                        }}
+                      >
+                        <span>
+                          <Icon name={item.icon} size={30} />
+                        </span>
+                        <b>{item.label}</b>
+                        {"status" in item && item.status && <i className="status-dot" />}
+                      </button>
+                      {editMode && item.removable && (
+                        <button
+                          className="launcher-delete"
+                          aria-label={`Delete ${item.label}`}
+                          onPointerDown={(event) => event.stopPropagation()}
+                          onClick={() => {
+                            setAddedButtons((buttons) =>
+                              buttons.filter(
+                                (button) =>
+                                  button.instanceId !==
+                                  ("instanceId" in item ? item.instanceId : -1),
+                              ),
+                            );
+                            setLauncherOrder((order) => order.filter((id) => id !== item.id));
+                          }}
+                        >
+                          <Icon name="minus" size={16} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
+            {dragPoint && draggingLauncherItem && (
+              <div
+                className="launcher-drag-ghost"
+                style={{ left: dragPoint.x, top: dragPoint.y }}
+                aria-hidden="true"
+              >
+                <span>
+                  <Icon name={draggingLauncherItem.icon} size={30} />
+                </span>
+                <b>{draggingLauncherItem.label}</b>
+              </div>
+            )}
           </div>
         )}
 
         {screen === "focus" && (
-          <div className="screen detail-screen">
-            {titleBar("Focus", "Pomodoro timer")}
-            <div className="timer-wrap">
-              <div
-                className="timer-orbit"
-                style={
-                  {
-                    "--progress": `${(seconds / (sessionLength * 60)) * 360}deg`,
-                  } as React.CSSProperties
-                }
-              >
-                <div className="timer-face">
-                  <span>
-                    {running ? "Stay focused" : seconds === 0 ? "Nice work" : "Ready when you are"}
-                  </span>
-                  <strong>
-                    {pad(Math.floor(seconds / 60))}
-                    <em>:</em>
-                    {pad(seconds % 60)}
-                  </strong>
-                  <small>Session {seconds === 0 ? "complete" : "01 of 04"}</small>
-                </div>
+          <div
+            className="screen detail-screen focus-screen"
+            onPointerDown={registerFocusInteraction}
+          >
+            <div className="title-bar">
+              <button className="icon-button" onClick={goHome} aria-label="Back to home">
+                <Icon name="back" />
+              </button>
+              <div>
+                <span>Pomodoro</span>
+                <h1>Focus</h1>
               </div>
+              <button
+                className="icon-button focus-settings-button"
+                onClick={() => open("focus-settings")}
+                aria-label="Focus settings"
+              >
+                <Icon name="settings" size={20} />
+              </button>
             </div>
-            <div className="focus-presets">
-              {[15, 25, 45].map((minutes) => (
+
+            <nav className="focus-tabs" aria-label="Focus views">
+              {(["timer", "today", "week"] as const).map((tab) => (
                 <button
-                  className={sessionLength === minutes ? "selected" : ""}
-                  key={minutes}
-                  onClick={() => setFocusLength(minutes)}
+                  className={focusTab === tab ? "active" : ""}
+                  key={tab}
+                  onClick={() => setFocusTab(tab)}
                 >
-                  {minutes}m
+                  {tab}
                 </button>
               ))}
-            </div>
-            <div className="focus-actions">
+            </nav>
+
+            {focusTab === "timer" && (
+              <div className="focus-view timer-view">
+                <div className="timer-wrap">
+                  <div
+                    className="timer-orbit"
+                    style={
+                      {
+                        "--progress": `${(seconds / (sessionLength * 60)) * 360}deg`,
+                      } as React.CSSProperties
+                    }
+                  >
+                    <div className="timer-face">
+                      <span>
+                        {running ? "Stay focused" : seconds === 0 ? "Nice work" : "Focus session"}
+                      </span>
+                      <strong>
+                        {pad(Math.floor(seconds / 60))}
+                        <em>:</em>
+                        {pad(seconds % 60)}
+                      </strong>
+                      <small>{(completedSessions % 4) + 1} of 4 today</small>
+                    </div>
+                  </div>
+                </div>
+                <div className="focus-actions">
+                  <button
+                    className="start-button"
+                    onClick={() => {
+                      if (seconds === 0) setSeconds(sessionLength * 60);
+                      setRunning(!running);
+                    }}
+                  >
+                    <Icon name={running ? "pause" : "play"} size={25} />
+                    <span>{running ? "Pause" : seconds === 0 ? "Again" : "Start"}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {focusTab === "today" && (
+              <div className="focus-view stats-view">
+                <div className="today-hero">
+                  <div>
+                    <span>Focused today</span>
+                    <strong>
+                      {Math.floor(trackedMinutes / 60)}h {trackedMinutes % 60}m
+                    </strong>
+                    <small>{completedSessions} sessions completed</small>
+                  </div>
+                  <div
+                    className="goal-ring"
+                    style={
+                      {
+                        "--goal": `${Math.min(100, (trackedMinutes / dailyGoal) * 100) * 3.6}deg`,
+                      } as React.CSSProperties
+                    }
+                  >
+                    <b>{Math.round((trackedMinutes / dailyGoal) * 100)}%</b>
+                    <small>GOAL</small>
+                  </div>
+                </div>
+                <div className="focus-metrics">
+                  <div>
+                    <span>Current streak</span>
+                    <strong>4 days</strong>
+                    <small>Personal best: 9</small>
+                  </div>
+                  <div>
+                    <span>Best session</span>
+                    <strong>45 min</strong>
+                    <small>Today at 10:05</small>
+                  </div>
+                </div>
+                <div className="recent-block">
+                  <div className="stats-heading">
+                    <span>Recent sessions</span>
+                    <b>{dailyGoal} min goal</b>
+                  </div>
+                  {[
+                    ["11:40", "45 min"],
+                    ["10:05", "25 min"],
+                    ["09:20", "25 min"],
+                  ].map(([time, duration], index) => (
+                    <div className="recent-session" key={time}>
+                      <i>
+                        <Icon name="check" size={14} />
+                      </i>
+                      <span>
+                        <b>Focus session</b>
+                        <small>{time}</small>
+                      </span>
+                      <strong>
+                        {index === 0 && trackedMinutes < 45 ? `${trackedMinutes} min` : duration}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {focusTab === "week" && (
+              <div className="focus-view stats-view">
+                <div className="week-summary">
+                  <div>
+                    <span>This week</span>
+                    <strong>
+                      {Math.floor(weeklyMinutes / 60)}h {weeklyMinutes % 60}m
+                    </strong>
+                  </div>
+                  <em>+12% vs last week</em>
+                </div>
+                <div className="week-chart">
+                  {weekData.map(({ day, minutes }, index) => (
+                    <div className={index === todayIndex ? "today" : ""} key={`${day}-${index}`}>
+                      <span>
+                        <i
+                          style={{
+                            height: `${Math.max(5, (minutes / Math.max(...weekData.map((item) => item.minutes))) * 100)}%`,
+                          }}
+                        />
+                      </span>
+                      <b>{day}</b>
+                    </div>
+                  ))}
+                </div>
+                <div className="weekly-goal">
+                  <div className="stats-heading">
+                    <span>Weekly goal</span>
+                    <b>{weeklyMinutes} / 600 min</b>
+                  </div>
+                  <span>
+                    <i style={{ width: `${Math.min(100, (weeklyMinutes / 600) * 100)}%` }} />
+                  </span>
+                </div>
+                <div className="focus-metrics weekly-metrics">
+                  <div>
+                    <span>Daily average</span>
+                    <strong>{Math.round(weeklyMinutes / 7)} min</strong>
+                  </div>
+                  <div>
+                    <span>Best day</span>
+                    <strong>Wednesday</strong>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {focusFullMode && (
               <button
-                className="round-button secondary"
-                onClick={() => {
-                  setSeconds(sessionLength * 60);
-                  setRunning(false);
-                }}
-                aria-label="Reset timer"
+                className="focus-full-mode"
+                onClick={registerFocusInteraction}
+                aria-label="Exit full focus mode"
               >
-                <Icon name="clock" />
+                <div className="full-focus-display">
+                  <div className="split-focus-time">
+                    <strong>{pad(Math.floor(seconds / 60))}</strong>
+                    <i />
+                    <div>
+                      <span>Seconds</span>
+                      <b>{pad(seconds % 60)}</b>
+                      <small>remaining</small>
+                    </div>
+                  </div>
+                  <div className="split-focus-meta">
+                    <span>Focus session {(completedSessions % 4) + 1}</span>
+                    <small>Tap to return</small>
+                  </div>
+                  <div className="full-focus-progress">
+                    <i
+                      style={{
+                        width: `${Math.min(100, (1 - seconds / (sessionLength * 60)) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
               </button>
-              <button
-                className="start-button"
-                onClick={() => {
-                  if (seconds === 0) setSeconds(sessionLength * 60);
-                  setRunning(!running);
-                }}
-              >
-                <Icon name={running ? "pause" : "play"} size={28} />
-                <span>{running ? "Pause" : seconds === 0 ? "Again" : "Start"}</span>
-              </button>
-              <button
-                className="round-button secondary"
-                onClick={() => setSeconds((value) => Math.max(0, value - 60))}
-                aria-label="Skip one minute"
-              >
-                <Icon name="chevron" />
+            )}
+          </div>
+        )}
+
+        {screen === "focus-settings" && (
+          <div className="screen detail-screen">
+            {titleBar("Focus settings", "Pomodoro", () => open("focus"))}
+            <div className="sub-settings focus-settings-list">
+              <div className="focus-setting-hero">
+                <Icon name="focus" size={31} />
+                <div>
+                  <small>YOUR ROUTINE</small>
+                  <strong>{sessionLength} / 5 / 15</strong>
+                  <span>Focus - short break - long break</span>
+                </div>
+              </div>
+              <span className="section-label">Focus duration</span>
+              <div className="duration-options">
+                {[15, 25, 45].map((minutes) => (
+                  <button
+                    className={sessionLength === minutes ? "selected" : ""}
+                    key={minutes}
+                    onClick={() => setFocusLength(minutes)}
+                  >
+                    {minutes} min
+                  </button>
+                ))}
+              </div>
+              <span className="section-label">Daily goal</span>
+              <div className="goal-stepper">
+                <button onClick={() => setDailyGoal((goal) => Math.max(30, goal - 30))}>
+                  <Icon name="minus" />
+                </button>
+                <div>
+                  <strong>{dailyGoal} min</strong>
+                  <small>
+                    {Math.floor(dailyGoal / 60)}h {dailyGoal % 60}m per day
+                  </small>
+                </div>
+                <button onClick={() => setDailyGoal((goal) => Math.min(480, goal + 30))}>
+                  <Icon name="plus" />
+                </button>
+              </div>
+              <button className="toggle-setting" onClick={() => setAutoBreak(!autoBreak)}>
+                <span className="setting-symbol">
+                  <Icon name="clock" />
+                </span>
+                <span>
+                  <b>Auto-start breaks</b>
+                  <small>Begin breaks after focus ends</small>
+                </span>
+                <i className={autoBreak ? "on" : ""}>
+                  <u />
+                </i>
               </button>
             </div>
           </div>
@@ -823,31 +1279,61 @@ export default function App() {
 
         {screen === "add" && (
           <div className="screen detail-screen">
-            {titleBar("Add feature", "Customize")}
-            <div className="add-feature-hero">
-              <span>
-                <Icon name="plus" size={34} />
-              </span>
-              <h2>Grow your panel</h2>
-              <p>Choose a new shortcut to add to your home screen.</p>
+            {titleBar("Add button", "Button library")}
+            <div className="supported-button-list">
+              {supportedButtons.map(({ id, label, description, icon }) => {
+                const isSelected = selectedButtonType === id;
+                return (
+                  <button
+                    className={isSelected ? "selected" : ""}
+                    key={id}
+                    onClick={() => setSelectedButtonType(id)}
+                  >
+                    <span>
+                      <Icon name={icon} />
+                    </span>
+                    <div>
+                      <b>{label}</b>
+                      <small>{description}</small>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-            <div className="feature-options">
-              {[
-                ["Weather", "Local forecast", "sun"],
-                ["Calendar", "Today’s agenda", "clock"],
-                ["Quick scene", "One-tap automation", "spark"],
-              ].map(([title, text, icon]) => (
-                <button key={title} onClick={goHome}>
-                  <span>
-                    <Icon name={icon as IconName} />
-                  </span>
-                  <div>
-                    <b>{title}</b>
-                    <small>{text}</small>
-                  </div>
-                  <Icon name="plus" size={20} />
-                </button>
-              ))}
+            <div className="add-confirm">
+              <span>
+                <Icon
+                  name={supportedButtons.find(({ id }) => id === selectedButtonType)!.icon}
+                  size={24}
+                />
+              </span>
+              <div>
+                <small>Selected device</small>
+                <b>{supportedButtons.find(({ id }) => id === selectedButtonType)!.label}</b>
+              </div>
+              <button
+                onClick={() => {
+                  const instanceId = nextAddedButtonId.current++;
+                  const launcherId = `${selectedButtonType}-${instanceId}`;
+                  setAddedButtons((buttons) => [
+                    ...buttons,
+                    {
+                      instanceId,
+                      type: selectedButtonType,
+                      active: false,
+                    },
+                  ]);
+                  setLauncherOrder((order) => [
+                    ...order.filter((id) => id !== "add"),
+                    launcherId,
+                    "add",
+                  ]);
+                  goHome();
+                }}
+              >
+                <Icon name="check" size={18} />
+                OK
+              </button>
             </div>
           </div>
         )}

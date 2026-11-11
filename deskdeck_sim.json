@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "settings": {
+    "backlight_pct": 80,
+    "sleep_minutes": 10,
+    "night_dim": true,
+    "wifi_ssid": "Desk Network",
+    "wifi_pass": "",
+    "wifi_autoconnect": true
+  },
+  "objects": [
+    {
+      "id": 2,
+      "type": "weather",
+      "name": "Weather",
+      "room": "",
+      "pinned": true,
+      "attr": { "temp_c": 23 }
+    },
+    {
+      "id": 3,
+      "type": "light",
+      "name": "Light",
+      "room": "Office",
+      "pinned": true,
+      "attr": { "on": true, "brightness": 80 }
+    },
+    {
+      "id": 4,
+      "type": "fan",
+      "name": "Fan",
+      "room": "Office",
+      "pinned": true,
+      "attr": { "on": true, "speed": 2, "wing": 0 }
+    },
+    {
+      "id": 5,
+      "type": "climate",
+      "name": "AC",
+      "room": "Office",
+      "pinned": true,
+      "attr": { "temp_c": 23, "target_c": 23 }
+    },
+    {
+      "id": 6,
+      "type": "light",
+      "name": "Desk light",
+      "room": "",
+      "pinned": false,
+      "attr": { "on": true, "brightness": 80 }
+    },
+    {
+      "id": 7,
+      "type": "fan",
+      "name": "Air flow",
+      "room": "",
+      "pinned": false,
+      "attr": { "on": false, "speed": 2, "wing": 0 }
+    },
+    {
+      "id": 8,
+      "type": "climate",
+      "name": "Climate",
+      "room": "",
+      "pinned": false,
+      "attr": { "temp_c": 23, "target_c": 23 }
+    },
+    {
+      "id": 9,
+      "type": "player",
+      "name": "Radio",
+      "room": "Office",
+      "pinned": true,
+      "attr": { "playing": false }
+    }
+  ]
+}

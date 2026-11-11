@@ -181,6 +181,9 @@ bool deck_get_obj(deck_id_t id, deck_obj_t *out);
 uint8_t deck_get_all(deck_obj_t *out_arr, uint8_t max_count);
 uint8_t deck_get_by_room(const char *room, deck_obj_t *out_arr, uint8_t max_count);
 uint8_t deck_get_pinned(deck_obj_t *out_arr, uint8_t max_count);
+bool deck_set_pinned(deck_id_t id, bool pinned);
+bool deck_delete(deck_id_t id);
+void deck_sync_notify(void);
 void deck_restore_objects(const deck_obj_t *objs, uint8_t count);
 
 /* 1. Outbound / Local User Action (Updates RAM + queues to Hub Outbox) */
