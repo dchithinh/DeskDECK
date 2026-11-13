@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.16)
 project(deskdeck_sim C CXX)
 
+# sim/run.ps1 builds and launches this exact directory.  Force the value so a
+# stale CMake cache cannot redirect the executable to another folder.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}" CACHE PATH
+    "Simulator executable output directory" FORCE)
+
 if(NOT DEFINED DECK_STORAGE_FORMAT_JSON)
     set(DECK_STORAGE_FORMAT_JSON 1)
 endif()
@@ -76,6 +81,7 @@ add_executable(deskdeck_sim
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_22.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_27.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_48.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_128.c
     ${DESKDECK_ROOT}/components/ui/src/ui_icons.c
     ${DESKDECK_ROOT}/components/ui/src/ui_chrome.c
     ${DESKDECK_ROOT}/components/ui/src/ui_widgets.c
@@ -137,6 +143,27 @@ target_include_directories(test_pipeline PRIVATE
 target_compile_definitions(test_pipeline PRIVATE
     UI_SIM=1
 )
+
+get_target_property(DESKDECK_SIM_SOURCES deskdeck_sim SOURCES)
+list(REMOVE_ITEM DESKDECK_SIM_SOURCES "main.c")
+add_executable(test_focus_layout
+    test_focus_layout.c
+    ${DESKDECK_SIM_SOURCES}
+)
+target_include_directories(test_focus_layout PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/ui/include
+    ${DESKDECK_ROOT}/components/ui/src
+)
+target_compile_definitions(test_focus_layout PRIVATE
+    UI_SIM=1
+    SDL_MAIN_HANDLED=1
+)
+target_link_libraries(test_focus_layout PRIVATE lvgl::lvgl)
 if(MINGW)
     target_link_libraries(test_pipeline PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
 endif()

@@ -675,20 +675,37 @@ static void init_settings_from_storage(deck_id_t sid)
 {
     deck_settings_attr_t loaded;
     deck_obj_t *sobj;
+    bool ok;
 
     if (sid == DECK_ID_NONE) {
         return;
     }
+
+    /* Load from storage OUTSIDE the lock — ESP_LOG* calls inside may block
+     * on the UART mutex and must not be preempted while holding db_lock. */
     db_lock();
     sobj = find_id(sid);
     if (sobj != NULL) {
         loaded = sobj->attr.settings;
-        if (deck_sync_load_initial(&loaded)) {
-            sobj->attr.settings = loaded;
-            hw_backlight_set(loaded.display.backlight_pct);
-        }
+    } else {
+        db_unlock();
+        return;
     }
     db_unlock();
+
+    /* Perform the storage read (may log) with no lock held */
+    ok = deck_sync_load_initial(&loaded);
+
+    /* Re-acquire lock only to write the result back */
+    if (ok) {
+        db_lock();
+        sobj = find_id(sid);
+        if (sobj != NULL) {
+            sobj->attr.settings = loaded;
+        }
+        db_unlock();
+        hw_backlight_set(loaded.display.backlight_pct);
+    }
 }
 
 void deck_init(void)

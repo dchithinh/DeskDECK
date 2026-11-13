@@ -1,0 +1,189 @@
+#include "board/board.h"
+#include "deck/deck.h"
+#include "hal/hal.h"
+#include "ui/ui.h"
+#include "ui_priv.h"
+#include "ui_sm.h"
+
+#include "lvgl.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TEST_HOR 480
+#define TEST_VER 480
+
+static uint8_t s_draw_buf[TEST_HOR * TEST_VER * 4];
+
+static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
+{
+    (void)area;
+    (void)px_map;
+    lv_display_flush_ready(disp);
+}
+
+static void pump(void)
+{
+    unsigned i;
+
+    for (i = 0; i < 8; i++) {
+        (void)lv_timer_handler();
+    }
+    lv_obj_update_layout(lv_screen_active());
+}
+
+static void settle_screen(void)
+{
+    lv_obj_t *root = ui_content();
+
+    lv_anim_delete(root, NULL);
+    lv_obj_set_style_translate_x(root, 0, 0);
+    lv_obj_set_style_translate_y(root, 0, 0);
+    lv_obj_set_style_transform_scale(root, 256, 0);
+    lv_obj_set_style_opa(root, LV_OPA_COVER, 0);
+    lv_obj_update_layout(lv_screen_active());
+}
+
+static lv_obj_t *find_label(lv_obj_t *obj, const char *text)
+{
+    uint32_t i;
+    uint32_t count;
+
+    if (lv_obj_get_class(obj) == &lv_label_class && strcmp(lv_label_get_text(obj), text) == 0) {
+        return obj;
+    }
+
+    count = lv_obj_get_child_count(obj);
+    for (i = 0; i < count; i++) {
+        lv_obj_t *found = find_label(lv_obj_get_child(obj, i), text);
+        if (found != NULL) {
+            return found;
+        }
+    }
+    return NULL;
+}
+
+static void require_true(int condition, const char *message)
+{
+    if (!condition) {
+        fprintf(stderr, "[FAIL] %s\n", message);
+        exit(1);
+    }
+}
+
+static void assert_text_column_inside_row(lv_obj_t *scope, const char *text)
+{
+    lv_obj_t *label = find_label(scope, text);
+    lv_obj_t *column;
+    lv_obj_t *row;
+    lv_area_t column_area;
+    lv_area_t row_area;
+    char message[128];
+
+    require_true(label != NULL, "text column label is present");
+    column = lv_obj_get_parent(label);
+    row = lv_obj_get_parent(column);
+    lv_obj_get_coords(column, &column_area);
+    lv_obj_get_coords(row, &row_area);
+    snprintf(message, sizeof(message), "%s text column stays inside its row", text);
+    require_true(column_area.y1 >= row_area.y1 && column_area.y2 <= row_area.y2, message);
+}
+
+static lv_obj_t *open_tab(const char *name, const char *marker, unsigned marker_parents)
+{
+    lv_obj_t *tab_label = find_label(lv_screen_active(), name);
+    lv_obj_t *marker_label;
+    lv_obj_t *view;
+    unsigned i;
+
+    require_true(tab_label != NULL, "tab label is present");
+    lv_obj_send_event(lv_obj_get_parent(tab_label), LV_EVENT_SHORT_CLICKED, NULL);
+    pump();
+
+    marker_label = find_label(lv_screen_active(), marker);
+    require_true(marker_label != NULL, "selected tab content is present");
+    view = marker_label;
+    for (i = 0; i < marker_parents; i++) {
+        view = lv_obj_get_parent(view);
+    }
+    return view;
+}
+
+static void assert_scroll_reaches_last_child(lv_obj_t *view, const char *name)
+{
+    int32_t before;
+    int32_t after;
+    char message[128];
+
+    lv_obj_update_layout(view);
+    snprintf(message, sizeof(message), "%s accepts touch input for drag scrolling", name);
+    require_true(lv_obj_is_clickable(view), message);
+    before = lv_obj_get_scroll_bottom(view);
+    snprintf(message, sizeof(message), "%s has overflow to scroll", name);
+    require_true(before > 0, message);
+
+    lv_obj_scroll_to_y(view, INT32_MAX, LV_ANIM_OFF);
+    lv_obj_update_layout(view);
+    after = lv_obj_get_scroll_bottom(view);
+    printf("[LAYOUT] %s height=%ld overflow=%ld bottom_after_scroll=%ld\n",
+           name, (long)lv_obj_get_height(view), (long)before, (long)after);
+    snprintf(message, sizeof(message), "%s can scroll all the way to its last child", name);
+    require_true(after == 0, message);
+}
+
+int main(void)
+{
+    lv_display_t *disp;
+    lv_obj_t *today_view;
+    lv_obj_t *week_view;
+    lv_obj_t *settings_list;
+    lv_obj_t *marker;
+    lv_area_t list_area;
+    lv_area_t root_area;
+
+    lv_init();
+    disp = lv_display_create(TEST_HOR, TEST_VER);
+    require_true(disp != NULL, "headless display is created");
+    lv_display_set_color_format(disp, LV_COLOR_FORMAT_XRGB8888);
+    lv_display_set_buffers(disp, s_draw_buf, NULL, sizeof(s_draw_buf), LV_DISPLAY_RENDER_MODE_FULL);
+    lv_display_set_flush_cb(disp, flush_cb);
+
+    board_init();
+    require_true(board_display_start(), "display backend starts");
+    hw_init();
+    deck_init();
+    ui_init();
+    pump();
+
+    ui_sm_post(EVENT_OPEN_FOCUS);
+    pump();
+    settle_screen();
+    require_true(ui_sm_state() == STATE_FOCUS, "focus screen opens");
+
+    today_view = open_tab("Today", "FOCUSED TODAY", 3);
+    assert_text_column_inside_row(today_view, "Focus session");
+    assert_scroll_reaches_last_child(today_view, "Today");
+
+    week_view = open_tab("Week", "THIS WEEK", 3);
+    assert_scroll_reaches_last_child(week_view, "Week");
+
+    ui_sm_post(EVENT_OPEN_FOCUS_SETTINGS);
+    pump();
+    settle_screen();
+    require_true(ui_sm_state() == STATE_FOCUS_SETTINGS, "focus settings opens");
+    marker = find_label(lv_screen_active(), "YOUR ROUTINE");
+    require_true(marker != NULL, "settings content is present");
+    assert_text_column_inside_row(lv_screen_active(), "YOUR ROUTINE");
+    assert_text_column_inside_row(lv_screen_active(), "Auto-start breaks");
+    settings_list = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(marker)));
+    lv_obj_get_coords(settings_list, &list_area);
+    lv_obj_get_coords(ui_content(), &root_area);
+    printf("[LAYOUT] Settings list=(%ld,%ld)-(%ld,%ld), root bottom=%ld\n",
+           (long)list_area.x1, (long)list_area.y1, (long)list_area.x2, (long)list_area.y2,
+           (long)root_area.y2);
+    require_true(list_area.y2 <= root_area.y2 - 18, "settings list stays above the screen bottom padding");
+
+    puts("[PASS] Focus Today, Week, and Settings layouts are reachable");
+    return 0;
+}

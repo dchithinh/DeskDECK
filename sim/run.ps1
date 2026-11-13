@@ -23,12 +23,18 @@ if (Test-Path $ninja) {
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
+
+$exe = Join-Path $build "deskdeck_sim.exe"
+$exePath = [System.IO.Path]::GetFullPath($exe)
+Get-Process -Name "deskdeck_sim" -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and [System.IO.Path]::GetFullPath($_.Path).Equals($exePath, [System.StringComparison]::OrdinalIgnoreCase) } |
+    Stop-Process -Force
+
 & $cmake --build $build
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-$exe = Join-Path $build "deskdeck_sim.exe"
 if (-not (Test-Path $exe)) {
     $exe = Join-Path $build "deskdeck_sim"
 }

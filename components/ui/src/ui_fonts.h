@@ -16,6 +16,7 @@ extern const lv_font_t ui_font_sg_16;
 extern const lv_font_t ui_font_sg_22;
 extern const lv_font_t ui_font_sg_27;
 extern const lv_font_t ui_font_sg_48;
+extern const lv_font_t ui_font_sg_128;
 
 #ifdef __cplusplus
 }

@@ -2,6 +2,7 @@
 #include "deck_storage_json.h"
 #include "esp_log.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #ifdef UI_SIM
@@ -13,6 +14,12 @@
 #endif
 
 static const char *TAG = "DECK_SYNC";
+
+/* The object array and JSON buffer together exceed the sync task's stack. */
+typedef struct {
+    deck_obj_t objs[DECK_OBJ_MAX];
+    char json[DECK_STORAGE_JSON_BUF_MAX];
+} deck_sync_buffer_t;
 
 #ifdef UI_SIM
 static HANDLE s_sync_event;
@@ -74,25 +81,33 @@ static void pack_persisted_cfg(const deck_settings_attr_t *s, hw_persisted_setti
 
 static bool commit_snapshot_json(const hw_persisted_settings_t *cfg)
 {
-    deck_obj_t objs[DECK_OBJ_MAX];
-    uint8_t count = deck_get_all(objs, DECK_OBJ_MAX);
-    char buf[DECK_STORAGE_JSON_BUF_MAX];
-    size_t n = deck_storage_to_json(cfg, objs, count, buf, sizeof(buf));
+    deck_sync_buffer_t *buffer = malloc(sizeof(*buffer));
+    uint8_t count;
+    size_t n;
     const char *fn;
     bool ok;
 
+    if (buffer == NULL) {
+        ESP_LOGE(TAG, "Failed to allocate JSON snapshot buffer");
+        return false;
+    }
+    count = deck_get_all(buffer->objs, DECK_OBJ_MAX);
+    n = deck_storage_to_json(cfg, buffer->objs, count,
+                             buffer->json, sizeof(buffer->json));
     if (n == 0) {
         ESP_LOGE(TAG, "Failed to serialize JSON snapshot");
+        free(buffer);
         return false;
     }
     fn = hw_storage_get_filename(".json");
-    ok = hw_storage_write_raw(fn, buf, n);
+    ok = hw_storage_write_raw(fn, buffer->json, n);
     if (ok) {
         ESP_LOGI(TAG, "Persisted settings + %u objects saved in JSON (%zu bytes to %s)",
                  count, n, fn);
     } else {
         ESP_LOGE(TAG, "Failed to write JSON storage to '%s'", fn);
     }
+    free(buffer);
     return ok;
 }
 
@@ -186,18 +201,18 @@ static void apply_restored_settings(const hw_persisted_settings_t *cfg,
 }
 
 static bool load_initial_json(hw_persisted_settings_t *cfg,
-                              deck_obj_t *loaded_objs,
+                              deck_sync_buffer_t *buffer,
                               uint8_t *obj_count)
 {
-    char buf[DECK_STORAGE_JSON_BUF_MAX];
     size_t len = 0;
     const char *fn = hw_storage_get_filename(".json");
 
-    if (!hw_storage_read_raw(fn, buf, sizeof(buf) - 1, &len) || len == 0) {
+    if (!hw_storage_read_raw(fn, buffer->json, sizeof(buffer->json) - 1, &len) || len == 0) {
         return false;
     }
-    buf[len] = '\0';
-    return deck_storage_from_json(buf, cfg, loaded_objs, DECK_OBJ_MAX, obj_count);
+    buffer->json[len] = '\0';
+    return deck_storage_from_json(buffer->json, cfg, buffer->objs,
+                                  DECK_OBJ_MAX, obj_count);
 }
 
 static bool orig_load_initial(deck_settings_attr_t *out_settings)
@@ -229,22 +244,29 @@ static bool orig_load_initial(deck_settings_attr_t *out_settings)
 
 bool deck_sync_load_initial(deck_settings_attr_t *out_settings)
 {
-    hw_persisted_settings_t cfg;
-    deck_obj_t loaded_objs[DECK_OBJ_MAX];
-    uint8_t obj_count = 0;
-
     if (out_settings == NULL) {
         return false;
     }
 #if DECK_STORAGE_FORMAT_JSON
-    if (load_initial_json(&cfg, loaded_objs, &obj_count)) {
-        ESP_LOGI(TAG, "Loaded settings + %u objects from JSON (%s)",
-                 obj_count, hw_storage_get_filename(".json"));
-        apply_restored_settings(&cfg, out_settings);
-        if (obj_count > 0) {
-            deck_restore_objects(loaded_objs, obj_count);
+    deck_sync_buffer_t *buffer = malloc(sizeof(*buffer));
+    if (buffer != NULL) {
+        hw_persisted_settings_t cfg;
+        uint8_t obj_count = 0;
+        bool loaded = load_initial_json(&cfg, buffer, &obj_count);
+        if (loaded) {
+            ESP_LOGI(TAG, "Loaded settings + %u objects from JSON (%s)",
+                     obj_count, hw_storage_get_filename(".json"));
+            apply_restored_settings(&cfg, out_settings);
+            if (obj_count > 0) {
+                deck_restore_objects(buffer->objs, obj_count);
+            }
         }
-        return true;
+        free(buffer);
+        if (loaded) {
+            return true;
+        }
+    } else {
+        ESP_LOGE(TAG, "Failed to allocate JSON restore buffer");
     }
 #endif
     return orig_load_initial(out_settings);
