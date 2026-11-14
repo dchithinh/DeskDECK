@@ -39,6 +39,71 @@ uint32_t deck_focus_week_key(time_t now)
     return date_key(&t);
 }
 
+static bool parse_date_key(uint32_t key, struct tm *out)
+{
+    int year = (int)(key / 10000u);
+    int month = (int)((key / 100u) % 100u);
+    int day = (int)(key % 100u);
+    time_t epoch;
+    if (year < 2020 || year > 2099 || month < 1 || month > 12 || day < 1 || day > 31)
+        return false;
+    memset(out, 0, sizeof(*out));
+    out->tm_year = year - 1900;
+    out->tm_mon = month - 1;
+    out->tm_mday = day;
+    out->tm_hour = 12;
+    out->tm_isdst = -1;
+    epoch = mktime(out);
+    return epoch != (time_t)-1 && date_key(out) == key;
+}
+
+static bool hhmm_valid(uint16_t hhmm)
+{
+    return hhmm / 100 < 24 && hhmm % 100 < 60;
+}
+
+bool deck_focus_history_valid(const deck_focus_history_t *h)
+{
+    struct tm monday;
+    uint32_t expected[DECK_FOCUS_WEEK_DAYS];
+    uint8_t i, j;
+    if (h == NULL || h->cycle_position > 3 || h->recent_count > DECK_FOCUS_RECENTS)
+        return false;
+    if (h->week_key == 0) {
+        if (h->recent_count != 0) return false;
+        for (i = 0; i < DECK_FOCUS_WEEK_DAYS; i++)
+            if (h->days[i].date_key || h->days[i].minutes || h->days[i].sessions) return false;
+        return true;
+    }
+    if (!parse_date_key(h->week_key, &monday) || monday.tm_wday != 1) return false;
+    for (i = 0; i < DECK_FOCUS_WEEK_DAYS; i++) {
+        struct tm day = monday;
+        const deck_focus_day_t *d = &h->days[i];
+        day.tm_mday += i;
+        if (mktime(&day) == (time_t)-1) return false;
+        expected[i] = date_key(&day);
+        if (d->date_key == 0) {
+            if (d->minutes || d->sessions || d->best_minutes || d->best_hhmm) return false;
+            continue;
+        }
+        if (d->date_key != expected[i] || d->sessions == 0 ||
+            d->minutes < (uint32_t)d->sessions * 15u ||
+            d->minutes > (uint32_t)d->sessions * 45u ||
+            (d->best_minutes != 15 && d->best_minutes != 25 && d->best_minutes != 45) ||
+            !hhmm_valid(d->best_hhmm)) return false;
+    }
+    for (i = 0; i < h->recent_count; i++) {
+        const deck_focus_recent_t *r = &h->recent[i];
+        bool found = false;
+        if ((r->minutes != 15 && r->minutes != 25 && r->minutes != 45) ||
+            !hhmm_valid(r->hhmm)) return false;
+        for (j = 0; j < DECK_FOCUS_WEEK_DAYS; j++)
+            if (r->date_key == expected[j]) found = true;
+        if (!found) return false;
+    }
+    return true;
+}
+
 void deck_focus_reset_runtime(deck_focus_attr_t *f)
 {
     if (f == NULL) return;
@@ -106,7 +171,7 @@ bool deck_focus_prune(deck_focus_attr_t *f, time_t now, bool valid_date)
     uint8_t cycle;
     if (f == NULL || !valid_date) return false;
     week = deck_focus_week_key(now);
-    if (week < 20200101u || (f->history.week_key != 0 && week <= f->history.week_key)) return false;
+    if (week < 20200101u || week == f->history.week_key) return false;
     cycle = f->history.cycle_position;
     memset(&f->history, 0, sizeof(f->history));
     f->history.week_key = week;

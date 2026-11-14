@@ -104,6 +104,8 @@ static bool load_focus_binary(void)
     deck_focus_defaults(&obj.attr.focus);
     obj.attr.focus.settings = blob.settings;
     obj.attr.focus.history = blob.history;
+    if (!deck_focus_history_valid(&obj.attr.focus.history))
+        memset(&obj.attr.focus.history, 0, sizeof(obj.attr.focus.history));
     deck_focus_reset_runtime(&obj.attr.focus);
     deck_restore_objects(&obj, 1);
     return true;

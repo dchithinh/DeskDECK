@@ -341,6 +341,7 @@ static void parse_focus_attr(const char *json, const char *lim, deck_focus_attr_
             }
         }
     }
+    if (!deck_focus_history_valid(&a->history)) memset(&a->history, 0, sizeof(a->history));
     deck_focus_reset_runtime(a);
 }
 

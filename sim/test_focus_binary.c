@@ -30,6 +30,9 @@ int main(void)
     obj.attr.focus.history.week_key = 20261109;
     obj.attr.focus.history.days[0].date_key = 20261109;
     obj.attr.focus.history.days[0].minutes = 45;
+    obj.attr.focus.history.days[0].sessions = 1;
+    obj.attr.focus.history.days[0].best_minutes = 45;
+    obj.attr.focus.history.days[0].best_hhmm = 1000;
     obj.attr.focus.history.cycle_position = 2;
     assert(deck_ingest(id, &obj));
     {
@@ -51,6 +54,16 @@ int main(void)
     assert(obj.attr.focus.history.cycle_position == 2);
     assert(obj.attr.focus.timer.phase == DECK_FOCUS_WORK);
     assert(!obj.attr.focus.timer.run && obj.attr.focus.timer.remain_s == 2700);
+    obj.attr.focus.history.days[0].best_hhmm = 1061;
+    assert(deck_ingest(id, &obj));
+    arg.u16 = 240;
+    assert(deck_action(id, DECK_ACT_FOCUS_SET_DAILY_GOAL, &arg));
+    Sleep(2200);
+    deck_init();
+    id = deck_find(DECK_TYPE_FOCUS);
+    assert(id != DECK_ID_NONE && deck_get_obj(id, &obj));
+    assert(obj.attr.focus.settings.daily_goal_min == 240);
+    assert(obj.attr.focus.history.week_key == 0);
     printf("Binary Focus persistence passed\n");
     return 0;
 }

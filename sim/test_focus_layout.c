@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern void scr_focus_test_set_now(time_t now);
+
 #define TEST_HOR 480
 #define TEST_VER 480
 
@@ -204,6 +206,8 @@ int main(void)
         fobj.attr.focus.history.days[weekday].date_key = today_key;
         fobj.attr.focus.history.days[weekday].minutes = 45;
         fobj.attr.focus.history.days[weekday].sessions = 3;
+        fobj.attr.focus.history.days[weekday].best_minutes = 15;
+        fobj.attr.focus.history.days[weekday].best_hhmm = 1000;
         fobj.attr.focus.history.recent_count = 3;
         for (int i = 0; i < 3; i++) {
             fobj.attr.focus.history.recent[i].date_key = today_key;
@@ -214,6 +218,14 @@ int main(void)
         lv_tick_inc(210);
         pump();
         require_true(find_label(today_view, "0h 45m") != NULL, "Today reads backend history");
+        scr_focus_test_set_now(now + 86400);
+        lv_tick_inc(210);
+        pump();
+        require_true(find_label(today_view, "0h 0m") != NULL,
+                     "idle Today refreshes after local midnight without a Focus sequence change");
+        scr_focus_test_set_now(0);
+        lv_tick_inc(210);
+        pump();
     }
     assert_text_column_inside_row(today_view, "Focus session");
     assert_scroll_reaches_last_child(today_view, "Today");
@@ -221,6 +233,36 @@ int main(void)
     week_view = open_tab("Week", "THIS WEEK", 3);
     require_true(find_label(week_view, "0h 45m") != NULL, "Week reads backend history");
     assert_scroll_reaches_last_child(week_view, "Week");
+
+    {
+        lv_obj_t *timer_tab = find_label(lv_screen_active(), "Timer");
+        deck_id_t fid = deck_find(DECK_TYPE_FOCUS);
+        deck_obj_t fobj;
+        lv_obj_t *meta;
+        lv_obj_t *overlay;
+        require_true(timer_tab != NULL, "Timer tab exists");
+        lv_obj_send_event(lv_obj_get_parent(timer_tab), LV_EVENT_SHORT_CLICKED, NULL);
+        pump();
+        require_true(deck_get_obj(fid, &fobj), "Focus timer is readable");
+        fobj.attr.focus.timer.phase = DECK_FOCUS_WORK;
+        fobj.attr.focus.timer.run = true;
+        fobj.attr.focus.timer.remain_s = 100;
+        require_true(deck_ingest(fid, &fobj), "running Focus timer ingest succeeds");
+        lv_tick_inc(11000);
+        pump();
+        meta = find_label(lv_screen_active(), "FOCUS SESSION 1");
+        require_true(meta != NULL, "ambient Focus overlay exists");
+        overlay = lv_obj_get_parent(lv_obj_get_parent(meta));
+        require_true(!lv_obj_has_flag(overlay, LV_OBJ_FLAG_HIDDEN), "ambient overlay appears for work");
+        require_true(deck_get_obj(fid, &fobj), "Focus timer is readable after idle");
+        fobj.attr.focus.timer.phase = DECK_FOCUS_SHORT_BREAK;
+        fobj.attr.focus.timer.run = true;
+        fobj.attr.focus.timer.remain_s = 300;
+        require_true(deck_ingest(fid, &fobj), "short break ingest succeeds");
+        lv_tick_inc(210);
+        pump();
+        require_true(lv_obj_has_flag(overlay, LV_OBJ_FLAG_HIDDEN), "ambient Focus overlay hides for a break");
+    }
 
     ui_sm_post(EVENT_OPEN_FOCUS_SETTINGS);
     pump();

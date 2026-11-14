@@ -73,6 +73,8 @@ int main(void)
         focus.attr.focus.history.days[0].date_key = 20261109;
         focus.attr.focus.history.days[0].minutes = 45;
         focus.attr.focus.history.days[0].sessions = 1;
+        focus.attr.focus.history.days[0].best_minutes = 45;
+        focus.attr.focus.history.days[0].best_hhmm = 1000;
         focus.attr.focus.history.cycle_position = 3;
         assert(deck_storage_to_json(&cfg, &focus, 1, json, sizeof(json)) > 0);
         assert(deck_storage_from_json(json, &loaded_cfg, restored, 1, &count));
@@ -81,8 +83,27 @@ int main(void)
         assert(restored[0].attr.focus.settings.daily_goal_min == 240);
         assert(restored[0].attr.focus.history.days[0].minutes == 45);
         assert(restored[0].attr.focus.history.cycle_position == 3);
+        focus.attr.focus.history.days[0].best_hhmm = 1061;
+        assert(deck_storage_to_json(&cfg, &focus, 1, json, sizeof(json)) > 0);
+        assert(deck_storage_from_json(json, &loaded_cfg, restored, 1, &count));
+        assert(restored[0].attr.focus.history.week_key == 0);
         assert(!deck_storage_from_json("{\"objects\":[{\"id\":1}", &loaded_cfg,
                                        restored, 1, &count));
+        {
+            deck_obj_t full[DECK_OBJ_MAX] = {{0}};
+            deck_obj_t decoded[DECK_OBJ_MAX] = {{0}};
+            uint8_t full_count = 0;
+            for (uint8_t i = 0; i < DECK_OBJ_MAX; i++) {
+                full[i].id = i + 1;
+                full[i].type = i == 0 ? DECK_TYPE_FOCUS : DECK_TYPE_LIGHT;
+                strcpy(full[i].name, "Long device name 123456");
+                strcpy(full[i].room, "Long room name 12345678");
+            }
+            full[0].attr.focus = focus.attr.focus;
+            assert(deck_storage_to_json(&cfg, full, DECK_OBJ_MAX, json, sizeof(json)) > 0);
+            assert(deck_storage_from_json(json, &loaded_cfg, decoded, DECK_OBJ_MAX, &full_count));
+            assert(full_count == DECK_OBJ_MAX);
+        }
     }
 
     /* Switch to test transport so we can assert on published messages */
@@ -129,6 +150,9 @@ int main(void)
         fobj.attr.focus.history.week_key = week_key;
         fobj.attr.focus.history.days[0].date_key = week_key;
         fobj.attr.focus.history.days[0].minutes = 45;
+        fobj.attr.focus.history.days[0].sessions = 1;
+        fobj.attr.focus.history.days[0].best_minutes = 45;
+        fobj.attr.focus.history.days[0].best_hhmm = 1000;
         assert(deck_ingest(fid, &fobj));
     }
 

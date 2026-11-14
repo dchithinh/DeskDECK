@@ -62,6 +62,17 @@ int main(void)
         assert(f.history.days[0].minutes == 0);
         assert(f.history.cycle_position == 1);
     }
+    f.history.week_key = 20261207;
+    f.history.days[0].date_key = 20261207;
+    f.history.days[0].minutes = 45;
+    deck_focus_reset_runtime(&f);
+    f.timer.run = true;
+    f.timer.remain_s = 1;
+    assert(deck_focus_tick(&f, monday, true) == DECK_FOCUS_COMPLETE_WORK);
+    assert(f.history.week_key == 20261109);
+    assert(f.history.days[0].minutes == 15);
+    f.history.days[0].best_hhmm = 1061;
+    assert(!deck_focus_history_valid(&f.history));
     printf("Focus backend tests passed\n");
     return 0;
 }

@@ -26,6 +26,10 @@ static deck_focus_history_t s_painted_history;
 static uint16_t s_painted_goal;
 static uint32_t s_painted_date;
 static bool s_stats_valid;
+#ifdef UI_SIM
+static time_t s_test_now;
+void scr_focus_test_set_now(time_t now) { s_test_now = now; }
+#endif
 static deck_id_t s_id_focus = 0;
 
 /* Main Focus widgets */
@@ -835,6 +839,9 @@ static void enter_focus(lv_obj_t *root)
 static void paint_focus_stats(const deck_focus_attr_t *f)
 {
     time_t now = time(NULL);
+#ifdef UI_SIM
+    if (s_test_now != 0) now = s_test_now;
+#endif
     struct tm tmv;
     const deck_focus_day_t *today;
     uint32_t week;
@@ -968,7 +975,7 @@ static void poll_focus(void)
     s_daily_goal = f->settings.daily_goal_min;
     s_auto_break = f->settings.auto_start_breaks;
 
-    if (!f->timer.run && s_full_mode) {
+    if ((!f->timer.run || f->timer.phase != DECK_FOCUS_WORK) && s_full_mode) {
         s_full_mode = false;
         if (s_full_overlay != NULL) {
             lv_obj_set_hidden(s_full_overlay, true);
@@ -986,11 +993,11 @@ static void poll_focus(void)
         }
     }
 
+    paint_focus_stats(f);
     if (fo.seq == s_seq) {
         return;
     }
     s_seq = fo.seq;
-    paint_focus_stats(f);
 
     snprintf(buf, sizeof(buf), "%02u", f->timer.remain_s / 60);
     lv_label_set_text(s_min, buf);
