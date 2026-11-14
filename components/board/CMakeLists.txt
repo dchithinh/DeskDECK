@@ -3,6 +3,7 @@ idf_component_register(
         "src/board.c"
         "src/board_i2c.c"
         "src/board_display.c"
+        "src/board_buzzer.c"
         "src/board_rtc.c"
         "src/board_wifi.c"
         "src/board_storage.c"

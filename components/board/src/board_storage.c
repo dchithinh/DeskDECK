@@ -56,6 +56,9 @@ static bool init_nvs_fallback(void)
 
 static const char *nvs_key_for_filename(const char *filename)
 {
+    if (filename != NULL && strstr(filename, "focus.bin") != NULL) {
+        return "cfg_focus";
+    }
     if (filename != NULL && strstr(filename, ".json") != NULL) {
         return "cfg_json";
     }

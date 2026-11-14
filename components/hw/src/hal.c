@@ -51,6 +51,12 @@ void hw_audio_beep(void)
 {
 }
 
+void hw_focus_completion_sound(hw_sound_t sound)
+{
+    if (sound > HW_SOUND_LONG_BREAK_END) return;
+    (void)board_buzzer_queue((board_buzzer_pattern_t)sound);
+}
+
 bool hw_climate_read(hw_climate_t *out)
 {
     if (out == NULL) {

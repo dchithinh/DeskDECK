@@ -187,16 +187,57 @@ int main(void)
     require_true(ui_sm_state() == STATE_FOCUS, "focus screen opens");
 
     today_view = open_tab("Today", "FOCUSED TODAY", 3);
+    require_true(find_label(today_view, "0h 0m") != NULL, "Today starts with zero real focus time");
+    {
+        deck_id_t fid = deck_find(DECK_TYPE_FOCUS);
+        deck_obj_t fobj;
+        time_t now = time(NULL);
+        struct tm t = *localtime(&now);
+        uint8_t weekday = (uint8_t)((t.tm_wday + 6) % 7);
+        uint32_t today_key = (uint32_t)(t.tm_year + 1900) * 10000u +
+                             (uint32_t)(t.tm_mon + 1) * 100u + (uint32_t)t.tm_mday;
+        t.tm_mday -= weekday;
+        (void)mktime(&t);
+        require_true(deck_get_obj(fid, &fobj), "Focus object is readable");
+        fobj.attr.focus.history.week_key = (uint32_t)(t.tm_year + 1900) * 10000u +
+                                            (uint32_t)(t.tm_mon + 1) * 100u + (uint32_t)t.tm_mday;
+        fobj.attr.focus.history.days[weekday].date_key = today_key;
+        fobj.attr.focus.history.days[weekday].minutes = 45;
+        fobj.attr.focus.history.days[weekday].sessions = 3;
+        fobj.attr.focus.history.recent_count = 3;
+        for (int i = 0; i < 3; i++) {
+            fobj.attr.focus.history.recent[i].date_key = today_key;
+            fobj.attr.focus.history.recent[i].minutes = 15;
+            fobj.attr.focus.history.recent[i].hhmm = (uint16_t)(1000 + i);
+        }
+        require_true(deck_ingest(fid, &fobj), "Focus history ingest succeeds");
+        lv_tick_inc(210);
+        pump();
+        require_true(find_label(today_view, "0h 45m") != NULL, "Today reads backend history");
+    }
     assert_text_column_inside_row(today_view, "Focus session");
     assert_scroll_reaches_last_child(today_view, "Today");
 
     week_view = open_tab("Week", "THIS WEEK", 3);
+    require_true(find_label(week_view, "0h 45m") != NULL, "Week reads backend history");
     assert_scroll_reaches_last_child(week_view, "Week");
 
     ui_sm_post(EVENT_OPEN_FOCUS_SETTINGS);
     pump();
     settle_screen();
     require_true(ui_sm_state() == STATE_FOCUS_SETTINGS, "focus settings opens");
+    {
+        deck_obj_t focus_settings;
+        lv_obj_t *duration = find_label(lv_screen_active(), "45 min");
+        lv_obj_t *auto_label = find_label(lv_screen_active(), "Auto-start breaks");
+        require_true(duration != NULL && auto_label != NULL, "Focus setting controls are present");
+        lv_obj_send_event(lv_obj_get_parent(duration), LV_EVENT_SHORT_CLICKED, NULL);
+        require_true(deck_get_obj(deck_find(DECK_TYPE_FOCUS), &focus_settings), "Focus settings are readable");
+        require_true(focus_settings.attr.focus.settings.work_min == 45, "duration action updates backend");
+        lv_obj_send_event(lv_obj_get_parent(lv_obj_get_parent(auto_label)), LV_EVENT_SHORT_CLICKED, NULL);
+        require_true(deck_get_obj(deck_find(DECK_TYPE_FOCUS), &focus_settings), "Focus settings remain readable");
+        require_true(!focus_settings.attr.focus.settings.auto_start_breaks, "auto-break action updates backend");
+    }
     marker = find_label(lv_screen_active(), "YOUR ROUTINE");
     require_true(marker != NULL, "settings content is present");
     assert_text_column_inside_row(lv_screen_active(), "YOUR ROUTINE");

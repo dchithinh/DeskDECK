@@ -1,6 +1,7 @@
 #include "deck/deck.h"
 #include "deck/deck_hub.h"
 #include "deck_sync.h"
+#include "deck_focus.h"
 #include "esp_log.h"
 #include "hal/hal.h"
 
@@ -105,7 +106,9 @@ static bool act_ok(deck_type_t type, deck_act_t act)
         return act == DECK_ACT_TOGGLE_PLAY || act == DECK_ACT_SKIP;
     case DECK_TYPE_FOCUS:
         return act == DECK_ACT_SET_MINUTES || act == DECK_ACT_TOGGLE_RUN ||
-               act == DECK_ACT_PAUSE || act == DECK_ACT_RESET || act == DECK_ACT_SKIP_S;
+               act == DECK_ACT_PAUSE || act == DECK_ACT_RESET || act == DECK_ACT_SKIP_S ||
+               act == DECK_ACT_FOCUS_SET_DURATION || act == DECK_ACT_FOCUS_SET_DAILY_GOAL ||
+               act == DECK_ACT_FOCUS_SET_AUTO_BREAK;
     case DECK_TYPE_SETTINGS:
         return act == DECK_ACT_SET_BACKLIGHT || act == DECK_ACT_EVENING ||
                act == DECK_ACT_SCAN_WIFI || act == DECK_ACT_SELECT_WIFI ||
@@ -239,8 +242,7 @@ static void fill_defaults(deck_obj_t *o)
         o->attr.player.len_s = 198;
         break;
     case DECK_TYPE_FOCUS:
-        o->attr.focus.len_s = 25 * 60;
-        o->attr.focus.remain_s = 25 * 60;
+        deck_focus_defaults(&o->attr.focus);
         break;
     case DECK_TYPE_WEATHER:
         o->attr.weather.temp_c = 23;
@@ -373,39 +375,7 @@ static bool act_player(deck_player_attr_t *a, deck_act_t act, const deck_act_arg
 
 static bool act_focus(deck_focus_attr_t *a, deck_act_t act, const deck_act_arg_t *arg)
 {
-    switch (act) {
-    case DECK_ACT_SET_MINUTES:
-        a->len_s = (uint16_t)arg->u8 * 60;
-        a->remain_s = a->len_s;
-        a->run = false;
-        return true;
-    case DECK_ACT_TOGGLE_RUN:
-        if (a->remain_s == 0) {
-            a->remain_s = a->len_s;
-        }
-        a->run = !a->run;
-        return true;
-    case DECK_ACT_PAUSE:
-        if (!a->run) {
-            return false;
-        }
-        a->run = false;
-        return true;
-    case DECK_ACT_RESET:
-        a->remain_s = a->len_s;
-        a->run = false;
-        return true;
-    case DECK_ACT_SKIP_S:
-        if (a->remain_s > arg->u16) {
-            a->remain_s = (uint16_t)(a->remain_s - arg->u16);
-        } else {
-            a->remain_s = 0;
-            a->run = false;
-        }
-        return true;
-    default:
-        return false;
-    }
+    return deck_focus_apply(a, act, arg);
 }
 
 static void dim_all_lights(uint8_t pct)
@@ -517,6 +487,7 @@ static bool act_settings(deck_settings_attr_t *a, deck_act_t act,
 static bool apply_act(deck_obj_t *o, deck_act_t act, const deck_act_arg_t *arg, uint8_t *bl_out)
 {
     const deck_act_arg_t z = {0};
+    const deck_act_arg_t *focus_arg = arg;
 
     if (arg == NULL) {
         arg = &z;
@@ -534,7 +505,7 @@ static bool apply_act(deck_obj_t *o, deck_act_t act, const deck_act_arg_t *arg, 
     case DECK_TYPE_PLAYER:
         return act_player(&o->attr.player, act, arg);
     case DECK_TYPE_FOCUS:
-        return act_focus(&o->attr.focus, act, arg);
+        return act_focus(&o->attr.focus, act, focus_arg);
     case DECK_TYPE_SETTINGS:
         return act_settings(&o->attr.settings, act, arg, bl_out);
     default:
@@ -566,9 +537,11 @@ static bool tick_settings_wifi(deck_settings_wifi_t *w)
     return true;
 }
 
-static void tick_locked(time_t now, uint8_t hour, uint8_t minute, const char *greet)
+static deck_focus_complete_t tick_locked(time_t now, uint8_t hour, uint8_t minute,
+                                         const char *greet, bool *persist)
 {
     bool dirty = false;
+    deck_focus_complete_t completed = DECK_FOCUS_COMPLETE_NONE;
     uint8_t i;
     deck_settings_attr_t *st;
     deck_focus_attr_t *f;
@@ -591,11 +564,14 @@ static void tick_locked(time_t now, uint8_t hour, uint8_t minute, const char *gr
         }
         if (s_objs[i].type == DECK_TYPE_FOCUS) {
             f = &s_objs[i].attr.focus;
-            if (f->run && f->remain_s > 0) {
-                f->remain_s--;
-                if (f->remain_s == 0) {
-                    f->run = false;
-                }
+            if (deck_focus_prune(f, now, now >= 1577836800)) {
+                *persist = true;
+                s_objs[i].seq++;
+                dirty = true;
+            }
+            if (f->timer.run && f->timer.remain_s > 0) {
+                completed = deck_focus_tick(f, now, now >= 1577836800);
+                if (completed == DECK_FOCUS_COMPLETE_WORK) *persist = true;
                 s_objs[i].seq++;
                 dirty = true;
             }
@@ -615,6 +591,7 @@ static void tick_locked(time_t now, uint8_t hour, uint8_t minute, const char *gr
     if (dirty) {
         bump();
     }
+    return completed;
 }
 
 #ifdef UI_SIM
@@ -624,6 +601,8 @@ static VOID CALLBACK on_time_tick(PVOID param, BOOLEAN fired)
     uint8_t hour;
     uint8_t minute;
     char greet[DECK_GREET_LEN];
+    bool persist = false;
+    deck_focus_complete_t completed;
 
     (void)param;
     (void)fired;
@@ -632,8 +611,11 @@ static VOID CALLBACK on_time_tick(PVOID param, BOOLEAN fired)
     }
     fill_clock(&hour, &minute, greet, now);
     db_lock();
-    tick_locked(now, hour, minute, greet);
+    completed = tick_locked(now, hour, minute, greet, &persist);
     db_unlock();
+    if (persist) deck_sync_notify();
+    if (completed != DECK_FOCUS_COMPLETE_NONE)
+        hw_focus_completion_sound((hw_sound_t)(completed - DECK_FOCUS_COMPLETE_WORK));
 }
 #else
 static void on_time_tick(void *arg)
@@ -642,6 +624,8 @@ static void on_time_tick(void *arg)
     uint8_t hour;
     uint8_t minute;
     char greet[DECK_GREET_LEN];
+    bool persist = false;
+    deck_focus_complete_t completed;
 
     (void)arg;
     if (!hw_clock_get(&now)) {
@@ -649,8 +633,11 @@ static void on_time_tick(void *arg)
     }
     fill_clock(&hour, &minute, greet, now);
     db_lock();
-    tick_locked(now, hour, minute, greet);
+    completed = tick_locked(now, hour, minute, greet, &persist);
     db_unlock();
+    if (persist) deck_sync_notify();
+    if (completed != DECK_FOCUS_COMPLETE_NONE)
+        hw_focus_completion_sound((hw_sound_t)(completed - DECK_FOCUS_COMPLETE_WORK));
 }
 #endif
 
@@ -973,6 +960,7 @@ bool deck_delete(deck_id_t id)
 static void merge_restored_obj(deck_obj_t *dst, const deck_obj_t *src)
 {
     dst->attr = src->attr;
+    if (dst->type == DECK_TYPE_FOCUS) deck_focus_reset_runtime(&dst->attr.focus);
     copy_str(dst->room, DECK_NAME_LEN, src->room);
     dst->pinned = src->pinned;
     dst->seq++;
@@ -984,6 +972,7 @@ static void insert_restored_obj(const deck_obj_t *src)
         return;
     }
     s_objs[s_count] = *src;
+    if (s_objs[s_count].type == DECK_TYPE_FOCUS) deck_focus_reset_runtime(&s_objs[s_count].attr.focus);
     if (s_objs[s_count].id >= s_next_id) {
         s_next_id = s_objs[s_count].id;
     }
@@ -1044,7 +1033,7 @@ static void enqueue_user_job(deck_id_t id, deck_type_t type, deck_act_t act, con
     static uint32_t s_req_seq = 0;
     hub_job_t job;
 
-    if (type == DECK_TYPE_SETTINGS) {
+    if (type == DECK_TYPE_SETTINGS || type == DECK_TYPE_FOCUS) {
         return;
     }
     memset(&job, 0, sizeof(job));

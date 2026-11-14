@@ -40,7 +40,12 @@ string(REPLACE "#define LV_FONT_MONTSERRAT_48 0" "#define LV_FONT_MONTSERRAT_48 
 string(REPLACE "#define LV_USE_SDL 0" "#define LV_USE_SDL 1" LV_CONF "${LV_CONF}")
 string(REPLACE "#define LV_SDL_ACCELERATED 1" "#define LV_SDL_ACCELERATED 0"
        LV_CONF "${LV_CONF}")
-file(WRITE ${LV_CONF_OUT} "${LV_CONF}")
+if(EXISTS ${LV_CONF_OUT})
+    file(READ ${LV_CONF_OUT} LV_CONF_OLD)
+endif()
+if(NOT LV_CONF_OLD STREQUAL LV_CONF)
+    file(WRITE ${LV_CONF_OUT} "${LV_CONF}")
+endif()
 
 set(LV_BUILD_CONF_PATH ${LV_CONF_OUT} CACHE PATH "" FORCE)
 set(CONFIG_LV_USE_SDL ON CACHE BOOL "" FORCE)
@@ -67,6 +72,7 @@ add_executable(deskdeck_sim
     hw_host.c
     ${DESKDECK_ROOT}/components/hw/src/hal_storage_json.c
     ${DESKDECK_ROOT}/components/deck/src/deck.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_focus.c
     ${DESKDECK_ROOT}/components/deck/src/deck_sync.c
     ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
     ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
@@ -129,9 +135,19 @@ add_executable(test_pipeline
     hw_host.c
     ${DESKDECK_ROOT}/components/hw/src/hal_storage_json.c
     ${DESKDECK_ROOT}/components/deck/src/deck.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_focus.c
     ${DESKDECK_ROOT}/components/deck/src/deck_sync.c
     ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
     ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
+)
+add_executable(test_focus_backend
+    test_focus_backend.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_focus.c
+)
+target_compile_options(test_focus_backend PRIVATE -UNDEBUG)
+target_include_directories(test_focus_backend PRIVATE
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/deck/src
 )
 target_include_directories(test_pipeline PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -139,7 +155,34 @@ target_include_directories(test_pipeline PRIVATE
     ${DESKDECK_ROOT}/components/hw/include
     ${DESKDECK_ROOT}/components/hw/src
     ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/deck/src
 )
+target_compile_options(test_pipeline PRIVATE -UNDEBUG)
+
+add_executable(test_focus_binary
+    test_focus_binary.c
+    board_host.c
+    hw_host.c
+    ${DESKDECK_ROOT}/components/hw/src/hal_storage_json.c
+    ${DESKDECK_ROOT}/components/deck/src/deck.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_focus.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_sync.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
+)
+target_include_directories(test_focus_binary PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/deck/src
+)
+target_compile_definitions(test_focus_binary PRIVATE UI_SIM=1)
+target_compile_options(test_focus_binary PRIVATE -UNDEBUG)
+if(MINGW)
+    target_link_libraries(test_focus_binary PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
+endif()
 target_compile_definitions(test_pipeline PRIVATE
     UI_SIM=1
 )

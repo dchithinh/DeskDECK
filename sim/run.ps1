@@ -1,3 +1,6 @@
+$paramTest = $args -contains '-Test'
+$paramBinary = $args -contains '-Binary'
+$storageFormat = if ($paramBinary) { 0 } else { 1 }
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $root) {
@@ -19,7 +22,8 @@ if (Test-Path $ninja) {
 & $cmake -S $sim -B $build @gen `
     -DCMAKE_BUILD_TYPE=RelWithDebInfo `
     -DCMAKE_C_COMPILER=gcc `
-    -DCMAKE_CXX_COMPILER=g++
+    -DCMAKE_CXX_COMPILER=g++ `
+    "-DDECK_STORAGE_FORMAT_JSON=$storageFormat"
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
@@ -30,9 +34,34 @@ Get-Process -Name "deskdeck_sim" -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and [System.IO.Path]::GetFullPath($_.Path).Equals($exePath, [System.StringComparison]::OrdinalIgnoreCase) } |
     Stop-Process -Force
 
-& $cmake --build $build
+if ($paramTest) {
+    if ($paramBinary) {
+        & $cmake --build $build --target test_focus_backend test_focus_binary
+    } else {
+        & $cmake --build $build --target test_focus_backend test_pipeline test_focus_layout
+    }
+} else {
+    & $cmake --build $build
+}
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
+}
+
+if ($paramTest) {
+    $testNames = if ($paramBinary) { @('test_focus_backend', 'test_focus_binary') } else { @('test_focus_backend', 'test_pipeline', 'test_focus_layout') }
+    foreach ($name in $testNames) {
+        $testExe = Join-Path $build "$name.exe"
+        $testDir = Join-Path $build "$name-data"
+        New-Item -ItemType Directory -Force -Path $testDir | Out-Null
+        Push-Location $testDir
+        try {
+            & $testExe
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        } finally {
+            Pop-Location
+        }
+    }
+    exit 0
 }
 
 if (-not (Test-Path $exe)) {

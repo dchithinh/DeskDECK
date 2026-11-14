@@ -1,5 +1,6 @@
 #include "deck_sync.h"
 #include "deck_storage_json.h"
+#include "deck_focus.h"
 #include "esp_log.h"
 
 #include <stdlib.h>
@@ -31,6 +32,10 @@ static TaskHandle_t s_sync_task;
 bool deck_sync_is_persisted_act(deck_act_t act)
 {
     switch (act) {
+    case DECK_ACT_SET_MINUTES:
+    case DECK_ACT_FOCUS_SET_DURATION:
+    case DECK_ACT_FOCUS_SET_DAILY_GOAL:
+    case DECK_ACT_FOCUS_SET_AUTO_BREAK:
     case DECK_ACT_SET_BACKLIGHT:
     case DECK_ACT_SET_SLEEP:
     case DECK_ACT_TOGGLE_NIGHT_DIM:
@@ -48,6 +53,62 @@ bool deck_sync_is_persisted_act(deck_act_t act)
         return false;
     }
 }
+
+typedef struct {
+    uint32_t magic;
+    uint16_t version;
+    deck_focus_settings_t settings;
+    deck_focus_history_t history;
+    uint32_t checksum;
+} focus_blob_t;
+
+static uint32_t focus_checksum(const focus_blob_t *blob)
+{
+    const uint8_t *p = (const uint8_t *)blob;
+    size_t i;
+    uint32_t h = 2166136261u;
+    for (i = 0; i < offsetof(focus_blob_t, checksum); i++) h = (h ^ p[i]) * 16777619u;
+    return h;
+}
+
+#if !DECK_STORAGE_FORMAT_JSON
+static bool save_focus_binary(void)
+{
+    deck_id_t id = deck_find(DECK_TYPE_FOCUS);
+    deck_obj_t obj;
+    focus_blob_t blob = {0};
+    if (id == DECK_ID_NONE || !deck_get_obj(id, &obj)) return true;
+    blob.magic = 0x464F4353u;
+    blob.version = 1;
+    blob.settings = obj.attr.focus.settings;
+    blob.history = obj.attr.focus.history;
+    blob.checksum = focus_checksum(&blob);
+    return hw_storage_write_raw("focus.bin", &blob, sizeof(blob));
+}
+
+static bool load_focus_binary(void)
+{
+    focus_blob_t blob;
+    deck_obj_t obj = {0};
+    size_t len = 0;
+    if (!hw_storage_read_raw("focus.bin", &blob, sizeof(blob), &len) || len != sizeof(blob) ||
+        blob.magic != 0x464F4353u || blob.version != 1 || blob.checksum != focus_checksum(&blob))
+        return false;
+    if ((blob.settings.work_min != 15 && blob.settings.work_min != 25 && blob.settings.work_min != 45) ||
+        blob.settings.daily_goal_min < 30 || blob.settings.daily_goal_min > 480 ||
+        blob.settings.daily_goal_min % 30 || blob.history.cycle_position > 3 ||
+        blob.history.recent_count > DECK_FOCUS_RECENTS) return false;
+    obj.id = 2;
+    obj.type = DECK_TYPE_FOCUS;
+    memcpy(obj.name, "Focus", 6);
+    deck_focus_defaults(&obj.attr.focus);
+    obj.attr.focus.settings = blob.settings;
+    obj.attr.focus.history = blob.history;
+    deck_focus_reset_runtime(&obj.attr.focus);
+    deck_restore_objects(&obj, 1);
+    return true;
+}
+#endif
 
 static void safe_copy_str(char *dst, size_t dst_cap, const char *src)
 {
@@ -128,6 +189,7 @@ static bool commit_snapshot(void)
     return commit_snapshot_json(&cfg);
 #else
     bool ok = hw_storage_save_settings(&cfg);
+    if (ok) ok = save_focus_binary();
     if (ok) {
         ESP_LOGI(TAG, "Persisted settings saved (BL=%u%%, Sleep=%um, NightDim=%d, WiFi='%s')",
                  cfg.backlight_pct, cfg.sleep_minutes, cfg.night_dim, cfg.wifi_ssid);
@@ -218,6 +280,10 @@ static bool load_initial_json(hw_persisted_settings_t *cfg,
 static bool orig_load_initial(deck_settings_attr_t *out_settings)
 {
     hw_persisted_settings_t cfg;
+
+#if !DECK_STORAGE_FORMAT_JSON
+    (void)load_focus_binary();
+#endif
 
     if (out_settings == NULL) {
         return false;

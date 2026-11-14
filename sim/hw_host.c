@@ -6,6 +6,7 @@
 #include <string.h>
 
 static uint8_t s_backlight = 80;
+static int s_sound_counts[3];
 
 bool hw_init(void)
 {
@@ -29,6 +30,16 @@ uint8_t hw_backlight_get(void)
 
 void hw_audio_beep(void)
 {
+}
+
+void hw_focus_completion_sound(hw_sound_t sound)
+{
+    if (sound <= HW_SOUND_LONG_BREAK_END) s_sound_counts[sound]++;
+}
+
+int sim_sound_count(hw_sound_t sound)
+{
+    return sound <= HW_SOUND_LONG_BREAK_END ? s_sound_counts[sound] : 0;
 }
 
 bool hw_climate_read(hw_climate_t *out)

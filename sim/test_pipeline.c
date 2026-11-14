@@ -1,6 +1,7 @@
 #include "board/board.h"
 #include "deck/deck.h"
 #include "deck/deck_hub.h"
+#include "deck_storage_json.h"
 #include "hal/hal.h"
 #include "esp_log.h"
 
@@ -9,6 +10,7 @@
 #include <windows.h>
 
 static int s_published_count = 0;
+extern int sim_sound_count(hw_sound_t sound);
 static char s_last_topic[64];
 static char s_last_payload[128];
 
@@ -52,6 +54,37 @@ int main(void)
     hw_init();
     deck_init();
 
+    {
+        deck_obj_t focus = {0};
+        deck_obj_t restored[1] = {{0}};
+        hw_persisted_settings_t cfg = { .version = HW_STORAGE_VERSION };
+        hw_persisted_settings_t loaded_cfg;
+        char json[DECK_STORAGE_JSON_BUF_MAX];
+        uint8_t count = 0;
+        focus.id = 7;
+        focus.type = DECK_TYPE_FOCUS;
+        strcpy(focus.name, "Focus");
+        focus.attr.focus.settings.work_min = 45;
+        focus.attr.focus.settings.daily_goal_min = 240;
+        focus.attr.focus.settings.auto_start_breaks = false;
+        focus.attr.focus.timer.run = true;
+        focus.attr.focus.timer.remain_s = 120;
+        focus.attr.focus.history.week_key = 20261109;
+        focus.attr.focus.history.days[0].date_key = 20261109;
+        focus.attr.focus.history.days[0].minutes = 45;
+        focus.attr.focus.history.days[0].sessions = 1;
+        focus.attr.focus.history.cycle_position = 3;
+        assert(deck_storage_to_json(&cfg, &focus, 1, json, sizeof(json)) > 0);
+        assert(deck_storage_from_json(json, &loaded_cfg, restored, 1, &count));
+        assert(count == 1);
+        assert(restored[0].attr.focus.settings.work_min == 45);
+        assert(restored[0].attr.focus.settings.daily_goal_min == 240);
+        assert(restored[0].attr.focus.history.days[0].minutes == 45);
+        assert(restored[0].attr.focus.history.cycle_position == 3);
+        assert(!deck_storage_from_json("{\"objects\":[{\"id\":1}", &loaded_cfg,
+                                       restored, 1, &count));
+    }
+
     /* Switch to test transport so we can assert on published messages */
     hub_set_transport(&s_custom_transport);
 
@@ -64,17 +97,40 @@ int main(void)
     /* 3. Test user action on Light (should update RAM and enqueue to hub outbox) */
     printf("\n[TEST 1] Trigger user light action...\n");
     memset(&arg, 0, sizeof(arg));
-    arg.b = true;
+    arg.b = false;
     ok = deck_action(lid, DECK_ACT_SET_ON, &arg);
     assert(ok);
     ok = deck_get_obj(lid, &obj);
-    assert(ok && obj.attr.light.on == true);
+    assert(ok && obj.attr.light.on == false);
 
     /* Wait for hub background worker thread to dispatch */
     Sleep(100);
     assert(s_published_count == 1);
-    assert(strstr(s_last_payload, "\"ON\"") != NULL);
+    assert(strstr(s_last_payload, "\"OFF\"") != NULL);
     printf("[PASS] Light action mutated RAM and published to hub outbox successfully!\n");
+
+    {
+        deck_id_t fid = deck_create(DECK_TYPE_FOCUS, "Focus");
+        deck_obj_t fobj;
+        deck_act_arg_t fa = { .u8 = 45 };
+        time_t wall = time(NULL);
+        struct tm monday = *localtime(&wall);
+        monday.tm_mday -= (monday.tm_wday + 6) % 7;
+        (void)mktime(&monday);
+        uint32_t week_key = (uint32_t)(monday.tm_year + 1900) * 10000u +
+                            (uint32_t)(monday.tm_mon + 1) * 100u + (uint32_t)monday.tm_mday;
+        assert(fid != DECK_ID_NONE);
+        assert(deck_action(fid, DECK_ACT_FOCUS_SET_DURATION, &fa));
+        fa.u16 = 210;
+        assert(deck_action(fid, DECK_ACT_FOCUS_SET_DAILY_GOAL, &fa));
+        fa.b = false;
+        assert(deck_action(fid, DECK_ACT_FOCUS_SET_AUTO_BREAK, &fa));
+        assert(deck_get_obj(fid, &fobj));
+        fobj.attr.focus.history.week_key = week_key;
+        fobj.attr.focus.history.days[0].date_key = week_key;
+        fobj.attr.focus.history.days[0].minutes = 45;
+        assert(deck_ingest(fid, &fobj));
+    }
 
     /* 4. Test Settings change and debounce sync */
     printf("\n[TEST 2] Trigger backlight and sleep changes (testing debounce write)...\n");
@@ -116,6 +172,17 @@ int main(void)
     assert(ok);
     assert(sobj.attr.settings.display.backlight_pct == 42);
     assert(sobj.attr.settings.sleep.min == 15);
+    {
+        deck_id_t fid = deck_find(DECK_TYPE_FOCUS);
+        deck_obj_t fobj;
+        assert(fid != DECK_ID_NONE && deck_get_obj(fid, &fobj));
+        assert(fobj.attr.focus.settings.work_min == 45);
+        assert(fobj.attr.focus.settings.daily_goal_min == 210);
+        assert(!fobj.attr.focus.settings.auto_start_breaks);
+        assert(fobj.attr.focus.history.days[0].minutes == 45);
+        assert(fobj.attr.focus.timer.phase == DECK_FOCUS_WORK && !fobj.attr.focus.timer.run);
+        assert(fobj.attr.focus.timer.remain_s == 2700);
+    }
 
     /* Verify Light device was automatically restored from objects array in JSON! */
     lid = deck_find_by_name(DECK_TYPE_LIGHT, "Ceiling");
@@ -159,6 +226,33 @@ int main(void)
     ok = deck_get_obj(lid, &obj);
     assert(ok && obj.attr.light.on == false); /* Value unchanged */
     printf("[PASS] Stale server update correctly discarded by sequence guard!\n");
+
+    {
+        deck_id_t fid = deck_create(DECK_TYPE_FOCUS, "Focus");
+        deck_obj_t fobj;
+        assert(fid != DECK_ID_NONE && deck_get_obj(fid, &fobj));
+        fobj.attr.focus.timer.run = true;
+        fobj.attr.focus.timer.remain_s = 1;
+        assert(deck_ingest(fid, &fobj));
+        Sleep(1300);
+        assert(sim_sound_count(HW_SOUND_WORK_END) == 1);
+        assert(sim_sound_count(HW_SOUND_SHORT_BREAK_END) == 0);
+        assert(deck_get_obj(fid, &fobj));
+        assert(fobj.attr.focus.timer.phase == DECK_FOCUS_SHORT_BREAK);
+        fobj.attr.focus.timer.remain_s = 1;
+        fobj.attr.focus.timer.run = true;
+        assert(deck_ingest(fid, &fobj));
+        Sleep(1300);
+        assert(sim_sound_count(HW_SOUND_SHORT_BREAK_END) == 1);
+        assert(deck_get_obj(fid, &fobj));
+        fobj.attr.focus.timer.phase = DECK_FOCUS_LONG_BREAK;
+        fobj.attr.focus.timer.remain_s = 1;
+        fobj.attr.focus.timer.run = true;
+        assert(deck_ingest(fid, &fobj));
+        Sleep(1300);
+        assert(sim_sound_count(HW_SOUND_LONG_BREAK_END) == 1);
+        assert(sim_sound_count(HW_SOUND_WORK_END) == 1);
+    }
 
     printf("\n=======================================================\n");
     printf("ALL 5 ARCHITECTURAL TESTS PASSED CLEANLY!\n");

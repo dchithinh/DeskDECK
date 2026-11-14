@@ -1,4 +1,5 @@
 #include "deck_storage_json.h"
+#include "deck_focus.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -108,8 +109,35 @@ static int ser_player_attr(char *b, size_t c, const deck_player_attr_t *a)
 
 static int ser_focus_attr(char *b, size_t c, const deck_focus_attr_t *a)
 {
-    return snprintf(b, c, "\"duration_s\": %u, \"remain_s\": %u",
-                    (unsigned)a->len_s, (unsigned)a->remain_s);
+    size_t off = 0;
+    uint8_t i;
+#define FAPP(...) do { \
+    int n = snprintf(b + off, c - off, __VA_ARGS__); \
+    if (n < 0 || (size_t)n >= c - off) return -1; \
+    off += (size_t)n; \
+} while (0)
+    FAPP("\"settings\":{\"work_min\":%u,\"daily_goal_min\":%u,\"auto_start_breaks\":%s},",
+         a->settings.work_min, a->settings.daily_goal_min,
+         a->settings.auto_start_breaks ? "true" : "false");
+    FAPP("\"timer\":{\"phase\":%u,\"duration_s\":%u,\"remain_s\":%u,\"run\":%s},",
+         (unsigned)a->timer.phase, (unsigned)a->timer.len_s,
+         (unsigned)a->timer.remain_s, a->timer.run ? "true" : "false");
+    FAPP("\"history\":{\"week\":%lu,\"cycle\":%u,\"recent_count\":%u,",
+         (unsigned long)a->history.week_key, a->history.cycle_position,
+         a->history.recent_count);
+    for (i = 0; i < DECK_FOCUS_WEEK_DAYS; i++) {
+        const deck_focus_day_t *d = &a->history.days[i];
+        FAPP("\"d%u\":[%lu,%u,%u,%u,%u],", i, (unsigned long)d->date_key,
+             d->minutes, d->sessions, d->best_minutes, d->best_hhmm);
+    }
+    for (i = 0; i < DECK_FOCUS_RECENTS; i++) {
+        const deck_focus_recent_t *r = &a->history.recent[i];
+        FAPP("\"r%u\":[%lu,%u,%u]%s", i, (unsigned long)r->date_key,
+             r->hhmm, r->minutes, i + 1 == DECK_FOCUS_RECENTS ? "" : ",");
+    }
+    FAPP("}");
+#undef FAPP
+    return (int)off;
 }
 
 static int ser_weather_attr(char *b, size_t c, const deck_weather_attr_t *a)
@@ -132,9 +160,10 @@ static int ser_obj_attr(char *b, size_t c, const deck_obj_t *o)
 
 static int ser_one_obj(char *b, size_t c, const deck_obj_t *o)
 {
-    char attr_buf[128];
+    char attr_buf[1024];
+    int attr_len = ser_obj_attr(attr_buf, sizeof(attr_buf), o);
 
-    (void)ser_obj_attr(attr_buf, sizeof(attr_buf), o);
+    if (attr_len < 0 || (size_t)attr_len >= sizeof(attr_buf)) return -1;
     return snprintf(b, c,
                     "    {\n"
                     "      \"id\": %u,\n"
@@ -260,9 +289,59 @@ static void parse_player_attr(const char *json, const char *lim, deck_player_att
 static void parse_focus_attr(const char *json, const char *lim, deck_focus_attr_t *a)
 {
     int ival;
+    bool bval;
+    const char *settings;
+    const char *history;
+    uint8_t i;
 
-    if (read_int_lim(json, lim, "duration_s", &ival) && ival > 0) a->len_s = (uint16_t)ival;
-    if (read_int_lim(json, lim, "remain_s", &ival)) a->remain_s = (uint16_t)ival;
+    deck_focus_defaults(a);
+    settings = find_key_val(json, lim, "settings");
+    history = find_key_val(json, lim, "history");
+    if (settings != NULL) {
+        if (read_int_lim(settings, history != NULL ? history : lim, "work_min", &ival) &&
+            (ival == 15 || ival == 25 || ival == 45)) a->settings.work_min = (uint8_t)ival;
+        if (read_int_lim(settings, history != NULL ? history : lim, "daily_goal_min", &ival) &&
+            ival >= 30 && ival <= 480 && ival % 30 == 0) a->settings.daily_goal_min = (uint16_t)ival;
+        if (read_bool_lim(settings, history != NULL ? history : lim, "auto_start_breaks", &bval))
+            a->settings.auto_start_breaks = bval;
+    } else if (read_int_lim(json, lim, "duration_s", &ival) &&
+               (ival == 900 || ival == 1500 || ival == 2700)) {
+        a->settings.work_min = (uint8_t)(ival / 60);
+    }
+    if (history != NULL) {
+        if (read_int_lim(history, lim, "week", &ival) && ival >= 20200101 && ival <= 20991231)
+            a->history.week_key = (uint32_t)ival;
+        if (read_int_lim(history, lim, "cycle", &ival) && ival >= 0 && ival < 4)
+            a->history.cycle_position = (uint8_t)ival;
+        if (read_int_lim(history, lim, "recent_count", &ival) && ival >= 0 && ival <= DECK_FOCUS_RECENTS)
+            a->history.recent_count = (uint8_t)ival;
+        for (i = 0; i < DECK_FOCUS_WEEK_DAYS; i++) {
+            char key[8];
+            const char *p;
+            unsigned long date;
+            unsigned min, sessions, best, at;
+            snprintf(key, sizeof(key), "d%u", i);
+            p = find_key_val(history, lim, key);
+            if (p != NULL && sscanf(p, "[%lu,%u,%u,%u,%u]", &date, &min, &sessions, &best, &at) == 5 &&
+                date <= 20991231ul && min <= 65535u && sessions <= 65535u && best <= 45u && at <= 2359u) {
+                a->history.days[i] = (deck_focus_day_t){ (uint32_t)date, (uint16_t)min,
+                    (uint16_t)sessions, (uint8_t)best, (uint16_t)at };
+            }
+        }
+        for (i = 0; i < DECK_FOCUS_RECENTS; i++) {
+            char key[8];
+            const char *p;
+            unsigned long date;
+            unsigned at, min;
+            snprintf(key, sizeof(key), "r%u", i);
+            p = find_key_val(history, lim, key);
+            if (p != NULL && sscanf(p, "[%lu,%u,%u]", &date, &at, &min) == 3 &&
+                date <= 20991231ul && at <= 2359u && (min == 15 || min == 25 || min == 45)) {
+                a->history.recent[i] = (deck_focus_recent_t){ (uint32_t)date, (uint16_t)at, (uint8_t)min };
+            }
+        }
+    }
+    deck_focus_reset_runtime(a);
 }
 
 static void parse_weather_attr(const char *json, const char *lim, deck_weather_attr_t *a)
@@ -361,12 +440,20 @@ static uint8_t parse_objects_array(const char *json, deck_obj_t *out_objs, uint8
         const char *item_start = strchr(p, '{');
         const char *item_end;
         if (item_start == NULL) break;
-        item_end = strchr(item_start, '}');
-        if (item_end == NULL) break;
-        /* Look for nested attr close brace if present */
-        if (strstr(item_start, "\"attr\"") != NULL && strstr(item_start, "\"attr\"") < item_end) {
-            const char *next_brace = strchr(item_end + 1, '}');
-            if (next_brace != NULL) item_end = next_brace;
+        {
+            int depth = 0;
+            bool in_string = false;
+            bool escaped = false;
+            item_end = item_start;
+            for (; *item_end != '\0'; item_end++) {
+                if (escaped) { escaped = false; continue; }
+                if (*item_end == '\\' && in_string) { escaped = true; continue; }
+                if (*item_end == '"') { in_string = !in_string; continue; }
+                if (in_string) continue;
+                if (*item_end == '{') depth++;
+                if (*item_end == '}' && --depth == 0) break;
+            }
+            if (*item_end == '\0') break;
         }
         if (parse_one_obj(item_start, item_end + 1, &out_objs[count])) {
             count++;
@@ -376,13 +463,42 @@ static uint8_t parse_objects_array(const char *json, deck_obj_t *out_objs, uint8
     return count;
 }
 
+static bool json_structure_complete(const char *json)
+{
+    int objects = 0;
+    int arrays = 0;
+    bool in_string = false;
+    bool escaped = false;
+    const char *p = json;
+    while (*p != '\0' && isspace((unsigned char)*p)) p++;
+    if (*p++ != '{') return false;
+    objects = 1;
+    for (; *p != '\0'; p++) {
+        if (escaped) { escaped = false; continue; }
+        if (*p == '\\' && in_string) { escaped = true; continue; }
+        if (*p == '"') { in_string = !in_string; continue; }
+        if (in_string) continue;
+        if (*p == '{') objects++;
+        else if (*p == '}') {
+            if (--objects < 0) return false;
+            if (objects == 0) {
+                p++;
+                while (*p != '\0' && isspace((unsigned char)*p)) p++;
+                return arrays == 0 && *p == '\0';
+            }
+        } else if (*p == '[') arrays++;
+        else if (*p == ']' && --arrays < 0) return false;
+    }
+    return false;
+}
+
 bool deck_storage_from_json(const char *json,
                             hw_persisted_settings_t *out_cfg,
                             deck_obj_t *out_objs,
                             uint8_t max_objs,
                             uint8_t *out_count)
 {
-    if (json == NULL || out_cfg == NULL) {
+    if (json == NULL || out_cfg == NULL || !json_structure_complete(json)) {
         return false;
     }
     memset(out_cfg, 0, sizeof(*out_cfg));

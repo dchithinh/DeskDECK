@@ -40,6 +40,15 @@ bool board_display_started(void);
 bool board_display_lock(uint32_t timeout_ms);
 void board_display_unlock(void);
 void board_backlight_set(uint8_t pct);
+typedef enum {
+    BOARD_BUZZ_WORK_END = 0,
+    BOARD_BUZZ_SHORT_BREAK_END,
+    BOARD_BUZZ_LONG_BREAK_END,
+} board_buzzer_pattern_t;
+void board_buzzer_init(void);
+bool board_buzzer_queue(board_buzzer_pattern_t pattern);
+void board_buzzer_lock(void);
+void board_buzzer_unlock(void);
 bool board_rtc_init(void);
 bool board_rtc_get(time_t *out);
 bool board_rtc_set(time_t now);

@@ -53,6 +53,9 @@ typedef enum {
     DECK_ACT_CONNECT_WIFI,
     DECK_ACT_SET_SLEEP,
     DECK_ACT_TOGGLE_NIGHT_DIM,
+    DECK_ACT_FOCUS_SET_DURATION,
+    DECK_ACT_FOCUS_SET_DAILY_GOAL,
+    DECK_ACT_FOCUS_SET_AUTO_BREAK,
 } deck_act_t;
 
 typedef struct {
@@ -79,10 +82,54 @@ typedef struct {
     uint16_t len_s;
 } deck_player_attr_t;
 
+#define DECK_FOCUS_WEEK_DAYS 7
+#define DECK_FOCUS_RECENTS 3
+
+typedef enum {
+    DECK_FOCUS_WORK = 0,
+    DECK_FOCUS_SHORT_BREAK,
+    DECK_FOCUS_LONG_BREAK,
+} deck_focus_phase_t;
+
+typedef struct {
+    uint8_t work_min;
+    uint16_t daily_goal_min;
+    bool auto_start_breaks;
+} deck_focus_settings_t;
+
 typedef struct {
     uint16_t remain_s;
     uint16_t len_s;
+    deck_focus_phase_t phase;
     bool run;
+} deck_focus_timer_t;
+
+typedef struct {
+    uint32_t date_key;
+    uint16_t minutes;
+    uint16_t sessions;
+    uint8_t best_minutes;
+    uint16_t best_hhmm;
+} deck_focus_day_t;
+
+typedef struct {
+    uint32_t date_key;
+    uint16_t hhmm;
+    uint8_t minutes;
+} deck_focus_recent_t;
+
+typedef struct {
+    uint32_t week_key;
+    deck_focus_day_t days[DECK_FOCUS_WEEK_DAYS];
+    deck_focus_recent_t recent[DECK_FOCUS_RECENTS];
+    uint8_t recent_count;
+    uint8_t cycle_position;
+} deck_focus_history_t;
+
+typedef struct {
+    deck_focus_settings_t settings;
+    deck_focus_timer_t timer;
+    deck_focus_history_t history;
 } deck_focus_attr_t;
 
 typedef struct {
