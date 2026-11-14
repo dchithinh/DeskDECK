@@ -64,6 +64,25 @@ static lv_obj_t *find_label(lv_obj_t *obj, const char *text)
     return NULL;
 }
 
+static lv_obj_t *find_slider(lv_obj_t *obj)
+{
+    uint32_t i;
+    uint32_t count;
+
+    if (lv_obj_get_class(obj) == &lv_slider_class) {
+        return obj;
+    }
+
+    count = lv_obj_get_child_count(obj);
+    for (i = 0; i < count; i++) {
+        lv_obj_t *found = find_slider(lv_obj_get_child(obj, i));
+        if (found != NULL) {
+            return found;
+        }
+    }
+    return NULL;
+}
+
 static void require_true(int condition, const char *message)
 {
     if (!condition) {
@@ -138,7 +157,13 @@ int main(void)
     lv_obj_t *today_view;
     lv_obj_t *week_view;
     lv_obj_t *settings_list;
+    lv_obj_t *brightness_slider;
     lv_obj_t *marker;
+    deck_id_t settings_id;
+    deck_obj_t settings_before;
+    deck_obj_t settings_after_drag;
+    deck_obj_t settings_after_release;
+    uint8_t backlight_before;
     lv_area_t list_area;
     lv_area_t root_area;
 
@@ -183,6 +208,33 @@ int main(void)
            (long)list_area.x1, (long)list_area.y1, (long)list_area.x2, (long)list_area.y2,
            (long)root_area.y2);
     require_true(list_area.y2 <= root_area.y2 - 18, "settings list stays above the screen bottom padding");
+
+    ui_sm_post(EVENT_OPEN_HOME);
+    pump();
+    ui_sm_post(EVENT_OPEN_SETTINGS);
+    pump();
+    settle_screen();
+    require_true(ui_sm_state() == STATE_SETTINGS, "panel settings opens");
+    brightness_slider = find_slider(lv_screen_active());
+    require_true(brightness_slider != NULL, "brightness slider is present");
+    settings_id = deck_find(DECK_TYPE_SETTINGS);
+    require_true(settings_id != DECK_ID_NONE, "settings model is present");
+    require_true(deck_get_obj(settings_id, &settings_before), "initial brightness is readable");
+    backlight_before = hw_backlight_get();
+    lv_tick_inc(50);
+    lv_slider_set_value(brightness_slider, 64, LV_ANIM_OFF);
+    lv_obj_send_event(brightness_slider, LV_EVENT_VALUE_CHANGED, NULL);
+    require_true(deck_get_obj(settings_id, &settings_after_drag), "brightness after drag is readable");
+    require_true(settings_after_drag.attr.settings.display.backlight_pct ==
+                 settings_before.attr.settings.display.backlight_pct,
+                 "brightness drag does not mutate persisted settings");
+    require_true(hw_backlight_get() == 64,
+                 "brightness drag previews the panel backlight after the rate limit");
+    lv_obj_send_event(brightness_slider, LV_EVENT_RELEASED, NULL);
+    require_true(deck_get_obj(settings_id, &settings_after_release), "brightness after release is readable");
+    require_true(settings_after_release.attr.settings.display.backlight_pct == 64,
+                 "brightness release commits the selected value");
+    require_true(hw_backlight_get() == 64, "brightness release writes the panel backlight");
 
     puts("[PASS] Focus Today, Week, and Settings layouts are reachable");
     return 0;

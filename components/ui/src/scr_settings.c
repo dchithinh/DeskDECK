@@ -1,6 +1,7 @@
 #include "ui_scr.h"
 
 #include "deck/deck.h"
+#include "hal/hal.h"
 #include "ui_priv.h"
 #include "ui_theme.h"
 
@@ -30,6 +31,8 @@ static lv_obj_t *s_slider;
 static lv_obj_t *s_wifi_sub;
 static lv_obj_t *s_wifi_trail;
 static lv_obj_t *s_sleep_sub;
+static uint32_t s_bright_preview_tick;
+static uint8_t s_bright_preview_pct;
 
 /* Wi-Fi Sub-Screen widgets */
 static lv_obj_t *s_wifi_cur_state;
@@ -164,7 +167,23 @@ static lv_obj_t *make_hero_card(lv_obj_t *parent, int32_t h)
 static void on_bright(lv_event_t *e)
 {
     int32_t v = lv_slider_get_value(lv_event_get_target_obj(e));
+    char buf[8];
+
+    snprintf(buf, sizeof(buf), "%ld%%", (long)v);
+    lv_label_set_text(s_bright_lab, buf);
+    if ((uint8_t)v != s_bright_preview_pct &&
+        lv_tick_elaps(s_bright_preview_tick) >= 50) {
+        hw_backlight_set((uint8_t)v);
+        s_bright_preview_pct = (uint8_t)v;
+        s_bright_preview_tick = lv_tick_get();
+    }
+}
+
+static void on_bright_release(lv_event_t *e)
+{
+    int32_t v = lv_slider_get_value(lv_event_get_target_obj(e));
     deck_act_arg_t arg = { .u8 = (uint8_t)v };
+
     (void)deck_action(s_id_settings, DECK_ACT_SET_BACKLIGHT, &arg);
     poll_settings();
 }
@@ -255,6 +274,9 @@ static void make_brightness_card(lv_obj_t *list, uint8_t init_bl)
     lv_obj_set_style_border_width(s_slider, 4, LV_PART_KNOB);
     lv_obj_set_style_border_color(s_slider, ui_col(COL_LIME), LV_PART_KNOB);
     lv_obj_add_event_cb(s_slider, on_bright, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(s_slider, on_bright_release, LV_EVENT_RELEASED, NULL);
+    s_bright_preview_pct = init_bl;
+    s_bright_preview_tick = lv_tick_get();
 }
 
 static void enter_settings(lv_obj_t *root)
@@ -325,6 +347,7 @@ static void exit_settings(void)
     s_wifi_sub = NULL;
     s_wifi_trail = NULL;
     s_sleep_sub = NULL;
+    s_bright_preview_tick = 0;
 }
 
 /* ---------------- Wi-Fi Sub-Screen ---------------- */

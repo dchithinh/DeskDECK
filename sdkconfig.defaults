@@ -31,7 +31,9 @@ CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
 # RGB LCD: draw directly into double framebuffers, bounce via SRAM
 CONFIG_BSP_LCD_RGB_BUFFER_NUMS=2
 CONFIG_BSP_DISPLAY_LVGL_AVOID_TEAR=y
-CONFIG_BSP_DISPLAY_LVGL_DIRECT_MODE=y
+# Direct-mode swaps full RGB framebuffers on every redraw.  That causes
+# visible flashing while scrolling; use the BSP anti-tearing path instead.
+# CONFIG_BSP_DISPLAY_LVGL_DIRECT_MODE is not set
 CONFIG_BSP_LCD_RGB_BOUNCE_BUFFER_HEIGHT=40
 
 # LVGL 9 (lvgl/lvgl ^9.5, matching the V4 BSP)
