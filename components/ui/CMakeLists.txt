@@ -18,6 +18,7 @@ idf_component_register(
         "src/ui_font_sg_174.c"
         "src/ui_icons.c"
         "src/ui_chrome.c"
+        "src/ui_sleep.c"
         "src/ui_widgets.c"
         "src/ui_sm.c"
         "src/ui_scr_table.c"

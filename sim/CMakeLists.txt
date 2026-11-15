@@ -94,6 +94,7 @@ add_executable(deskdeck_sim
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_174.c
     ${DESKDECK_ROOT}/components/ui/src/ui_icons.c
     ${DESKDECK_ROOT}/components/ui/src/ui_chrome.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_sleep.c
     ${DESKDECK_ROOT}/components/ui/src/ui_widgets.c
     ${DESKDECK_ROOT}/components/ui/src/ui_sm.c
     ${DESKDECK_ROOT}/components/ui/src/ui_scr_table.c
@@ -197,6 +198,22 @@ add_executable(test_focus_layout
     test_focus_layout.c
     ${DESKDECK_SIM_SOURCES}
 )
+add_executable(test_display_sleep
+    test_display_sleep.c
+    ${DESKDECK_SIM_SOURCES}
+)
+target_include_directories(test_display_sleep PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/ui/include
+    ${DESKDECK_ROOT}/components/ui/src
+)
+target_compile_definitions(test_display_sleep PRIVATE UI_SIM=1 SDL_MAIN_HANDLED=1)
+target_compile_options(test_display_sleep PRIVATE -UNDEBUG)
+target_link_libraries(test_display_sleep PRIVATE lvgl::lvgl)
 target_include_directories(test_focus_layout PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${DESKDECK_ROOT}/components/board/include
@@ -213,4 +230,5 @@ target_compile_definitions(test_focus_layout PRIVATE
 target_link_libraries(test_focus_layout PRIVATE lvgl::lvgl)
 if(MINGW)
     target_link_libraries(test_pipeline PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
+    target_link_libraries(test_display_sleep PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
 endif()
