@@ -5,6 +5,7 @@
 #include "ui_theme.h"
 
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 #define TAB_TIMER 0
@@ -16,11 +17,19 @@ static uint8_t s_cur_tab = TAB_TIMER;
 static uint16_t s_session_length = 25;
 static uint16_t s_daily_goal = 150;
 static bool s_auto_break = true;
-static uint16_t s_completed_sessions = 5;
-static uint16_t s_tracked_minutes = 125;
+static uint16_t s_completed_sessions;
+static uint16_t s_tracked_minutes;
 static bool s_full_mode = false;
 static uint32_t s_last_touch_ticks = 0;
 static uint32_t s_seq = 0;
+static deck_focus_history_t s_painted_history;
+static uint16_t s_painted_goal;
+static uint32_t s_painted_date;
+static bool s_stats_valid;
+#ifdef UI_SIM
+static time_t s_test_now;
+void scr_focus_test_set_now(time_t now) { s_test_now = now; }
+#endif
 static deck_id_t s_id_focus = 0;
 
 /* Main Focus widgets */
@@ -49,11 +58,21 @@ static lv_obj_t *s_today_time;
 static lv_obj_t *s_today_sub;
 static lv_obj_t *s_today_goal_pct;
 static lv_obj_t *s_today_goal_arc;
+static lv_obj_t *s_today_streak;
+static lv_obj_t *s_today_best;
+static lv_obj_t *s_today_best_sub;
+static lv_obj_t *s_recent_rows[3];
+static lv_obj_t *s_recent_times[3];
+static lv_obj_t *s_recent_durations[3];
+static lv_obj_t *s_recent_goal;
 
 /* Week widgets */
 static lv_obj_t *s_week_time;
 static lv_obj_t *s_week_goal_lab;
 static lv_obj_t *s_week_goal_bar;
+static lv_obj_t *s_week_bars[7];
+static lv_obj_t *s_week_avg;
+static lv_obj_t *s_week_best;
 
 /* Settings widgets */
 static lv_obj_t *s_routine_val;
@@ -117,9 +136,9 @@ static void on_toggle_run(lv_event_t *e)
     (void)e;
     reset_idle();
     if (deck_get_obj(s_id_focus, &fo)) {
-        if (fo.attr.focus.remain_s == 0) {
+        if (fo.attr.focus.timer.remain_s == 0) {
             deck_act_arg_t arg = { .u8 = (uint8_t)s_session_length };
-            (void)deck_action(s_id_focus, DECK_ACT_SET_MINUTES, &arg);
+            (void)deck_action(s_id_focus, DECK_ACT_FOCUS_SET_DURATION, &arg);
         }
     }
     (void)deck_action(s_id_focus, DECK_ACT_TOGGLE_RUN, NULL);
@@ -488,7 +507,7 @@ static void build_today_hero(lv_obj_t *view)
     }
 }
 
-static void add_recent_session_row(lv_obj_t *block, const char *time_str, const char *dur_str)
+static void add_recent_session_row(lv_obj_t *block, uint8_t index)
 {
     lv_obj_t *row = lv_obj_create(block);
     lv_obj_t *ico_wrap;
@@ -519,9 +538,11 @@ static void add_recent_session_row(lv_obj_t *block, const char *time_str, const 
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(col, 1, 0);
     ui_label(col, "Focus session", &ui_font_dm_11, COL_INK);
-    ui_label(col, time_str, &ui_font_dm_11, COL_MUTED);
+    s_recent_times[index] = ui_label(col, "--:--", &ui_font_dm_11, COL_MUTED);
 
-    ui_label(row, dur_str, &ui_font_dm_11, COL_INK);
+    s_recent_durations[index] = ui_label(row, "0 min", &ui_font_dm_11, COL_INK);
+    s_recent_rows[index] = row;
+    lv_obj_set_hidden(row, true);
 }
 
 static void build_recent_sessions(lv_obj_t *view)
@@ -547,11 +568,11 @@ static void build_recent_sessions(lv_obj_t *view)
     lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ui_label(head, "Recent sessions", &ui_font_dm_11, COL_MUTED);
     snprintf(buf, sizeof(buf), "%u min goal", s_daily_goal);
-    ui_label(head, buf, &ui_font_dm_11, COL_INK);
+    s_recent_goal = ui_label(head, buf, &ui_font_dm_11, COL_INK);
 
-    add_recent_session_row(block, "11:40", "45 min");
-    add_recent_session_row(block, "10:05", "25 min");
-    add_recent_session_row(block, "09:20", "25 min");
+    add_recent_session_row(block, 0);
+    add_recent_session_row(block, 1);
+    add_recent_session_row(block, 2);
 }
 
 static void build_today_tab(lv_obj_t *parent)
@@ -576,8 +597,15 @@ static void build_today_tab(lv_obj_t *parent)
     lv_obj_set_height(m_row, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(m_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(m_row, 10, 0);
-    make_stat_card(m_row, "CURRENT STREAK", "4 days", "Personal best: 9");
-    make_stat_card(m_row, "BEST SESSION", "45 min", "Today at 10:05");
+    {
+        lv_obj_t *card = make_stat_card(m_row, "CURRENT STREAK", "0 days", "This week");
+        s_today_streak = lv_obj_get_child(card, 1);
+    }
+    {
+        lv_obj_t *card = make_stat_card(m_row, "BEST SESSION", "0 min", "None today");
+        s_today_best = lv_obj_get_child(card, 1);
+        s_today_best_sub = lv_obj_get_child(card, 2);
+    }
 
     build_recent_sessions(view);
     s_tab_views[TAB_TODAY] = view;
@@ -587,7 +615,7 @@ static void build_today_tab(lv_obj_t *parent)
  * Tab 3: Week View
  * -------------------------------------------------------------------------- */
 
-static const uint16_t s_week_minutes[7] = { 60, 95, 130, 80, 110, 35, 0 };
+static uint16_t s_week_minutes[7];
 static const char * const s_week_days[7] = { "M", "T", "W", "T", "F", "S", "S" };
 
 static void build_week_summary(lv_obj_t *view)
@@ -633,7 +661,7 @@ static void build_week_summary(lv_obj_t *view)
         lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
         lv_obj_set_flex_flow(badge, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(badge, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        ui_label(badge, "+12% vs last week", &ui_font_dm_11, COL_LIME);
+        ui_label(badge, "Current week", &ui_font_dm_11, COL_LIME);
     }
 }
 
@@ -679,6 +707,7 @@ static void build_week_chart(lv_obj_t *view)
         lv_obj_set_style_radius(bar, 4, 0);
         lv_obj_set_style_bg_color(bar, ui_col(is_today ? COL_LIME : 0x55594F), 0);
         lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
+        s_week_bars[i] = bar;
 
         ui_label(col, s_week_days[i], &ui_font_dm_11, is_today ? COL_LIME : COL_MUTED);
     }
@@ -764,8 +793,14 @@ static void build_week_tab(lv_obj_t *parent)
     lv_obj_set_height(m_row, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(m_row, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(m_row, 10, 0);
-    make_stat_card(m_row, "DAILY AVERAGE", average, NULL);
-    make_stat_card(m_row, "BEST DAY", "Wednesday", NULL);
+    {
+        lv_obj_t *card = make_stat_card(m_row, "DAILY AVERAGE", average, NULL);
+        s_week_avg = lv_obj_get_child(card, 1);
+    }
+    {
+        lv_obj_t *card = make_stat_card(m_row, "BEST DAY", "None", NULL);
+        s_week_best = lv_obj_get_child(card, 1);
+    }
 
     s_tab_views[TAB_WEEK] = view;
 }
@@ -795,9 +830,131 @@ static void enter_focus(lv_obj_t *root)
     build_full_overlay();
 
     s_seq = 0;
+    s_stats_valid = false;
     reset_idle();
     switch_tab(s_cur_tab);
     poll_focus();
+}
+
+static void paint_focus_stats(const deck_focus_attr_t *f)
+{
+    time_t now = time(NULL);
+#ifdef UI_SIM
+    if (s_test_now != 0) now = s_test_now;
+#endif
+    struct tm tmv;
+    const deck_focus_day_t *today;
+    uint32_t week;
+    uint16_t total = 0;
+    uint16_t max_day = 0;
+    uint32_t expected_days[7];
+    uint8_t best_day = 0;
+    uint8_t day_index;
+    uint8_t streak = 0;
+    uint8_t i;
+    char buf[48];
+    static const char *const names[7] = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
+
+#ifdef UI_SIM
+    { struct tm *p = localtime(&now); if (p == NULL) return; tmv = *p; }
+#else
+    if (localtime_r(&now, &tmv) == NULL) return;
+#endif
+    day_index = (uint8_t)((tmv.tm_wday + 6) % 7);
+    {
+        uint32_t today_key = (uint32_t)(tmv.tm_year + 1900) * 10000u +
+                             (uint32_t)(tmv.tm_mon + 1) * 100u + (uint32_t)tmv.tm_mday;
+        if (s_stats_valid && s_painted_date == today_key &&
+            s_painted_goal == f->settings.daily_goal_min &&
+            memcmp(&s_painted_history, &f->history, sizeof(f->history)) == 0) return;
+        s_painted_date = today_key;
+    }
+    tmv.tm_mday -= day_index;
+    tmv.tm_hour = 12;
+    tmv.tm_isdst = -1;
+    (void)mktime(&tmv);
+    week = (uint32_t)(tmv.tm_year + 1900) * 10000u +
+           (uint32_t)(tmv.tm_mon + 1) * 100u + (uint32_t)tmv.tm_mday;
+    for (i = 0; i < 7; i++) {
+        struct tm day = tmv;
+        day.tm_mday += i;
+        (void)mktime(&day);
+        expected_days[i] = (uint32_t)(day.tm_year + 1900) * 10000u +
+                           (uint32_t)(day.tm_mon + 1) * 100u + (uint32_t)day.tm_mday;
+    }
+    today = f->history.week_key == week &&
+            f->history.days[day_index].date_key == expected_days[day_index] ?
+            &f->history.days[day_index] : NULL;
+    s_tracked_minutes = today != NULL ? today->minutes : 0;
+    s_completed_sessions = today != NULL ? today->sessions : 0;
+
+    snprintf(buf, sizeof(buf), "%uh %um", s_tracked_minutes / 60, s_tracked_minutes % 60);
+    lv_label_set_text(s_today_time, buf);
+    snprintf(buf, sizeof(buf), "%u sessions completed", s_completed_sessions);
+    lv_label_set_text(s_today_sub, buf);
+    snprintf(buf, sizeof(buf), "%u%%", (unsigned)(s_tracked_minutes * 100u / f->settings.daily_goal_min));
+    lv_label_set_text(s_today_goal_pct, buf);
+    lv_arc_set_value(s_today_goal_arc, (int32_t)(s_tracked_minutes >= f->settings.daily_goal_min ?
+                      100 : s_tracked_minutes * 100u / f->settings.daily_goal_min));
+    snprintf(buf, sizeof(buf), "%u min goal", f->settings.daily_goal_min);
+    lv_label_set_text(s_recent_goal, buf);
+
+    for (i = 0; i < 7; i++) {
+        uint16_t min = f->history.week_key == week &&
+                       f->history.days[i].date_key == expected_days[i] ?
+                       f->history.days[i].minutes : 0;
+        s_week_minutes[i] = min;
+        total += min;
+        if (min > max_day) { max_day = min; best_day = i; }
+    }
+    for (i = day_index + 1; i > 0; i--) {
+        if (s_week_minutes[i - 1] == 0) {
+            if (i == day_index + 1) continue;
+            break;
+        }
+        streak++;
+    }
+    snprintf(buf, sizeof(buf), "%u days", streak);
+    lv_label_set_text(s_today_streak, buf);
+    snprintf(buf, sizeof(buf), "%u min", today != NULL ? today->best_minutes : 0);
+    lv_label_set_text(s_today_best, buf);
+    if (today != NULL && today->best_minutes != 0)
+        snprintf(buf, sizeof(buf), "Today at %02u:%02u", today->best_hhmm / 100, today->best_hhmm % 100);
+    else snprintf(buf, sizeof(buf), "None today");
+    lv_label_set_text(s_today_best_sub, buf);
+
+    for (i = 0; i < 3; i++) {
+        bool show = f->history.week_key == week && i < f->history.recent_count;
+        bool date_found = false;
+        for (uint8_t d = 0; d < 7; d++)
+            if (f->history.recent[i].date_key == expected_days[d]) date_found = true;
+        show = show && date_found;
+        lv_obj_set_hidden(s_recent_rows[i], !show);
+        if (!show) continue;
+        snprintf(buf, sizeof(buf), "%02u:%02u", f->history.recent[i].hhmm / 100,
+                 f->history.recent[i].hhmm % 100);
+        lv_label_set_text(s_recent_times[i], buf);
+        snprintf(buf, sizeof(buf), "%u min", f->history.recent[i].minutes);
+        lv_label_set_text(s_recent_durations[i], buf);
+    }
+
+    snprintf(buf, sizeof(buf), "%uh %um", total / 60, total % 60);
+    lv_label_set_text(s_week_time, buf);
+    snprintf(buf, sizeof(buf), "%u / 600 min", total);
+    lv_label_set_text(s_week_goal_lab, buf);
+    lv_obj_set_width(s_week_goal_bar, lv_pct(total >= 600 ? 100 : total * 100u / 600u));
+    snprintf(buf, sizeof(buf), "%u min", (unsigned)((total + 3) / 7));
+    lv_label_set_text(s_week_avg, buf);
+    lv_label_set_text(s_week_best, max_day == 0 ? "None" : names[best_day]);
+    for (i = 0; i < 7; i++) {
+        int h = max_day == 0 ? 5 : (s_week_minutes[i] * 70 / max_day);
+        if (h < 5) h = 5;
+        lv_obj_set_height(s_week_bars[i], h);
+        lv_obj_set_style_bg_color(s_week_bars[i], ui_col(i == day_index ? COL_LIME : 0x55594F), 0);
+    }
+    s_painted_history = f->history;
+    s_painted_goal = f->settings.daily_goal_min;
+    s_stats_valid = true;
 }
 
 static void poll_focus(void)
@@ -814,8 +971,11 @@ static void poll_focus(void)
         return;
     }
     f = &fo.attr.focus;
+    s_session_length = f->settings.work_min;
+    s_daily_goal = f->settings.daily_goal_min;
+    s_auto_break = f->settings.auto_start_breaks;
 
-    if (!f->run && s_full_mode) {
+    if ((!f->timer.run || f->timer.phase != DECK_FOCUS_WORK) && s_full_mode) {
         s_full_mode = false;
         if (s_full_overlay != NULL) {
             lv_obj_set_hidden(s_full_overlay, true);
@@ -823,7 +983,8 @@ static void poll_focus(void)
     }
 
     /* Check idle timeout for full mode (10s running in timer tab) */
-    if (f->run && s_cur_tab == TAB_TIMER && !s_full_mode) {
+    if (f->timer.run && f->timer.phase == DECK_FOCUS_WORK &&
+        s_cur_tab == TAB_TIMER && !s_full_mode) {
         if (lv_tick_elaps(s_last_touch_ticks) > 10000) {
             s_full_mode = true;
             if (s_full_overlay != NULL) {
@@ -832,40 +993,45 @@ static void poll_focus(void)
         }
     }
 
+    paint_focus_stats(f);
     if (fo.seq == s_seq) {
         return;
     }
     s_seq = fo.seq;
 
-    snprintf(buf, sizeof(buf), "%02u", f->remain_s / 60);
+    snprintf(buf, sizeof(buf), "%02u", f->timer.remain_s / 60);
     lv_label_set_text(s_min, buf);
     if (s_full_min != NULL) {
         lv_label_set_text(s_full_min, buf);
     }
 
-    snprintf(buf, sizeof(buf), "%02u", f->remain_s % 60);
+    snprintf(buf, sizeof(buf), "%02u", f->timer.remain_s % 60);
     lv_label_set_text(s_sec, buf);
     if (s_full_sec != NULL) {
         lv_label_set_text(s_full_sec, buf);
     }
 
-    if (f->len_s == 0) {
+    if (f->timer.len_s == 0) {
         ang = 0;
     } else {
-        ang = (int32_t)((360u * f->remain_s) / f->len_s);
+        ang = (int32_t)((360u * f->timer.remain_s) / f->timer.len_s);
     }
     lv_arc_set_value(s_arc, ang);
 
-    if (s_full_bar != NULL && f->len_s > 0) {
-        int w = ((f->len_s - f->remain_s) * 390) / f->len_s;
+    if (s_full_bar != NULL && f->timer.len_s > 0) {
+        int w = ((f->timer.len_s - f->timer.remain_s) * 390) / f->timer.len_s;
         lv_obj_set_width(s_full_bar, w);
     }
 
-    if (f->run) {
+    if (f->timer.phase != DECK_FOCUS_WORK) {
+        st = f->timer.phase == DECK_FOCUS_LONG_BREAK ? "Long break" : "Short break";
+        go = f->timer.run ? "Pause" : "Start";
+        ico = f->timer.run ? &ui_ico_pause : &ui_ico_play;
+    } else if (f->timer.run) {
         st = "Stay focused";
         go = "Pause";
         ico = &ui_ico_pause;
-    } else if (f->remain_s == 0) {
+    } else if (f->timer.remain_s == 0) {
         st = "Nice work";
         go = "Again";
         ico = &ui_ico_play;
@@ -878,16 +1044,17 @@ static void poll_focus(void)
     lv_label_set_text(s_start_lab, go);
     lv_image_set_src(s_start_ico, ico);
 
-    snprintf(buf, sizeof(buf), "%u OF 4 TODAY", (s_completed_sessions % 4) + 1);
+    snprintf(buf, sizeof(buf), "%u OF 4", (unsigned)f->history.cycle_position + 1);
     lv_label_set_text(s_session_sub, buf);
     if (s_full_meta != NULL) {
-        snprintf(buf, sizeof(buf), "FOCUS SESSION %u", (s_completed_sessions % 4) + 1);
+        snprintf(buf, sizeof(buf), "FOCUS SESSION %u", (unsigned)f->history.cycle_position + 1);
         lv_label_set_text(s_full_meta, buf);
     }
 }
 
 static void exit_focus(void)
 {
+    s_stats_valid = false;
     if (s_full_overlay != NULL) {
         lv_obj_delete(s_full_overlay);
     }
@@ -907,9 +1074,21 @@ static void exit_focus(void)
     s_today_sub = NULL;
     s_today_goal_pct = NULL;
     s_today_goal_arc = NULL;
+    s_today_streak = NULL;
+    s_today_best = NULL;
+    s_today_best_sub = NULL;
+    s_recent_goal = NULL;
+    for (uint8_t i = 0; i < 3; i++) {
+        s_recent_rows[i] = NULL;
+        s_recent_times[i] = NULL;
+        s_recent_durations[i] = NULL;
+    }
     s_week_time = NULL;
     s_week_goal_lab = NULL;
     s_week_goal_bar = NULL;
+    s_week_avg = NULL;
+    s_week_best = NULL;
+    for (uint8_t i = 0; i < 7; i++) s_week_bars[i] = NULL;
     s_tab_btns[0] = s_tab_btns[1] = s_tab_btns[2] = NULL;
     s_tab_lines[0] = s_tab_lines[1] = s_tab_lines[2] = NULL;
     s_tab_views[0] = s_tab_views[1] = s_tab_views[2] = NULL;
@@ -952,8 +1131,8 @@ static void on_dur_select(lv_event_t *e)
     uint16_t min = (uint16_t)(uintptr_t)lv_event_get_user_data(e);
     deck_act_arg_t arg = { .u8 = (uint8_t)min };
 
+    if (!deck_action(s_id_focus, DECK_ACT_FOCUS_SET_DURATION, &arg)) return;
     s_session_length = min;
-    (void)deck_action(s_id_focus, DECK_ACT_SET_MINUTES, &arg);
 
     style_dur_btn(s_dur_btns[0], min == 15);
     style_dur_btn(s_dur_btns[1], min == 25);
@@ -971,6 +1150,8 @@ static void on_goal_nudge(lv_event_t *e)
     } else if (next > 480) {
         next = 480;
     }
+    deck_act_arg_t arg = { .u16 = (uint16_t)next };
+    if (!deck_action(s_id_focus, DECK_ACT_FOCUS_SET_DAILY_GOAL, &arg)) return;
     s_daily_goal = (uint16_t)next;
     update_settings_labels();
 }
@@ -978,7 +1159,9 @@ static void on_goal_nudge(lv_event_t *e)
 static void on_auto_break_toggle(lv_event_t *e)
 {
     (void)e;
-    s_auto_break = !s_auto_break;
+    deck_act_arg_t arg = { .b = !s_auto_break };
+    if (!deck_action(s_id_focus, DECK_ACT_FOCUS_SET_AUTO_BREAK, &arg)) return;
+    s_auto_break = arg.b;
     if (s_break_sw != NULL) {
         lv_obj_set_style_bg_color(s_break_sw, ui_col(s_auto_break ? COL_LIME : 0x4A4D46), 0);
     }
@@ -1162,6 +1345,14 @@ static void build_auto_break_toggle(lv_obj_t *list)
 static void enter_focus_settings(lv_obj_t *root)
 {
     lv_obj_t *list;
+    deck_obj_t fo;
+
+    s_id_focus = deck_create(DECK_TYPE_FOCUS, "Focus");
+    if (deck_get_obj(s_id_focus, &fo)) {
+        s_session_length = fo.attr.focus.settings.work_min;
+        s_daily_goal = fo.attr.focus.settings.daily_goal_min;
+        s_auto_break = fo.attr.focus.settings.auto_start_breaks;
+    }
 
     ui_title_bar_back(root, "POMODORO", "Focus settings", on_back_focus);
 

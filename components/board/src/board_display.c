@@ -58,6 +58,7 @@ bool board_display_start(void)
     board_mount_180(disp);
     bsp_display_unlock();
     s_disp = true;
+    board_buzzer_init();
     return true;
 }
 
@@ -84,5 +85,7 @@ void board_backlight_set(uint8_t pct)
     if (!s_disp) {
         return;
     }
+    board_buzzer_lock();
     (void)bsp_display_brightness_set((int)pct);
+    board_buzzer_unlock();
 }

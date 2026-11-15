@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-#define DECK_STORAGE_JSON_BUF_MAX 4096
+#define DECK_STORAGE_JSON_BUF_MAX 8192
 
 /* Serializes settings and all deck objects into formatted JSON */
 size_t deck_storage_to_json(const hw_persisted_settings_t *cfg,

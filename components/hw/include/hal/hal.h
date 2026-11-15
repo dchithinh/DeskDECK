@@ -41,6 +41,12 @@ bool hw_init(void);
 void hw_backlight_set(uint8_t pct);
 uint8_t hw_backlight_get(void);
 void hw_audio_beep(void);
+typedef enum {
+    HW_SOUND_WORK_END = 0,
+    HW_SOUND_SHORT_BREAK_END,
+    HW_SOUND_LONG_BREAK_END,
+} hw_sound_t;
+void hw_focus_completion_sound(hw_sound_t sound);
 bool hw_climate_read(hw_climate_t *out);
 bool hw_power_read(hw_power_t *out);
 bool hw_clock_get(time_t *out);
