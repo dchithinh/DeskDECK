@@ -842,26 +842,33 @@ p {
   box-shadow: 0 0 10px rgba(214, 246, 111, 0.25);
   transition: width 0.3s linear;
 }
+.timer-view {
+  margin-top: -1px;
+}
 .timer-view .timer-wrap {
-  height: 190px;
+  height: 250px;
 }
 .timer-view .timer-orbit {
-  width: 178px;
-  height: 178px;
-  padding: 5px;
+  width: 214px;
+  height: 214px;
+  padding: 11px;
 }
 .timer-view .timer-face {
-  border-width: 8px;
+  border-width: 9px;
+}
+.timer-view .timer-face span,
+.timer-view .timer-face small {
+  font-size: 14px;
 }
 .timer-view .timer-face strong {
-  font-size: 42px;
-  margin: 5px 0;
+  font-size: 48px;
+  margin: 4px 0;
 }
 .timer-view .focus-presets {
   margin-top: 0;
 }
 .timer-view .focus-actions {
-  margin-top: 17px;
+  margin-top: 8px;
 }
 .timer-view .start-button {
   min-width: 164px;

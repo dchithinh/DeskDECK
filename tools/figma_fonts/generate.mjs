@@ -21,6 +21,7 @@ const JOBS = [
     { file: "SpaceGrotesk-SemiBold.ttf", size: 27, name: "ui_font_sg_27", range: ASCII },
     { file: "SpaceGrotesk-SemiBold.ttf", size: 42, name: "ui_font_sg_42", range: CLOCK },
     { file: "SpaceGrotesk-SemiBold.ttf", size: 48, name: "ui_font_sg_48", range: CLOCK },
+    { file: "SpaceGrotesk-SemiBold.ttf", size: 54, name: "ui_font_sg_54", range: CLOCK },
     { file: "SpaceGrotesk-SemiBold.ttf", size: 68, name: "ui_font_sg_68", range: "0x30-0x39" },
     { file: "SpaceGrotesk-SemiBold.ttf", size: 128, name: "ui_font_sg_128", range: "0x30-0x39" },
     { file: "SpaceGrotesk-SemiBold.ttf", size: 174, name: "ui_font_sg_174", range: "0x30-0x39" },
@@ -79,6 +80,7 @@ extern const lv_font_t ui_font_sg_22;
 extern const lv_font_t ui_font_sg_27;
 extern const lv_font_t ui_font_sg_42;
 extern const lv_font_t ui_font_sg_48;
+extern const lv_font_t ui_font_sg_54;
 extern const lv_font_t ui_font_sg_68;
 extern const lv_font_t ui_font_sg_128;
 extern const lv_font_t ui_font_sg_174;

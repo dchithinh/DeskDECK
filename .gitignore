@@ -66,6 +66,7 @@ tools/figma_icons/node_modules/
 
 # PC UI simulator fetched deps (SDL2)
 sim/.deps/
+deskdeck_sim.json
 
 # Language Servers
 .clangd/

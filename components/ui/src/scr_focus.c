@@ -240,18 +240,18 @@ static void build_orbit_face(lv_obj_t *orbit)
     lv_obj_t *clock;
 
     ui_strip(face);
-    lv_obj_set_size(face, 158, 158);
+    lv_obj_set_size(face, 192, 192);
     lv_obj_center(face);
     lv_obj_set_style_radius(face, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(face, ui_col(0x20221E), 0);
     lv_obj_set_style_bg_opa(face, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(face, 8, 0);
+    lv_obj_set_style_border_width(face, 9, 0);
     lv_obj_set_style_border_color(face, ui_col(0x1C1E1A), 0);
     lv_obj_set_flex_flow(face, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(face, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(face, 4, 0);
 
-    s_status = ui_label(face, "Ready when you are", &ui_font_dm_11, COL_MUTED);
+    s_status = ui_label(face, "Ready when you are", &ui_font_dm_16, COL_MUTED);
 
     clock = lv_obj_create(face);
     ui_strip(clock);
@@ -259,26 +259,26 @@ static void build_orbit_face(lv_obj_t *orbit)
     lv_obj_set_flex_flow(clock, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(clock, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(clock, 2, 0);
-    s_min = ui_label(clock, "25", &ui_font_sg_42, COL_INK);
-    ui_label(clock, ":", &ui_font_sg_42, COL_LIME);
-    s_sec = ui_label(clock, "00", &ui_font_sg_42, COL_INK);
+    s_min = ui_label(clock, "25", &ui_font_sg_54, COL_INK);
+    ui_label(clock, ":", &ui_font_sg_54, COL_LIME);
+    s_sec = ui_label(clock, "00", &ui_font_sg_54, COL_INK);
 
-    s_session_sub = ui_label(face, "1 OF 4 TODAY", &ui_font_dm_11, 0x686C62);
+    s_session_sub = ui_label(face, "1 OF 4 TODAY", &ui_font_dm_16, 0x686C62);
     lv_obj_set_style_text_letter_space(s_session_sub, 1, 0);
 }
 
 static void build_timer_orbit(lv_obj_t *wrap)
 {
     s_arc = lv_arc_create(wrap);
-    lv_obj_set_size(s_arc, 178, 178);
+    lv_obj_set_size(s_arc, 214, 214);
     lv_arc_set_rotation(s_arc, 270);
     lv_arc_set_bg_angles(s_arc, 0, 360);
     lv_arc_set_range(s_arc, 0, 360);
     lv_obj_remove_style(s_arc, NULL, LV_PART_KNOB);
     lv_obj_set_clickable(s_arc, false);
-    lv_obj_set_style_arc_width(s_arc, 8, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(s_arc, 11, LV_PART_MAIN);
     lv_obj_set_style_arc_color(s_arc, ui_col(0x343730), LV_PART_MAIN);
-    lv_obj_set_style_arc_width(s_arc, 8, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_width(s_arc, 11, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(s_arc, ui_col(COL_LIME), LV_PART_INDICATOR);
 
     build_orbit_face(s_arc);
@@ -295,14 +295,14 @@ static void build_timer_tab(lv_obj_t *parent)
     ui_strip(view);
     lv_obj_set_size(view, lv_pct(100), lv_pct(100));
     lv_obj_align(view, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_set_style_pad_top(view, 51, 0);
+    lv_obj_set_style_pad_top(view, 9, 0);
     lv_obj_set_flex_flow(view, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(view, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
     wrap = lv_obj_create(view);
     ui_strip(wrap);
     lv_obj_set_width(wrap, lv_pct(100));
-    lv_obj_set_height(wrap, 190);
+    lv_obj_set_height(wrap, 250);
     lv_obj_set_flex_flow(wrap, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(wrap, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     build_timer_orbit(wrap);
@@ -311,7 +311,7 @@ static void build_timer_tab(lv_obj_t *parent)
     ui_strip(actions);
     lv_obj_set_width(actions, lv_pct(100));
     lv_obj_set_height(actions, LV_SIZE_CONTENT);
-    lv_obj_set_style_pad_top(actions, 17, 0);
+    lv_obj_set_style_pad_top(actions, 8, 0);
     lv_obj_set_flex_flow(actions, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(actions, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
@@ -1045,7 +1045,7 @@ static void poll_focus(void)
     lv_label_set_text(s_start_lab, go);
     lv_image_set_src(s_start_ico, ico);
 
-    snprintf(buf, sizeof(buf), "%u OF 4", (unsigned)f->history.cycle_position + 1);
+    snprintf(buf, sizeof(buf), "%u OF 4 TODAY", (unsigned)f->history.cycle_position + 1);
     lv_label_set_text(s_session_sub, buf);
     if (s_full_meta != NULL) {
         snprintf(buf, sizeof(buf), "FOCUS SESSION %u", (unsigned)f->history.cycle_position + 1);

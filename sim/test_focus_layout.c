@@ -221,35 +221,47 @@ int main(void)
     ui_sm_post(EVENT_OPEN_FOCUS);
     pump();
     settle_screen();
+
     require_true(ui_sm_state() == STATE_FOCUS, "focus screen opens");
 
     {
-        lv_obj_t *timer_min = find_label_with_font(lv_screen_active(), "25", &ui_font_sg_42);
+        lv_obj_t *timer_min = find_label_with_font(lv_screen_active(), "25", &ui_font_sg_54);
+        lv_obj_t *timer_status = find_label_with_font(lv_screen_active(), "Focus session", &ui_font_dm_16);
+        lv_obj_t *timer_session = find_label_with_font(lv_screen_active(), "1 OF 4 TODAY", &ui_font_dm_16);
         lv_obj_t *full_min = find_label_with_font(lv_screen_active(), "25", &ui_font_sg_174);
         lv_obj_t *full_sec = find_label_with_font(lv_screen_active(), "00", &ui_font_sg_68);
         lv_obj_t *full_overlay;
+        lv_obj_t *timer_arc;
         lv_area_t orbit_area;
         lv_area_t start_area;
 
-        require_true(timer_min != NULL, "timer uses Figma-sized digits");
+        require_true(timer_min != NULL, "timer uses larger digits");
+        require_true(timer_status != NULL && timer_session != NULL, "timer uses larger supporting text");
         require_true(full_min != NULL && full_sec != NULL, "full mode uses crisp native digits");
+        timer_arc = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(timer_min)));
         full_overlay = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(full_min)));
         lv_obj_set_hidden(full_overlay, false);
         lv_obj_update_layout(lv_screen_active());
         assert_label_inside_parent(timer_min, "timer minutes");
+        assert_label_inside_parent(timer_status, "timer status");
+        assert_label_inside_parent(timer_session, "timer session");
         assert_label_inside_parent(full_min, "full-mode minutes");
         assert_label_inside_parent(full_sec, "full-mode seconds");
         lv_obj_set_hidden(full_overlay, true);
-        lv_obj_get_coords(lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(timer_min))), &orbit_area);
+        lv_obj_get_coords(timer_arc, &orbit_area);
         lv_obj_get_coords(lv_obj_get_parent(find_label(lv_screen_active(), "Start")), &start_area);
         printf("[LAYOUT] Focus orbit=(%ld,%ld)-(%ld,%ld) Start=(%ld,%ld)-(%ld,%ld)\n",
                (long)orbit_area.x1, (long)orbit_area.y1, (long)orbit_area.x2, (long)orbit_area.y2,
                (long)start_area.x1, (long)start_area.y1, (long)start_area.x2, (long)start_area.y2);
-        require_true(orbit_area.x1 == 151 && orbit_area.x2 == 328 &&
-                     orbit_area.y1 >= 193 && orbit_area.y1 <= 197,
-                     "timer ring matches the centered Figma placement");
-        require_true(start_area.y1 >= 394 && start_area.y1 <= 398,
-                     "Start button stays below the centered ring");
+        require_true(orbit_area.x2 - orbit_area.x1 + 1 >= 210 &&
+                     orbit_area.x1 + orbit_area.x2 >= 477 && orbit_area.x1 + orbit_area.x2 <= 481 &&
+                     orbit_area.y1 + orbit_area.y2 >= 541 && orbit_area.y1 + orbit_area.y2 <= 545,
+                     "larger timer ring stays centered in its space");
+        require_true(lv_obj_get_style_arc_width(timer_arc, LV_PART_MAIN) == 11 &&
+                     lv_obj_get_style_arc_width(timer_arc, LV_PART_INDICATOR) == 11,
+                     "timer progress ring matches Figma stroke");
+        require_true(start_area.y1 == 405 && start_area.y2 == 458 && start_area.y1 - orbit_area.y2 >= 10,
+                     "Start button has space below the larger ring");
     }
 
     today_view = open_tab("Today", "FOCUSED TODAY", 3);

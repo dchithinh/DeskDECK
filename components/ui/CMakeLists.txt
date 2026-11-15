@@ -12,6 +12,7 @@ idf_component_register(
         "src/ui_font_sg_27.c"
         "src/ui_font_sg_42.c"
         "src/ui_font_sg_48.c"
+        "src/ui_font_sg_54.c"
         "src/ui_font_sg_68.c"
         "src/ui_font_sg_128.c"
         "src/ui_font_sg_174.c"

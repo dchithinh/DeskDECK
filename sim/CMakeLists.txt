@@ -88,6 +88,7 @@ add_executable(deskdeck_sim
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_27.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_42.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_48.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_54.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_68.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_128.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_174.c

@@ -17,6 +17,7 @@ extern const lv_font_t ui_font_sg_22;
 extern const lv_font_t ui_font_sg_27;
 extern const lv_font_t ui_font_sg_42;
 extern const lv_font_t ui_font_sg_48;
+extern const lv_font_t ui_font_sg_54;
 extern const lv_font_t ui_font_sg_68;
 extern const lv_font_t ui_font_sg_128;
 extern const lv_font_t ui_font_sg_174;
