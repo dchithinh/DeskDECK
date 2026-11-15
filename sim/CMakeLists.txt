@@ -149,6 +149,14 @@ add_executable(test_focus_backend
     test_focus_backend.c
     ${DESKDECK_ROOT}/components/deck/src/deck_focus.c
 )
+add_executable(test_time_sync
+    test_time_sync.c
+    ${DESKDECK_ROOT}/components/board/src/board_time_sync_policy.c
+)
+target_include_directories(test_time_sync PRIVATE
+    ${DESKDECK_ROOT}/components/board/src
+)
+target_compile_options(test_time_sync PRIVATE -UNDEBUG)
 target_compile_options(test_focus_backend PRIVATE -UNDEBUG)
 target_include_directories(test_focus_backend PRIVATE
     ${DESKDECK_ROOT}/components/deck/include

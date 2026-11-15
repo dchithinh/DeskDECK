@@ -1,4 +1,5 @@
 #include "board/board.h"
+#include "board_time_sync.h"
 
 #include "esp_event.h"
 #include "esp_log.h"
@@ -121,6 +122,7 @@ static void handle_sta_disconnected(const wifi_event_sta_disconnected_t *dis)
     ESP_LOGW(TAG, "Wi-Fi disconnected, reason=%u", (unsigned int)r);
     set_wifi_state(is_auth_failure(r) ? BOARD_WIFI_STATE_AUTH_FAIL
                                        : BOARD_WIFI_STATE_FAIL);
+    board_time_sync_disconnected();
 }
 
 static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
@@ -142,6 +144,9 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
     if (id == IP_EVENT_STA_GOT_IP) {
         ESP_LOGI(TAG, "Wi-Fi got IP address");
         set_wifi_state(BOARD_WIFI_STATE_CONNECTED);
+        if (!board_time_sync_start()) {
+            ESP_LOGW(TAG, "Network clock sync could not start");
+        }
     }
 }
 

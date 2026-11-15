@@ -6,6 +6,8 @@ idf_component_register(
         "src/board_buzzer.c"
         "src/board_rtc.c"
         "src/board_wifi.c"
+        "src/board_time_sync.c"
+        "src/board_time_sync_policy.c"
         "src/board_storage.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "src"
