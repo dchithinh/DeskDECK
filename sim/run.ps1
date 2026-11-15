@@ -48,7 +48,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if ($paramTest) {
-    $testNames = if ($paramBinary) { @('test_focus_backend', 'test_focus_binary') } else { @('test_focus_backend', 'test_pipeline', 'test_focus_layout', 'test_display_sleep', 'test_time_sync') }
+    $testNames = if ($paramBinary) { @('test_focus_backend', 'test_focus_binary') } else { @('test_display_sleep', 'test_focus_backend', 'test_pipeline', 'test_focus_layout', 'test_time_sync') }
     foreach ($name in $testNames) {
         $testExe = Join-Path $build "$name.exe"
         $testDir = Join-Path $build "$name-data"

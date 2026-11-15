@@ -165,13 +165,52 @@ bool deck_focus_apply(deck_focus_attr_t *f, deck_act_t act, const deck_act_arg_t
     }
 }
 
+static bool rebase_history_week(deck_focus_history_t *history, uint32_t week)
+{
+    struct tm old_monday;
+    struct tm new_monday;
+    uint32_t old_dates[DECK_FOCUS_WEEK_DAYS];
+    uint32_t new_dates[DECK_FOCUS_WEEK_DAYS];
+    uint8_t i;
+    uint8_t j;
+
+    if (!parse_date_key(history->week_key, &old_monday) ||
+        !parse_date_key(week, &new_monday)) return false;
+    for (i = 0; i < DECK_FOCUS_WEEK_DAYS; i++) {
+        struct tm old_day = old_monday;
+        struct tm new_day = new_monday;
+        old_day.tm_mday += i;
+        new_day.tm_mday += i;
+        if (mktime(&old_day) == (time_t)-1 || mktime(&new_day) == (time_t)-1)
+            return false;
+        old_dates[i] = date_key(&old_day);
+        new_dates[i] = date_key(&new_day);
+    }
+    for (i = 0; i < DECK_FOCUS_WEEK_DAYS; i++) {
+        if (history->days[i].date_key != 0) history->days[i].date_key = new_dates[i];
+    }
+    for (i = 0; i < history->recent_count; i++) {
+        for (j = 0; j < DECK_FOCUS_WEEK_DAYS; j++) {
+            if (history->recent[i].date_key == old_dates[j]) {
+                history->recent[i].date_key = new_dates[j];
+                break;
+            }
+        }
+    }
+    history->week_key = week;
+    return true;
+}
+
 bool deck_focus_prune(deck_focus_attr_t *f, time_t now, bool valid_date)
 {
     uint32_t week;
     uint8_t cycle;
     if (f == NULL || !valid_date) return false;
     week = deck_focus_week_key(now);
-    if (week < 20200101u || week <= f->history.week_key) return false;
+    if (week < 20200101u || week == f->history.week_key) return false;
+    if (week < f->history.week_key) {
+        return rebase_history_week(&f->history, week);
+    }
     cycle = f->history.cycle_position;
     memset(&f->history, 0, sizeof(f->history));
     f->history.week_key = week;

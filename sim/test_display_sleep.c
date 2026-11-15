@@ -154,6 +154,25 @@ int main(void)
     advance(200);
     advance(120000);
     assert(hw_backlight_get() == 0);
+
+    s_pressed = true;
+    lv_indev_read(touch);
+    s_pressed = false;
+    lv_indev_read(touch);
+    {
+        lv_obj_t *tile = lv_button_create(lv_screen_active());
+        lv_obj_set_size(tile, 200, 200);
+        lv_obj_center(tile);
+        lv_obj_update_layout(lv_screen_active());
+        s_pressed = true;
+        lv_indev_read(touch);
+        lv_obj_delete(tile);
+        s_pressed = false;
+        lv_indev_read(touch);
+        advance(200);
+        advance(120000);
+        assert(hw_backlight_get() == 0);
+    }
     printf("Display sleep and wake passed\n");
     return 0;
 }

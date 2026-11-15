@@ -65,12 +65,15 @@ int main(void)
     f.history.week_key = 20261207;
     f.history.days[0].date_key = 20261207;
     f.history.days[0].minutes = 45;
+    f.history.days[0].sessions = 3;
+    f.history.days[0].best_minutes = 15;
+    f.history.days[0].best_hhmm = 1000;
     deck_focus_reset_runtime(&f);
     f.timer.run = true;
     f.timer.remain_s = 1;
     assert(deck_focus_tick(&f, monday, true) == DECK_FOCUS_COMPLETE_WORK);
-    assert(f.history.week_key == 20261207);
-    assert(f.history.days[0].minutes == 45);
+    assert(f.history.week_key == 20261109);
+    assert(f.history.days[0].minutes == 60);
     f.history.days[0].best_hhmm = 1061;
     assert(!deck_focus_history_valid(&f.history));
     printf("Focus backend tests passed\n");

@@ -108,10 +108,25 @@ void ui_sleep_tick(void)
 {
     deck_obj_t settings;
     bool inhibited;
+    bool physically_pressed = false;
+    lv_indev_t *indev = NULL;
     uint32_t now = lv_tick_get();
 
     if (s_cover == NULL || !settings_get(&settings)) {
         return;
+    }
+    while ((indev = lv_indev_get_next(indev)) != NULL) {
+        if (lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER &&
+            lv_indev_get_state(indev) == LV_INDEV_STATE_PRESSED) {
+            physically_pressed = true;
+        }
+    }
+    if (physically_pressed != s_pressed) {
+        s_pressed = physically_pressed;
+        s_last_touch = now;
+        if (!s_pressed && s_waking) {
+            wake_display();
+        }
     }
     ui_sleep_set_wake_lock(UI_SLEEP_LOCK_FOCUS, focus_running());
     inhibited = s_wake_locks != 0;
