@@ -6,7 +6,7 @@ Show Wi-Fi in the header only while the device is connected, and make the existi
 
 ## Goals and constraints
 
-- Show the header Wi-Fi icon in the existing bright ink color only when `settings.wifi.state == DECK_WIFI_STATE_CONNECTED`; hide it in every other state, including connecting and failed. Update it as connection state changes.
+- Show the header Wi-Fi icon in the theme's lime green `COL_LIME` color (`#D6F66F`) only when `settings.wifi.state == DECK_WIFI_STATE_CONNECTED`; hide it in every other state, including connecting and failed. Update it as connection state changes.
 - Use the persisted `settings.sleep.min` timeout: 2, 5, 10, 30 minutes, or 0 for Never. Count inactivity from the most recent touch and initialize the clock at boot.
 - While `focus.timer.run` is true, keep the display awake in work, short break, and long break, regardless of the current screen. When it stops, begin a fresh idle interval. If a running timer starts while the display is asleep, wake it.
 - At timeout, set the backlight to 0. Keep LVGL, touch polling, Pomodoro timing, Wi-Fi, and buzzer active. Restore the saved `settings.display.backlight_pct` on wake; do not persist zero as the user's brightness choice.
@@ -27,7 +27,7 @@ Show Wi-Fi in the header only while the device is connected, and make the existi
 
 ## Design
 
-`ui_chrome_paint` already receives the settings object and its sequence. It will set the Wi-Fi icon hidden unless `wifi.state` is connected, and use the existing bright icon color when shown. The Wi-Fi state is updated by `deck_tick`, so the header follows disconnects and reconnects without a new poller.
+`ui_chrome_paint` already receives the settings object and its sequence. It will set the Wi-Fi icon hidden unless `wifi.state` is connected, and color it `COL_LIME` when shown. The Wi-Fi state is updated by `deck_tick`, so the header follows disconnects and reconnects without a new poller.
 
 A small device-wide display sleep controller will run from the existing UI tick. It reads the persisted settings and the focus object, uses LVGL elapsed ticks for inactivity, and remembers whether it is awake or asleep. It observes touch activity independently of whichever screen is open. An active focus timer acts as a wake lock, not as a page-specific exception. The controller exposes a simple way to add other wake-lock reasons later.
 
