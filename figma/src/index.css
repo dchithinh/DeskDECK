@@ -85,6 +85,10 @@
   align-items: center;
   gap: 8px;
 }
+.status-wifi {
+  color: #d6f66f;
+  display: flex;
+}
 .battery {
   width: 20px;
   height: 10px;

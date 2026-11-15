@@ -5,6 +5,7 @@
 #include "ui_priv.h"
 #include "ui_sm.h"
 #include "ui_fonts.h"
+#include "ui_theme.h"
 
 #include "lvgl.h"
 
@@ -217,6 +218,29 @@ int main(void)
     deck_init();
     ui_init();
     pump();
+
+    {
+        lv_obj_t *bar = lv_obj_get_child(lv_screen_active(), 0);
+        lv_obj_t *right = lv_obj_get_child(bar, 1);
+        lv_obj_t *wifi_icon = lv_obj_get_child(right, 0);
+        deck_obj_t settings;
+        deck_id_t sid = deck_find(DECK_TYPE_SETTINGS);
+
+        require_true(deck_get_obj(sid, &settings), "header settings are readable");
+        require_true(settings.attr.settings.wifi.state == DECK_WIFI_STATE_CONNECTED,
+                     "simulator starts connected");
+        require_true(!lv_obj_has_flag(wifi_icon, LV_OBJ_FLAG_HIDDEN),
+                     "connected Wi-Fi icon is visible");
+        require_true(lv_color_eq(lv_obj_get_style_image_recolor(wifi_icon, 0), ui_col(COL_LIME)),
+                     "connected Wi-Fi icon uses theme green");
+
+        settings.attr.settings.wifi.state = DECK_WIFI_STATE_DISCONNECTED;
+        settings.attr.settings.wifi.on = false;
+        require_true(deck_ingest(sid, &settings), "disconnect state is accepted");
+        ui_chrome_paint();
+        require_true(lv_obj_has_flag(wifi_icon, LV_OBJ_FLAG_HIDDEN),
+                     "disconnected Wi-Fi icon is hidden");
+    }
 
     ui_sm_post(EVENT_OPEN_FOCUS);
     pump();

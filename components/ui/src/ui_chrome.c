@@ -54,6 +54,7 @@ void ui_chrome_create(void)
     lv_obj_set_flex_align(right, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(right, 8, 0);
     s_wifi = ui_icon(right, &ui_ico_wifi, 17, COL_INK);
+    lv_obj_set_hidden(s_wifi, true);
     s_batt = lv_obj_create(right);
     ui_strip(s_batt);
     lv_obj_set_size(s_batt, 20, 10);
@@ -97,7 +98,8 @@ void ui_chrome_paint(void)
     s_seq = set.seq;
     snprintf(buf, sizeof(buf), "%02u:%02u", set.attr.settings.time.hour, set.attr.settings.time.minute);
     lv_label_set_text(s_clock, buf);
-    lv_obj_set_style_image_recolor(s_wifi, ui_col(set.attr.settings.wifi.on ? COL_INK : COL_MUTED), 0);
+    lv_obj_set_hidden(s_wifi, set.attr.settings.wifi.state != DECK_WIFI_STATE_CONNECTED);
+    lv_obj_set_style_image_recolor(s_wifi, ui_col(COL_LIME), 0);
     if (s_batt_fill != NULL) {
         int32_t w = (int32_t)((14u * set.attr.settings.battery.pct) / 100u);
         if (w < 2) {

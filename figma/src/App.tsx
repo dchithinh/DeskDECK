@@ -544,7 +544,7 @@ export default function App() {
         {pad(now.getHours())}:{pad(now.getMinutes())}
       </time>
       <div className="status-right">
-        <Icon name="wifi" size={17} />
+        {wifiConnected && <span className="status-wifi"><Icon name="wifi" size={17} /></span>}
         <span className="battery">
           <i />
         </span>
