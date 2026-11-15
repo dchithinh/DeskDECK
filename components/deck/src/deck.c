@@ -23,11 +23,13 @@ static deck_obj_t   s_objs[DECK_OBJ_MAX];
 static uint8_t      s_count;
 static uint32_t     s_seq;
 static deck_id_t    s_next_id;
-static time_t       s_last_tick;
+static uint64_t     s_last_monotonic_ms;
+static uint32_t     s_tick_carry_ms;
 
 #ifdef UI_SIM
 static CRITICAL_SECTION s_lock;
 static HANDLE s_timer;
+static volatile LONG s_test_clock;
 #else
 static SemaphoreHandle_t s_lock;
 static esp_timer_handle_t s_timer;
@@ -537,12 +539,13 @@ static bool tick_settings_wifi(deck_settings_wifi_t *w)
     return true;
 }
 
-static deck_focus_complete_t tick_locked(time_t now, uint8_t hour, uint8_t minute,
-                                         const char *greet, bool *persist)
+static uint8_t tick_locked(time_t now, uint8_t hour, uint8_t minute,
+                           const char *greet, uint32_t elapsed_s, bool *persist)
 {
     bool dirty = false;
-    deck_focus_complete_t completed = DECK_FOCUS_COMPLETE_NONE;
+    uint8_t completed_mask = 0;
     uint8_t i;
+    uint32_t second;
     deck_settings_attr_t *st;
     deck_focus_attr_t *f;
     deck_player_attr_t *pl;
@@ -559,9 +562,6 @@ static deck_focus_complete_t tick_locked(time_t now, uint8_t hour, uint8_t minut
                 dirty = true;
             }
         }
-        if (now == s_last_tick) {
-            continue;
-        }
         if (s_objs[i].type == DECK_TYPE_FOCUS) {
             f = &s_objs[i].attr.focus;
             if (deck_focus_prune(f, now, now >= 1577836800)) {
@@ -569,75 +569,110 @@ static deck_focus_complete_t tick_locked(time_t now, uint8_t hour, uint8_t minut
                 s_objs[i].seq++;
                 dirty = true;
             }
-            if (f->timer.run && f->timer.remain_s > 0) {
-                completed = deck_focus_tick(f, now, now >= 1577836800);
-                if (completed == DECK_FOCUS_COMPLETE_WORK) *persist = true;
+            if (elapsed_s > 0 && f->timer.run && f->timer.remain_s > 0) {
+                for (second = 0; second < elapsed_s && f->timer.run; second++) {
+                    deck_focus_complete_t completed = deck_focus_tick(f, now, now >= 1577836800);
+                    if (completed != DECK_FOCUS_COMPLETE_NONE) {
+                        completed_mask |= (uint8_t)(1u << (completed - DECK_FOCUS_COMPLETE_WORK));
+                        if (completed == DECK_FOCUS_COMPLETE_WORK) *persist = true;
+                    }
+                }
                 s_objs[i].seq++;
                 dirty = true;
             }
         }
         if (s_objs[i].type == DECK_TYPE_PLAYER) {
             pl = &s_objs[i].attr.player;
-            if (pl->playing && pl->pos_s < pl->len_s) {
-                pl->pos_s++;
+            if (elapsed_s > 0 && pl->playing && pl->pos_s < pl->len_s) {
+                uint32_t remaining = (uint32_t)pl->len_s - pl->pos_s;
+                pl->pos_s += (uint16_t)(elapsed_s < remaining ? elapsed_s : remaining);
                 s_objs[i].seq++;
                 dirty = true;
             }
         }
     }
-    if (now != s_last_tick) {
-        s_last_tick = now;
-    }
     if (dirty) {
         bump();
     }
-    return completed;
+    return completed_mask;
+}
+
+static uint64_t monotonic_ms(void)
+{
+#ifdef UI_SIM
+    return GetTickCount64();
+#else
+    return (uint64_t)esp_timer_get_time() / 1000u;
+#endif
+}
+
+static void time_tick_at(time_t now, uint64_t monotonic_now_ms)
+{
+    uint8_t hour;
+    uint8_t minute;
+    char greet[DECK_GREET_LEN];
+    bool persist = false;
+    uint8_t completed_mask;
+    uint32_t elapsed_s;
+    uint64_t elapsed_ms;
+    uint8_t sound;
+
+    fill_clock(&hour, &minute, greet, now);
+    db_lock();
+    elapsed_ms = monotonic_now_ms >= s_last_monotonic_ms
+                     ? monotonic_now_ms - s_last_monotonic_ms : 0;
+    s_last_monotonic_ms = monotonic_now_ms;
+    elapsed_ms += s_tick_carry_ms;
+    elapsed_s = (uint32_t)(elapsed_ms / 1000u);
+    s_tick_carry_ms = (uint32_t)(elapsed_ms % 1000u);
+    if (elapsed_s > 3600u) elapsed_s = 3600u;
+    completed_mask = tick_locked(now, hour, minute, greet, elapsed_s, &persist);
+    db_unlock();
+    if (persist) deck_sync_notify();
+    for (sound = 0; sound < 3; sound++) {
+        if ((completed_mask & (1u << sound)) != 0) {
+            hw_focus_completion_sound((hw_sound_t)sound);
+        }
+    }
 }
 
 #ifdef UI_SIM
 static VOID CALLBACK on_time_tick(PVOID param, BOOLEAN fired)
 {
     time_t now;
-    uint8_t hour;
-    uint8_t minute;
-    char greet[DECK_GREET_LEN];
-    bool persist = false;
-    deck_focus_complete_t completed;
 
     (void)param;
     (void)fired;
+    if (InterlockedCompareExchange(&s_test_clock, 0, 0) != 0) return;
     if (!hw_clock_get(&now)) {
         now = time(NULL);
     }
-    fill_clock(&hour, &minute, greet, now);
+    time_tick_at(now, monotonic_ms());
+}
+
+void deck_test_time_begin(uint64_t monotonic_start_ms)
+{
+    InterlockedExchange(&s_test_clock, 1);
     db_lock();
-    completed = tick_locked(now, hour, minute, greet, &persist);
+    s_last_monotonic_ms = monotonic_start_ms;
+    s_tick_carry_ms = 0;
     db_unlock();
-    if (persist) deck_sync_notify();
-    if (completed != DECK_FOCUS_COMPLETE_NONE)
-        hw_focus_completion_sound((hw_sound_t)(completed - DECK_FOCUS_COMPLETE_WORK));
+}
+
+void deck_test_time_tick(time_t wall_s, uint64_t monotonic_now_ms)
+{
+    time_tick_at(wall_s, monotonic_now_ms);
 }
 #else
 static void on_time_tick(void *arg)
 {
     time_t now;
-    uint8_t hour;
-    uint8_t minute;
-    char greet[DECK_GREET_LEN];
-    bool persist = false;
-    deck_focus_complete_t completed;
 
     (void)arg;
     if (!hw_clock_get(&now)) {
         now = time(NULL);
     }
-    fill_clock(&hour, &minute, greet, now);
-    db_lock();
-    completed = tick_locked(now, hour, minute, greet, &persist);
-    db_unlock();
-    if (persist) deck_sync_notify();
-    if (completed != DECK_FOCUS_COMPLETE_NONE)
-        hw_focus_completion_sound((hw_sound_t)(completed - DECK_FOCUS_COMPLETE_WORK));
+    time_tick_at(now, monotonic_ms());
 }
 #endif
 
@@ -714,7 +749,11 @@ void deck_init(void)
     memset(s_objs, 0, sizeof(s_objs));
     s_count = 0;
     s_next_id = 0;
-    s_last_tick = now;
+    s_last_monotonic_ms = monotonic_ms();
+    s_tick_carry_ms = 0;
+#ifdef UI_SIM
+    InterlockedExchange(&s_test_clock, 0);
+#endif
     s_seq = 1;
     db_unlock();
 

@@ -11,6 +11,8 @@
 
 static int s_published_count = 0;
 extern int sim_sound_count(hw_sound_t sound);
+extern void deck_test_time_begin(uint64_t monotonic_ms);
+extern void deck_test_time_tick(time_t wall_s, uint64_t monotonic_ms);
 static char s_last_topic[64];
 static char s_last_payload[128];
 
@@ -276,6 +278,28 @@ int main(void)
         Sleep(1300);
         assert(sim_sound_count(HW_SOUND_LONG_BREAK_END) == 1);
         assert(sim_sound_count(HW_SOUND_WORK_END) == 1);
+    }
+
+    {
+        deck_id_t fid = deck_find(DECK_TYPE_FOCUS);
+        deck_obj_t fobj;
+        time_t wall = time(NULL);
+        assert(deck_get_obj(fid, &fobj));
+        fobj.attr.focus.timer.phase = DECK_FOCUS_WORK;
+        fobj.attr.focus.timer.run = true;
+        fobj.attr.focus.timer.remain_s = 3;
+        assert(deck_ingest(fid, &fobj));
+        deck_test_time_begin(100000);
+        deck_test_time_tick(wall, 100999);
+        assert(deck_get_obj(fid, &fobj) && fobj.attr.focus.timer.remain_s == 3);
+        deck_test_time_tick(wall, 101000);
+        assert(deck_get_obj(fid, &fobj) && fobj.attr.focus.timer.remain_s == 2);
+        deck_test_time_tick(wall + 86400, 102000);
+        assert(deck_get_obj(fid, &fobj) && fobj.attr.focus.timer.remain_s == 1);
+        deck_test_time_tick(wall - 86400, 103000);
+        assert(deck_get_obj(fid, &fobj) && fobj.attr.focus.timer.phase == DECK_FOCUS_SHORT_BREAK);
+        assert(sim_sound_count(HW_SOUND_WORK_END) == 2);
+        printf("[PASS] Pomodoro countdown ignores wall-clock jumps\n");
     }
 
     printf("\n=======================================================\n");

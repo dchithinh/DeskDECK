@@ -171,7 +171,7 @@ bool deck_focus_prune(deck_focus_attr_t *f, time_t now, bool valid_date)
     uint8_t cycle;
     if (f == NULL || !valid_date) return false;
     week = deck_focus_week_key(now);
-    if (week < 20200101u || week == f->history.week_key) return false;
+    if (week < 20200101u || week <= f->history.week_key) return false;
     cycle = f->history.cycle_position;
     memset(&f->history, 0, sizeof(f->history));
     f->history.week_key = week;
