@@ -19,6 +19,22 @@ static board_storage_type_t s_backend = BOARD_STORAGE_NONE;
 static bool probe_sdcard(void)
 {
     esp_err_t err;
+    esp_io_expander_handle_t expander = bsp_io_expander_init();
+
+    // Rev4 routes SD DAT3/CS through CH32 EXIO4. Keep it high while CMD0
+    // selects native SD mode; a low DAT3 selects SPI mode instead.
+    if (expander == NULL) {
+        ESP_LOGW(TAG, "SD DAT3 control unavailable");
+        return false;
+    }
+    err = esp_io_expander_set_dir(expander, IO_EXPANDER_PIN_NUM_4, IO_EXPANDER_OUTPUT);
+    if (err == ESP_OK) {
+        err = esp_io_expander_set_level(expander, IO_EXPANDER_PIN_NUM_4, 1);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Failed to release SD DAT3 (%s)", esp_err_to_name(err));
+        return false;
+    }
 
     ESP_LOGI(TAG, "Probing SD card storage at %s...", BSP_SD_MOUNT_POINT);
     err = bsp_sdcard_mount();
