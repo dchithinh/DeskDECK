@@ -259,9 +259,9 @@ static void build_orbit_face(lv_obj_t *orbit)
     lv_obj_set_flex_flow(clock, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(clock, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(clock, 2, 0);
-    s_min = ui_label(clock, "25", &ui_font_sg_48, COL_INK);
-    ui_label(clock, ":", &ui_font_sg_48, COL_LIME);
-    s_sec = ui_label(clock, "00", &ui_font_sg_48, COL_INK);
+    s_min = ui_label(clock, "25", &ui_font_sg_42, COL_INK);
+    ui_label(clock, ":", &ui_font_sg_42, COL_LIME);
+    s_sec = ui_label(clock, "00", &ui_font_sg_42, COL_INK);
 
     s_session_sub = ui_label(face, "1 OF 4 TODAY", &ui_font_dm_11, 0x686C62);
     lv_obj_set_style_text_letter_space(s_session_sub, 1, 0);
@@ -295,6 +295,7 @@ static void build_timer_tab(lv_obj_t *parent)
     ui_strip(view);
     lv_obj_set_size(view, lv_pct(100), lv_pct(100));
     lv_obj_align(view, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_set_style_pad_top(view, 51, 0);
     lv_obj_set_flex_flow(view, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(view, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
@@ -366,7 +367,7 @@ static void build_full_overlay(void)
     min_box = lv_obj_create(split);
     ui_strip(min_box);
     lv_obj_set_size(min_box, 230, 150);
-    s_full_min = ui_label(min_box, "25", &ui_font_sg_128, COL_INK);
+    s_full_min = ui_label(min_box, "25", &ui_font_sg_174, 0xF1F3ED);
     lv_obj_set_style_text_letter_space(s_full_min, -1, 0);
     lv_obj_center(s_full_min);
 
@@ -384,7 +385,7 @@ static void build_full_overlay(void)
     lv_obj_set_flex_align(sec_col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(sec_col, 4, 0);
     ui_label(sec_col, "SECONDS", &ui_font_dm_11, COL_MUTED);
-    s_full_sec = ui_label(sec_col, "00", &ui_font_sg_48, COL_LIME);
+    s_full_sec = ui_label(sec_col, "00", &ui_font_sg_68, COL_LIME);
     ui_label(sec_col, "REMAINING", &ui_font_dm_11, COL_MUTED);
 
     footer = lv_obj_create(o);

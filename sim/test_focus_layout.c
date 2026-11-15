@@ -4,6 +4,7 @@
 #include "ui/ui.h"
 #include "ui_priv.h"
 #include "ui_sm.h"
+#include "ui_fonts.h"
 
 #include "lvgl.h"
 
@@ -17,6 +18,8 @@ extern void scr_focus_test_set_now(time_t now);
 #define TEST_VER 480
 
 static uint8_t s_draw_buf[TEST_HOR * TEST_VER * 4];
+
+static void require_true(int condition, const char *message);
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 {
@@ -64,6 +67,38 @@ static lv_obj_t *find_label(lv_obj_t *obj, const char *text)
         }
     }
     return NULL;
+}
+
+static lv_obj_t *find_label_with_font(lv_obj_t *obj, const char *text, const lv_font_t *font)
+{
+    uint32_t i;
+
+    if (lv_obj_get_class(obj) == &lv_label_class &&
+        strcmp(lv_label_get_text(obj), text) == 0 &&
+        lv_obj_get_style_text_font(obj, 0) == font) {
+        return obj;
+    }
+    for (i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *found = find_label_with_font(lv_obj_get_child(obj, i), text, font);
+        if (found != NULL) {
+            return found;
+        }
+    }
+    return NULL;
+}
+
+static void assert_label_inside_parent(lv_obj_t *label, const char *name)
+{
+    lv_area_t text_area;
+    lv_area_t parent_area;
+    char message[96];
+
+    require_true(label != NULL, name);
+    lv_obj_get_coords(label, &text_area);
+    lv_obj_get_coords(lv_obj_get_parent(label), &parent_area);
+    snprintf(message, sizeof(message), "%s is not clipped", name);
+    require_true(text_area.x1 >= parent_area.x1 && text_area.x2 <= parent_area.x2 &&
+                 text_area.y1 >= parent_area.y1 && text_area.y2 <= parent_area.y2, message);
 }
 
 static lv_obj_t *find_slider(lv_obj_t *obj)
@@ -187,6 +222,35 @@ int main(void)
     pump();
     settle_screen();
     require_true(ui_sm_state() == STATE_FOCUS, "focus screen opens");
+
+    {
+        lv_obj_t *timer_min = find_label_with_font(lv_screen_active(), "25", &ui_font_sg_42);
+        lv_obj_t *full_min = find_label_with_font(lv_screen_active(), "25", &ui_font_sg_174);
+        lv_obj_t *full_sec = find_label_with_font(lv_screen_active(), "00", &ui_font_sg_68);
+        lv_obj_t *full_overlay;
+        lv_area_t orbit_area;
+        lv_area_t start_area;
+
+        require_true(timer_min != NULL, "timer uses Figma-sized digits");
+        require_true(full_min != NULL && full_sec != NULL, "full mode uses crisp native digits");
+        full_overlay = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(full_min)));
+        lv_obj_set_hidden(full_overlay, false);
+        lv_obj_update_layout(lv_screen_active());
+        assert_label_inside_parent(timer_min, "timer minutes");
+        assert_label_inside_parent(full_min, "full-mode minutes");
+        assert_label_inside_parent(full_sec, "full-mode seconds");
+        lv_obj_set_hidden(full_overlay, true);
+        lv_obj_get_coords(lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(timer_min))), &orbit_area);
+        lv_obj_get_coords(lv_obj_get_parent(find_label(lv_screen_active(), "Start")), &start_area);
+        printf("[LAYOUT] Focus orbit=(%ld,%ld)-(%ld,%ld) Start=(%ld,%ld)-(%ld,%ld)\n",
+               (long)orbit_area.x1, (long)orbit_area.y1, (long)orbit_area.x2, (long)orbit_area.y2,
+               (long)start_area.x1, (long)start_area.y1, (long)start_area.x2, (long)start_area.y2);
+        require_true(orbit_area.x1 == 151 && orbit_area.x2 == 328 &&
+                     orbit_area.y1 >= 193 && orbit_area.y1 <= 197,
+                     "timer ring matches the centered Figma placement");
+        require_true(start_area.y1 >= 394 && start_area.y1 <= 398,
+                     "Start button stays below the centered ring");
+    }
 
     today_view = open_tab("Today", "FOCUSED TODAY", 3);
     require_true(find_label(today_view, "0h 0m") != NULL, "Today starts with zero real focus time");
