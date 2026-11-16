@@ -186,6 +186,7 @@ static void start_async_scan(void)
 bool board_wifi_init(void)
 {
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    wifi_config_t saved_cfg = {0};
     esp_err_t err;
 
     if (s_ready) {
@@ -211,12 +212,29 @@ bool board_wifi_init(void)
     }
     (void)esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &on_wifi_event, NULL);
     (void)esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &on_ip_event, NULL);
-    (void)esp_wifi_set_storage(WIFI_STORAGE_RAM);
+    err = esp_wifi_set_storage(WIFI_STORAGE_FLASH);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Wi-Fi credential storage init failed (%s)", esp_err_to_name(err));
+        return false;
+    }
     if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK || esp_wifi_start() != ESP_OK) {
         ESP_LOGW(TAG, "esp_wifi_start failed");
         return false;
     }
     s_ready = true;
+    err = esp_wifi_get_config(WIFI_IF_STA, &saved_cfg);
+    if (err == ESP_OK && saved_cfg.sta.ssid[0] != '\0') {
+        set_wifi_state(BOARD_WIFI_STATE_CONNECTING);
+        err = esp_wifi_connect();
+        if (err == ESP_OK) {
+            ESP_LOGI(TAG, "Reconnecting to saved Wi-Fi network");
+            return true;
+        }
+        ESP_LOGW(TAG, "Saved Wi-Fi reconnect failed to start (%s)", esp_err_to_name(err));
+        set_wifi_state(BOARD_WIFI_STATE_FAIL);
+    } else if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Could not read saved Wi-Fi config (%s)", esp_err_to_name(err));
+    }
     start_async_scan();
     return true;
 }
