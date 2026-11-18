@@ -8,12 +8,55 @@
 ## Feature work
 
 - For software changes, read `.agents/skills/featureflow/SKILL.md` and follow its relevant stage. The project rules in this file take priority.
-- Do not use Superpowers plugin skills (`using-superpowers`, brainstorming, writing-plans, executing-plans, subagent-driven-development, and the rest of that library). Do not write `docs/superpowers/` or `.superpowers/`.
+
+## Living docs approval gate
+
+The living record is `docs/features/<slug>/{spec,design,plan}.md`. Every change to
+those files needs explicit user approval **first**, in this order:
+
+1. Show the proposed change (the exact requirement/design/plan text, or a clear
+   before/after diff) and what behavior it affects. Do not edit the file yet.
+2. Wait for an explicit yes. Silence, "ok" on an unrelated point, or approval of a
+   Figma preview is not approval of a doc change.
+3. Only then write the file, and tell the user which gate they approved.
+
+This applies to requirement edits, new requirement IDs, design decisions, plan task
+rows, status flips, and History rows. Batching several doc changes into one gate is
+fine; writing them unapproved is not.
+
+Exceptions, and only these: a typo, a dead link, or a formatting fix that cannot
+change meaning. If unsure whether a doc edit changes meaning, treat it as gated.
+
+Do not record work you already implemented as an after-the-fact doc update without
+saying so. If code shipped before the design/spec was accepted, say that plainly in
+the gate request instead of presenting the doc as if it were pre-approved.
 
 ## Firmware UI changes
 
-- The shared DeskDECK Figma Make design is the review source: https://www.figma.com/make/y3J6XUSQfc9Jkgp4oyqatS/DeskDECK
-- Before changing firmware UI source, update the shared Figma design and keep the `figma/` source in sync with it.
+- Before changing firmware UI source, update the Figma design and keep the `figma/` preview in sync.
 - Show the updated design to the user and ask for explicit approval. Wait for approval before editing firmware UI source, including visual fixes and layout adjustments.
 - If the shared Figma design cannot be updated or reviewed, explain the blocker and leave firmware UI source untouched.
 - Build and run the simulator only through `./sim/run.ps1` (or `.\sim\run.ps1` in PowerShell); use its `-Test` option for simulator tests.
+
+## Figma and shared UI style
+
+- `figma/` is the single reference for every screen. A component that appears on more
+  than one screen must look the same in all of them; do not restyle a per-screen copy.
+- Shared primitives live in `components/ui/src/ui_theme.{h,c}`:
+  `ui_style_keyboard`, `ui_style_textarea`, `ui_style_primary_button`,
+  `ui_style_outline_button`, `ui_style_card`, `ui_strip`.
+- New or changed controls use these helpers instead of local style calls. If a screen
+  needs a new look, add or extend a helper and apply it everywhere the control appears.
+- The keyboard, the text field, and the caret are shared: one overlay style, one field
+  style, and a caret that only appears in the focused field.
+- Mirror the same treatment in `figma/src/App.tsx` and `figma/src/index.css` so the
+  mock and firmware cannot drift.
+- A new screen, dialog, popup, or control must reuse the existing design language:
+  `COL_CARD` surfaces, `COL_LINE` outlines, `COL_LIME` primary actions, muted body
+  text, large rounded corners, and the existing button/field helpers. Do not ship a
+  stock widget look (default LVGL theme, default message box, browser default) in the
+  product UI. If a stock widget is unavoidable, restyle it with the shared helpers and
+  prove the result in the Figma preview before firmware work.
+- When a new element has no existing Figma counterpart, design it in `figma/` first
+  using the same tokens as neighbouring screens, and show that design for approval
+  before writing firmware UI code.

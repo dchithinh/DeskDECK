@@ -22,6 +22,7 @@ static deck_id_t s_camera_id;
 static bool s_editing;
 static lv_obj_t *s_fields[6];
 static lv_obj_t *s_keyboard;
+static lv_obj_t *s_actions;
 static lv_obj_t *s_error;
 static bool s_testing;
 static bool s_test_failed;
@@ -161,17 +162,41 @@ static void on_edit(lv_event_t *e)
     ui_sm_post(EVENT_OPEN_CAMERA_SETUP);
 }
 
+static void set_field_active(lv_obj_t *field, bool on)
+{
+    if (field == NULL) {
+        return;
+    }
+    lv_obj_set_style_border_color(field, ui_col(on ? COL_LIME : COL_LINE), 0);
+    lv_obj_set_style_border_opa(field, on ? (lv_opa_t)140 : LV_OPA_COVER, 0);
+}
+
 static void on_focus(lv_event_t *e)
 {
     lv_obj_t *field = lv_event_get_target(e);
+    unsigned i;
+
+    for (i = 0; i < 6; i++) {
+        set_field_active(s_fields[i], s_fields[i] == field);
+    }
     lv_keyboard_set_textarea(s_keyboard, field);
+    lv_obj_set_size(s_keyboard, 480, 200);
+    lv_obj_align(s_keyboard, LV_ALIGN_BOTTOM_MID, 0, 0);
+    ui_style_keyboard(s_keyboard);
     lv_obj_set_hidden(s_keyboard, false);
+    lv_obj_move_foreground(s_keyboard);
 }
 
 static void on_ready(lv_event_t *e)
 {
+    unsigned i;
+
     (void)e;
+    lv_keyboard_set_textarea(s_keyboard, NULL);
     lv_obj_set_hidden(s_keyboard, true);
+    for (i = 0; i < 6; i++) {
+        set_field_active(s_fields[i], false);
+    }
 }
 
 static bool form_config(deck_camera_config_t *cfg)
@@ -236,7 +261,11 @@ static void exit_setup(void)
     camera_client_stop();
     free(s_image_data);
     s_image_data = NULL;
-    s_keyboard = NULL;
+    if (s_keyboard != NULL) {
+        lv_obj_delete(s_keyboard);
+        s_keyboard = NULL;
+    }
+    s_actions = NULL;
     s_error = NULL;
 }
 
@@ -279,9 +308,13 @@ static void on_save(lv_event_t *e)
 
 static void enter_setup(lv_obj_t *root)
 {
-    static const char *labels[] = { "Name", "Pi IP or hostname", "Port", "MJPEG path", "Username (optional)", "Password (optional)" };
+    static const char *labels[] = {
+        "CAMERA NAME", "PI IP OR HOSTNAME", "PORT", "MJPEG PATH",
+        "USERNAME (OPTIONAL)", "PASSWORD (OPTIONAL)"
+    };
     deck_obj_t camera;
     lv_obj_t *list;
+    lv_obj_t *test;
     lv_obj_t *save;
     unsigned i;
     char port[8] = "8081";
@@ -307,12 +340,21 @@ static void enter_setup(lv_obj_t *root)
 #endif
     list = lv_obj_create(root);
     ui_strip(list);
-    lv_obj_set_size(list, lv_pct(100), 220);
+    lv_obj_set_width(list, lv_pct(100));
+    lv_obj_set_flex_grow(list, 1);
     lv_obj_set_scrollable(list, true);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, 11, 0);
     for (i = 0; i < 6; i++) {
-        ui_label(list, labels[i], &ui_font_dm_11, COL_MUTED);
-        s_fields[i] = lv_textarea_create(list);
+        lv_obj_t *group = lv_obj_create(list);
+
+        ui_strip(group);
+        lv_obj_set_width(group, lv_pct(100));
+        lv_obj_set_height(group, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(group, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(group, 6, 0);
+        ui_label(group, labels[i], &ui_font_dm_11, COL_MUTED);
+        s_fields[i] = lv_textarea_create(group);
         lv_textarea_set_one_line(s_fields[i], true);
         lv_textarea_set_max_length(s_fields[i], i == 0 ? DECK_NAME_LEN - 1 :
                                    i == 1 ? DECK_CAMERA_HOST_LEN - 1 :
@@ -320,25 +362,53 @@ static void enter_setup(lv_obj_t *root)
                                    i == 4 ? DECK_CAMERA_USER_LEN - 1 : DECK_CAMERA_PASS_LEN - 1);
         lv_textarea_set_text(s_fields[i], values[i]);
         lv_obj_set_width(s_fields[i], lv_pct(100));
-        if (i == 5) lv_textarea_set_password_mode(s_fields[i], true);
+        ui_style_textarea(s_fields[i]);
+        if (i == 4) {
+            lv_textarea_set_placeholder_text(s_fields[i], "MotionEye username");
+        }
+        if (i == 5) {
+            lv_textarea_set_password_mode(s_fields[i], true);
+            lv_textarea_set_password_bullet(s_fields[i], "•");
+            lv_textarea_set_placeholder_text(s_fields[i], "••••••••");
+        }
         lv_obj_add_event_cb(s_fields[i], on_focus, LV_EVENT_FOCUSED, NULL);
         lv_obj_add_event_cb(s_fields[i], on_focus, LV_EVENT_CLICKED, NULL);
     }
-    s_error = ui_label(root, "", &ui_font_dm_11, COL_MUTED);
-    lv_obj_t *test = lv_button_create(root);
-    lv_obj_set_size(test, lv_pct(100), 42);
-    lv_obj_center(ui_label(test, "Test connection", &ui_font_sg_16, COL_LIME_INK));
+    s_error = ui_label(root, " ", &ui_font_dm_11, COL_MUTED);
+    s_actions = lv_obj_create(root);
+    ui_strip(s_actions);
+    lv_obj_set_width(s_actions, lv_pct(100));
+    lv_obj_set_height(s_actions, 44);
+    lv_obj_set_flex_flow(s_actions, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(s_actions, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+            LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(s_actions, 8, 0);
+
+    test = lv_button_create(s_actions);
+    ui_strip(test);
+    ui_clickable(test);
+    lv_obj_set_flex_grow(test, 1);
+    lv_obj_set_height(test, 44);
+    ui_style_outline_button(test);
+    lv_obj_center(ui_label(test, "Test connection", &ui_font_sg_16, COL_INK));
     lv_obj_add_event_cb(test, on_test, LV_EVENT_SHORT_CLICKED, NULL);
-    save = lv_button_create(root);
-    lv_obj_set_size(save, lv_pct(100), 42);
+
+    save = lv_button_create(s_actions);
+    ui_strip(save);
+    ui_clickable(save);
+    lv_obj_set_flex_grow(save, 1);
+    lv_obj_set_height(save, 44);
+    ui_style_primary_button(save);
     lv_obj_center(ui_label(save, "Save camera", &ui_font_sg_16, COL_LIME_INK));
     lv_obj_add_event_cb(save, on_save, LV_EVENT_SHORT_CLICKED, NULL);
-    s_keyboard = lv_keyboard_create(root);
-    lv_obj_set_size(s_keyboard, lv_pct(100), 180);
-    lv_obj_set_floating(s_keyboard, true);
+
+    s_keyboard = lv_keyboard_create(lv_layer_top());
+    lv_obj_set_size(s_keyboard, 480, 200);
     lv_obj_align(s_keyboard, LV_ALIGN_BOTTOM_MID, 0, 0);
+    ui_style_keyboard(s_keyboard);
     lv_obj_set_hidden(s_keyboard, true);
     lv_obj_add_event_cb(s_keyboard, on_ready, LV_EVENT_READY, NULL);
+    lv_obj_add_event_cb(s_keyboard, on_ready, LV_EVENT_CANCEL, NULL);
 }
 
 void scr_camera_reg(void)

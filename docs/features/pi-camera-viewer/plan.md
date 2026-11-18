@@ -70,6 +70,7 @@ object store and JSON storage, host simulator/CMake tests.
 | CAM-T-04 | Add camera through Home setup/viewer UI and sleep lifecycle. | UI, simulator | `test_camera_ui` | Implemented; simulator skipped | CAM-T-01, CAM-T-02, CAM-T-03 |
 | CAM-T-05 | Connect the ESP target HTTP/JPEG worker and verify simulator + hardware. | camera/board build files | all simulator tests; hardware check | Firmware built; hardware pending | CAM-T-02, CAM-T-04 |
 | CAM-T-06 | Fill the camera panel with native-size cover output and eliminate unchanged-frame copies. | camera decoder/client; camera UI | focused host seam; firmware build; hardware check | Implemented; build passed; hardware pending | CAM-T-05 |
+| CAM-T-07 | Theme camera setup keyboard and Test/Save action row. | Figma; UI theme; camera setup; `test_camera_ui` | `test_camera_ui` | Completed | CAM-T-04 |
 
 ### CAM-T-01: Camera backend object and persistence
 
@@ -289,6 +290,31 @@ object store and JSON storage, host simulator/CMake tests.
       is covered without stretching, motion is more current than the prior
       build, and navigation remains responsive.
 
+### CAM-T-07: Themed camera keyboard and Test/Save row
+
+**Status:** Completed
+
+**Depends on:** CAM-T-04
+
+**Files:**
+
+- Modify: `figma/src/App.tsx`
+- Modify: `figma/src/index.css`
+- Modify: `components/ui/src/ui_theme.h`
+- Modify: `components/ui/src/ui_theme.c`
+- Modify: `components/ui/src/scr_camera.c`
+- Modify: `components/ui/src/scr_settings.c`
+- Create: `sim/test_camera_ui.c`
+- Modify: `sim/CMakeLists.txt`
+- Modify: `sim/run.ps1`
+- Test: `sim/test_camera_ui.c`
+
+- [x] **Step 1: Write the failing test** — `test_camera_ui` asserts Test sits left of Save, Save is lime, Test is outline, feedback is above the row, and Ready hides the themed keyboard while restoring actions.
+- [x] **Step 2: Run it (expect FAIL)** — `./sim/run.ps1 -Test`. Failed: `Test sits to the left of Save`.
+- [x] **Step 3: Implement shared keyboard/button styles and camera setup layout.**
+- [x] **Step 4: Run it (expect PASS)** — `./sim/run.ps1 -Test`.
+      Expected: `[PASS] Camera setup uses themed keyboard and Test/Save row` plus the rest of the simulator suite.
+
 ## Completed milestones
 
 - The flat camera design was approved in the local Figma preview and remains
@@ -360,3 +386,12 @@ physical MotionEye stream are the available verification paths for CAM-T-06.
 | 2026-11-16 | CAM-001 | Initial implementation plan. | Approved spec/design. | `spec.md`, `design.md` |
 | 2026-11-16 | CAM-001-NAV-01 | Revised UI work to flat Home camera tiles. | User-approved navigation revision. | `spec.md` |
 | 2026-11-17 | CAM-001-COVER-01 | Planned native 432x300 cover rendering and revision-aware display. | User-approved local Figma preview. | `spec.md`, `design.md` |
+| 2026-11-18 | CAM-001-THEME-01 | Implemented themed camera keyboard and Test/Save row. | Approved visual requirements. | `spec.md`, `design.md` |
+| 2026-11-18 | CAM-001-THEME-01 | Applied the Wi-Fi `ui_style_keyboard` map and 200px height to camera setup. | User approved the local Figma keyboard. | `scr_camera.c`, `test_camera_ui.c` |
+| 2026-11-18 | CAM-001-THEME-01 | Styled camera setup fields to the Figma/Wi-Fi textarea treatment. | Firmware used default LVGL inputs. | `ui_theme.c`, `scr_camera.c` |
+| 2026-11-18 | CAM-001-THEME-01 | Grouped each label with its box, added 6/11px gaps, and made the caret light ink. | Labels were flush against boxes and the light-theme caret was invisible on the dark card. | `scr_camera.c`, `ui_theme.c` |
+| 2026-11-18 | CAM-001-THEME-01 | Scoped the caret style to the focused field and cleared the keyboard target on Ready. | The unconditional caret style drew it in every box. | `ui_theme.c`, `scr_camera.c` |
+| 2026-11-18 | CAM-001-THEME-01 | Moved the Wi-Fi password field onto `ui_style_textarea` for the same field and caret treatment. | Shared style rule in `AGENTS.md`. | `scr_settings.c`, `test_focus_layout.c` |
+| 2026-11-18 | CAM-001-DEL-01 | Closing the remove-camera dialog with `lv_msgbox_close_async`; regression test covers remove leaving no overlay. | `lv_msgbox_create(NULL)` adds a top-layer backdrop that `lv_obj_delete_async(box)` left behind, blocking all touches. | `scr_home.c`, `test_camera_ui.c` |
+| 2026-11-18 | CAM-001-DEL-02 | Replaced the stock msgbox with a DeskDECK-themed scrim, card, and outline/lime action pair, designed in `figma/` first. | The default msgbox ignored the product design language. | `figma/src/App.tsx`, `figma/src/index.css`, `scr_home.c`, `test_camera_ui.c` |
+| 2026-11-18 | CAM-001-DEL-02 | Dialog action row now grows with `LV_SIZE_CONTENT` instead of a fixed 44px height. | The fixed row plus 9px top padding clipped the 44px Cancel/Remove buttons at the card bottom. | `scr_home.c`, `test_camera_ui.c` |

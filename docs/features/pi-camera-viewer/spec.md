@@ -71,13 +71,14 @@ retries while active; a failed test may be saved only with explicit confirmation
 | CAM-REQ-01 | The backend shall support a persistent `camera` object type whose instances share the existing global object capacity. | approved |
 | CAM-REQ-02 | A camera object shall store its display name, HTTP host/IP, port, MJPEG path, and optional HTTP Basic-auth credentials across restart. | approved |
 | CAM-REQ-03 | DeskDECK shall offer Camera through Home's Add-button flow; each saved camera object shall create one named, removable Home launcher tile, and no camera tile shall exist before a camera object is added. | approved |
-| CAM-REQ-04 | The on-device setup flow shall collect and validate every required camera field, prefill new cameras with host `10.10.30.104`, port `8081`, and path `/`, mask passwords by default, never expose credentials in ordinary status or error text, and use the established dark/lime DeskDECK keyboard theme. Save camera shall be the lime primary action. | approved |
+| CAM-REQ-04 | The on-device setup flow shall collect and validate every required camera field, prefill new cameras with host `10.10.30.104`, port `8081`, and path `/`, mask passwords by default, never expose credentials in ordinary status or error text, and render every field and the on-screen keyboard with the shared DeskDECK field and keyboard treatment also used by the Wi-Fi password field, so camera setup and Wi-Fi password share one field style, one keyboard style, and a caret that appears only in the focused field. Save camera shall be the lime primary action. | approved |
 | CAM-REQ-05 | Test connection shall require a successful HTTP response, multipart-MJPEG content type, and one decodable JPEG before reporting success. It shall appear as a secondary outline action beside Save camera, with its feedback immediately above the action row. | approved |
 | CAM-REQ-06 | The viewer shall play the selected object's local `http://` multipart-MJPEG stream, preserve aspect ratio while center-cropping frames to cover the full 432x300 preview, and show connection state. | approved |
 | CAM-REQ-07 | Only one camera stream may be active; opening, leaving, or deleting a camera tile shall stop and release the prior stream. | approved |
 | CAM-REQ-08 | Network and JPEG work shall not block LVGL; the viewer shall retain only the newest completed frame and shall not copy or redraw an unchanged revision. | approved |
 | CAM-REQ-09 | The viewer shall reconnect after stream/Wi-Fi interruption while active and inhibit display sleep during an active viewing session. | approved |
 | CAM-REQ-10 | Camera configuration and credentials shall remain device-local and shall not be published to the MQTT hub outbox. | approved |
+| CAM-REQ-11 | Removing a camera from the Home launcher shall first ask for confirmation in the themed DeskDECK dialog: a full-screen dimming scrim behind a centered card holding a lime camera icon, a title, muted body text, and a two-column footer with a Cancel outline action and a lime Remove primary action. It shall not use a stock LVGL message box, and cancelling, confirming, or dismissing it shall leave no overlay behind that blocks or greys the Home screen. | approved |
 
 ## Acceptance criteria
 
@@ -89,9 +90,13 @@ retries while active; a failed test may be saved only with explicit confirmation
    stream starts.
 5. Relevant simulator tests pass; Pi/MotionEye interoperability is reported
    separately from simulator results.
-6. Camera setup uses the established DeskDECK keyboard theme; Test connection
-   and Save camera form a side-by-side secondary/primary action row with
-   readable test feedback above it.
+6. Camera setup reuses the DeskDECK field and keyboard treatment shared with the
+   Wi-Fi password field: same field style, same keyboard style, and a caret only
+   in the focused field. Test connection and Save camera form a side-by-side
+   secondary/primary action row with readable test feedback above it.
+7. Removing a camera asks for confirmation in the themed dark/lime dialog with
+   Cancel and a lime Remove, and the Home screen remains fully usable after
+   cancelling or removing.
 
 ## History
 
@@ -102,3 +107,4 @@ retries while active; a failed test may be saved only with explicit confirmation
 | 2026-11-17 | CAM-001-DEFAULT-01 | Prefilled the known local MotionEye endpoint in Add Camera. | Avoid retyping the same camera connection values. | User conversation |
 | 2026-11-17 | CAM-001-COVER-01 | Changed the live preview to centered cover and reduced redundant frame work. | Fill the camera panel and improve playback smoothness for a 640x480 MotionEye stream. | User-approved local Figma preview |
 | 2026-11-18 | CAM-001-THEME-01 | Drafted themed camera keyboard and secondary/primary Test/Save action hierarchy. | Align camera setup with the current DeskDECK visual language. | Approved proposal |
+| 2026-11-18 | CAM-001-THEME-02 | Unified camera and Wi-Fi fields/keyboard/caret on shared helpers and replaced the stock remove-camera message box with the themed confirmation dialog. | Keep every product control on the shared design language and stop the stock dialog backdrop from greying and blocking Home. | User-approved local Figma preview |

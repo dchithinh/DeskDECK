@@ -603,36 +603,12 @@ static void on_kb_cancel(lv_event_t *e)
     hide_wifi_keyboard();
 }
 
-static void style_wifi_keyboard(lv_obj_t *kb)
-{
-    lv_obj_set_style_bg_color(kb, ui_col(COL_BG), 0);
-    lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(kb, 1, 0);
-    lv_obj_set_style_border_side(kb, LV_BORDER_SIDE_TOP, 0);
-    lv_obj_set_style_border_color(kb, ui_col(COL_LINE), 0);
-    lv_obj_set_style_pad_all(kb, 6, 0);
-    lv_obj_set_style_pad_gap(kb, 5, 0);
-    /* Montserrat carries the LV_SYMBOL_* glyphs (backspace, OK, ...) used by the key map. */
-    lv_obj_set_style_text_font(kb, &lv_font_montserrat_16, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(kb, ui_col(COL_INK), LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(kb, ui_col(COL_CARD), LV_PART_ITEMS);
-    lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, LV_PART_ITEMS);
-    lv_obj_set_style_border_width(kb, 1, LV_PART_ITEMS);
-    lv_obj_set_style_border_color(kb, ui_col(COL_LINE), LV_PART_ITEMS);
-    lv_obj_set_style_radius(kb, 9, LV_PART_ITEMS);
-    lv_obj_set_style_shadow_width(kb, 0, LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(kb, ui_col(0x2A3318), LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_text_color(kb, ui_col(COL_LIME), LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(kb, ui_col(COL_LIME), LV_PART_ITEMS | LV_STATE_PRESSED);
-    lv_obj_set_style_text_color(kb, ui_col(COL_LIME_INK), LV_PART_ITEMS | LV_STATE_PRESSED);
-}
-
 static void make_wifi_keyboard(void)
 {
     s_wifi_kb = lv_keyboard_create(lv_layer_top());
     lv_obj_set_size(s_wifi_kb, 480, 200);
     lv_obj_align(s_wifi_kb, LV_ALIGN_BOTTOM_MID, 0, 0);
-    style_wifi_keyboard(s_wifi_kb);
+    ui_style_keyboard(s_wifi_kb);
     lv_obj_add_event_cb(s_wifi_kb, on_kb_ready, LV_EVENT_READY, NULL);
     lv_obj_add_event_cb(s_wifi_kb, on_kb_cancel, LV_EVENT_CANCEL, NULL);
     lv_obj_set_hidden(s_wifi_kb, true);
@@ -718,19 +694,11 @@ static void make_wifi_form(lv_obj_t *col)
 
     s_wifi_pass_ta = lv_textarea_create(col);
     lv_obj_set_width(s_wifi_pass_ta, lv_pct(100));
-    lv_obj_set_height(s_wifi_pass_ta, 43);
     lv_textarea_set_one_line(s_wifi_pass_ta, true);
     lv_textarea_set_password_mode(s_wifi_pass_ta, true);
     lv_textarea_set_placeholder_text(s_wifi_pass_ta, "Enter network password");
     lv_textarea_set_password_bullet(s_wifi_pass_ta, "•");
-    lv_obj_set_style_bg_color(s_wifi_pass_ta, ui_col(COL_CARD), 0);
-    lv_obj_set_style_bg_opa(s_wifi_pass_ta, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(s_wifi_pass_ta, 1, 0);
-    lv_obj_set_style_border_color(s_wifi_pass_ta, ui_col(COL_LINE), 0);
-    lv_obj_set_style_radius(s_wifi_pass_ta, 14, 0);
-    lv_obj_set_style_text_font(s_wifi_pass_ta, &ui_font_dm_14, 0);
-    lv_obj_set_style_text_color(s_wifi_pass_ta, ui_col(COL_INK), 0);
-    lv_obj_set_style_text_color(s_wifi_pass_ta, ui_col(COL_MUTED), LV_PART_TEXTAREA_PLACEHOLDER);
+    ui_style_textarea(s_wifi_pass_ta);
     lv_obj_add_event_cb(s_wifi_pass_ta, on_pass_changed, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(s_wifi_pass_ta, on_pass_click, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(s_wifi_pass_ta, on_pass_click, LV_EVENT_FOCUSED, NULL);

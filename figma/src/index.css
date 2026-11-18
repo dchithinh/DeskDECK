@@ -1675,6 +1675,7 @@ input[type="range"]::-webkit-slider-thumb {
   color: var(--ink);
   background: var(--card);
   font-size: 12px;
+  caret-color: var(--lime);
 }
 .wifi-form input:focus {
   border-color: rgba(214, 246, 111, 0.55);
@@ -1694,6 +1695,91 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .primary-setting-button:disabled {
   opacity: 0.35;
+}
+.secondary-setting-button {
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  background: var(--card);
+  font-size: 12px;
+  font-weight: 700;
+}
+.camera-setup-screen {
+  display: flex;
+  flex-direction: column;
+}
+.camera-setup-fields {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  margin-bottom: 0;
+}
+.camera-setup-footer {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+.camera-setup-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.camera-test-feedback {
+  min-height: 14px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.desk-keyboard {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  height: 200px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: #1c1e1a;
+  border-top: 1px solid var(--line);
+}
+.desk-keyboard-row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 5px;
+}
+.desk-keyboard-row > button {
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--card);
+  font-size: 16px;
+  font-weight: 600;
+  font-family: "Montserrat", "DM Sans", sans-serif;
+}
+.desk-keyboard-row > button.desk-keyboard-special {
+  background: #2a3318;
+  color: var(--lime);
+}
+.wifi-typing .wifi-current,
+.wifi-typing .section-label,
+.wifi-typing .wifi-select {
+  display: none;
+}
+.wifi-typing #wifi-password {
+  border-color: var(--lime);
 }
 .sleep-hero {
   min-height: 91px;
@@ -2250,6 +2336,59 @@ input[type="range"]::-webkit-slider-thumb {
   background: var(--lime);
   font-size: 11px;
   font-weight: 800;
+}
+
+.confirm-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(17, 18, 15, 0.72);
+  backdrop-filter: blur(2px);
+}
+.confirm-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 18px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: var(--card);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.45);
+}
+.confirm-icon {
+  width: 46px;
+  height: 46px;
+  margin-bottom: 11px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  color: var(--lime);
+  background: rgba(214, 246, 111, 0.09);
+}
+.confirm-card b {
+  font:
+    600 16px "Space Grotesk",
+    sans-serif;
+  color: var(--ink);
+}
+.confirm-card small {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.confirm-actions {
+  width: 100%;
+  margin-top: 15px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
 @media (max-height: 479px) {

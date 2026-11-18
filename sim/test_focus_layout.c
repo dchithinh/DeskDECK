@@ -129,6 +129,22 @@ static void require_true(int condition, const char *message)
     }
 }
 
+static lv_obj_t *find_class(lv_obj_t *obj, const lv_obj_class_t *cls)
+{
+    uint32_t i;
+
+    if (lv_obj_get_class(obj) == cls) {
+        return obj;
+    }
+    for (i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *found = find_class(lv_obj_get_child(obj, i), cls);
+        if (found != NULL) {
+            return found;
+        }
+    }
+    return NULL;
+}
+
 static void assert_text_column_inside_row(lv_obj_t *scope, const char *text)
 {
     lv_obj_t *label = find_label(scope, text);
@@ -418,6 +434,28 @@ int main(void)
     require_true(settings_after_release.attr.settings.display.backlight_pct == 64,
                  "brightness release commits the selected value");
     require_true(hw_backlight_get() == 64, "brightness release writes the panel backlight");
+
+    ui_sm_post(EVENT_OPEN_WIFI);
+    pump();
+    settle_screen();
+    require_true(ui_sm_state() == STATE_WIFI, "Wi-Fi screen opens");
+    {
+        lv_obj_t *pass = find_class(lv_screen_active(), &lv_textarea_class);
+
+        require_true(pass != NULL, "Wi-Fi password field is present");
+        require_true(lv_obj_get_height(pass) == 43, "Wi-Fi field height matches Figma");
+        require_true(lv_obj_get_style_radius(pass, 0) == 14,
+                "Wi-Fi field uses the Figma 14px radius");
+        require_true(lv_obj_get_style_border_width(pass, LV_PART_CURSOR) == 0,
+                "unfocused Wi-Fi field draws no caret");
+        lv_obj_add_state(pass, LV_STATE_FOCUSED);
+        require_true(lv_obj_get_style_border_width(pass, LV_PART_CURSOR) >= 2,
+                "focused Wi-Fi field draws a thick caret");
+        require_true(lv_color_eq(lv_obj_get_style_border_color(pass, LV_PART_CURSOR),
+                        ui_col(COL_INK)),
+                "Wi-Fi field caret contrasts with the field fill");
+        lv_obj_remove_state(pass, LV_STATE_FOCUSED);
+    }
 
     puts("[PASS] Focus Today, Week, and Settings layouts are reachable");
     return 0;

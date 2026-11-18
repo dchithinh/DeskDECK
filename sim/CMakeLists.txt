@@ -242,6 +242,10 @@ add_executable(test_focus_layout
     test_focus_layout.c
     ${DESKDECK_SIM_SOURCES}
 )
+add_executable(test_camera_ui
+    test_camera_ui.c
+    ${DESKDECK_SIM_SOURCES}
+)
 add_executable(test_display_sleep
     test_display_sleep.c
     ${DESKDECK_SIM_SOURCES}
@@ -274,7 +278,24 @@ target_compile_definitions(test_focus_layout PRIVATE
     SDL_MAIN_HANDLED=1
 )
 target_link_libraries(test_focus_layout PRIVATE lvgl::lvgl)
+target_include_directories(test_camera_ui PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/camera/include
+    ${DESKDECK_ROOT}/components/ui/include
+    ${DESKDECK_ROOT}/components/ui/src
+)
+target_compile_definitions(test_camera_ui PRIVATE
+    UI_SIM=1
+    SDL_MAIN_HANDLED=1
+)
+target_compile_options(test_camera_ui PRIVATE -UNDEBUG)
+target_link_libraries(test_camera_ui PRIVATE lvgl::lvgl)
 if(MINGW)
     target_link_libraries(test_pipeline PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_display_sleep PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
+    target_link_libraries(test_camera_ui PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
 endif()

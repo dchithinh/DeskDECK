@@ -23,5 +23,9 @@ static inline lv_color_t ui_col(uint32_t hex)
 void ui_strip(lv_obj_t *obj);
 void ui_clickable(lv_obj_t *obj);
 void ui_style_card(lv_obj_t *obj);
+void ui_style_keyboard(lv_obj_t *kb);
+void ui_style_textarea(lv_obj_t *ta);
+void ui_style_primary_button(lv_obj_t *btn);
+void ui_style_outline_button(lv_obj_t *btn);
 
 #endif

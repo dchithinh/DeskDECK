@@ -145,6 +145,108 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   );
 }
 
+type KeyboardMode = "lc" | "uc" | "spec";
+type KeyboardIcon = "bksp" | "enter" | "kb" | "left" | "right" | "ok" | "close";
+type KeyboardAction = "ok" | "uc" | "lc" | "spec";
+type KeyboardKey = {
+  label?: string;
+  icon?: KeyboardIcon;
+  w: number;
+  special?: boolean;
+  action?: KeyboardAction;
+};
+
+function KeyboardGlyph({ icon }: { icon: KeyboardIcon }) {
+  const paths: Record<KeyboardIcon, React.ReactNode> = {
+    bksp: <path d="M19 6H8l-6 6 6 6h11a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2Zm-3 9-4-4m0 4 4-4" />,
+    enter: <path d="M19 6v6H7m3-3-3 3 3 3" />,
+    kb: (
+      <>
+        <rect x="3" y="7" width="18" height="12" rx="2" />
+        <path d="M7 11h.01M11 11h.01M15 11h.01M7 15h10" />
+      </>
+    ),
+    left: <path d="m14 7-5 5 5 5" />,
+    right: <path d="m10 7 5 5-5 5" />,
+    ok: <path d="m5 12 4 4L19 6" />,
+    close: <path d="M7 7l10 10M17 7 7 17" />,
+  };
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths[icon]}
+    </svg>
+  );
+}
+
+const letter = (label: string, w = 4): KeyboardKey => ({ label, w });
+const specKey = (label: string, w: number, action?: KeyboardAction): KeyboardKey => ({
+  label,
+  w,
+  special: true,
+  action,
+});
+const iconKey = (icon: KeyboardIcon, w: number, action?: KeyboardAction): KeyboardKey => ({
+  icon,
+  w,
+  special: true,
+  action,
+});
+
+const keyboardMaps: Record<KeyboardMode, KeyboardKey[][]> = {
+  lc: [
+    [specKey("1#", 5, "spec"), ..."qwertyuiop".split("").map((key) => letter(key)), iconKey("bksp", 7)],
+    [specKey("ABC", 6, "uc"), ..."asdfghjkl".split("").map((key) => letter(key, 3)), iconKey("enter", 7)],
+    [specKey("_", 1), specKey("-", 1), ..."zxcvbnm".split("").map((key) => letter(key, 1)), specKey(".", 1), specKey(",", 1), specKey(":", 1)],
+    [iconKey("kb", 2, "ok"), iconKey("left", 2), letter(" ", 6), iconKey("right", 2), iconKey("ok", 2, "ok")],
+  ],
+  uc: [
+    [specKey("1#", 5, "spec"), ..."QWERTYUIOP".split("").map((key) => letter(key)), iconKey("bksp", 7)],
+    [specKey("abc", 6, "lc"), ..."ASDFGHJKL".split("").map((key) => letter(key, 3)), iconKey("enter", 7)],
+    [specKey("_", 1), specKey("-", 1), ..."ZXCVBNM".split("").map((key) => letter(key, 1)), specKey(".", 1), specKey(",", 1), specKey(":", 1)],
+    [iconKey("close", 2, "ok"), iconKey("left", 2), letter(" ", 6), iconKey("right", 2), iconKey("ok", 2, "ok")],
+  ],
+  spec: [
+    [..."1234567890".split("").map((key) => letter(key, 1)), iconKey("bksp", 2)],
+    [specKey("abc", 2, "lc"), ..."+&/*=%!?#<>".split("").map((key) => letter(key, 1))],
+    [..."\\@$(){}[];\"'".split("").map((key) => letter(key, 1))],
+    [iconKey("kb", 2, "ok"), iconKey("left", 2), letter(" ", 6), iconKey("right", 2), iconKey("ok", 2, "ok")],
+  ],
+};
+
+function DeskKeyboard({ onClose }: { onClose: () => void }) {
+  const [mode, setMode] = useState<KeyboardMode>("lc");
+
+  const onKey = (key: KeyboardKey) => {
+    if (key.action === "ok") {
+      onClose();
+      return;
+    }
+    if (key.action === "uc" || key.action === "lc" || key.action === "spec") {
+      setMode(key.action);
+    }
+  };
+
+  return (
+    <div className="desk-keyboard" aria-label="On-screen keyboard">
+      {keyboardMaps[mode].map((row, rowIndex) => (
+        <div className="desk-keyboard-row" key={rowIndex}>
+          {row.map((key, keyIndex) => (
+            <button
+              type="button"
+              key={`${rowIndex}-${keyIndex}`}
+              className={key.special ? "desk-keyboard-special" : undefined}
+              style={{ flex: key.w }}
+              onClick={() => onKey(key)}
+            >
+              {key.icon ? <KeyboardGlyph icon={key.icon} /> : key.label === " " ? "\u00a0" : key.label}
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const pad = (value: number) => String(value).padStart(2, "0");
 const wifiNetworks = [
   { name: "Desk Network", signal: "Strong" },
@@ -197,8 +299,10 @@ export default function App() {
   const [cameraName, setCameraName] = useState("Office camera");
   const [viewCameraName, setViewCameraName] = useState("Camera");
   const [cameraTestStatus, setCameraTestStatus] = useState("");
+  const [deskKeyboardOpen, setDeskKeyboardOpen] = useState(false);
   const [launcherOrder, setLauncherOrder] = useState(["focus", "music", "settings", "add"]);
   const [editMode, setEditMode] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [draggingAppId, setDraggingAppId] = useState<string | null>(null);
   const [dragPoint, setDragPoint] = useState<{ x: number; y: number } | null>(null);
   const carousel = useRef<HTMLDivElement>(null);
@@ -243,12 +347,14 @@ export default function App() {
     setScreen(next);
     setRunning(false);
     setFocusFullMode(false);
+    setDeskKeyboardOpen(false);
   };
 
   const goHome = () => {
     setScreen("home");
     setRunning(false);
     setFocusFullMode(false);
+    setDeskKeyboardOpen(false);
   };
 
   const registerFocusInteraction = () => {
@@ -660,14 +766,7 @@ export default function App() {
                           aria-label={`Delete ${item.label}`}
                           onPointerDown={(event) => event.stopPropagation()}
                           onClick={() => {
-                            setAddedButtons((buttons) =>
-                              buttons.filter(
-                                (button) =>
-                                  button.instanceId !==
-                                  ("instanceId" in item ? item.instanceId : -1),
-                              ),
-                            );
-                            setLauncherOrder((order) => order.filter((id) => id !== item.id));
+                            setPendingDeleteId("instanceId" in item ? item.instanceId : null);
                           }}
                         >
                           <Icon name="minus" size={16} />
@@ -694,25 +793,30 @@ export default function App() {
         )}
 
         {screen === "camera-setup" && (
-          <div className="screen detail-screen">
+          <div className="screen detail-screen camera-setup-screen">
             {titleBar("Add camera", "Camera setup")}
-            <div className="sub-settings">
-              <div className="wifi-form"><label>Camera name</label><input value={cameraName} onChange={(event) => setCameraName(event.target.value)} /></div>
-              <div className="wifi-form"><label>Pi IP or hostname</label><input defaultValue="10.10.30.104" /></div>
-              <div className="wifi-form"><label>Port</label><input defaultValue="8081" inputMode="numeric" /></div>
-              <div className="wifi-form"><label>MJPEG path</label><input defaultValue="/" /></div>
-              <div className="wifi-form"><label>Username (optional)</label><input placeholder="MotionEye username" /></div>
-              <div className="wifi-form"><label>Password (optional)</label><input placeholder="••••••••" type="password" /></div>
-              <button className="primary-setting-button" onClick={() => setCameraTestStatus("Connection test is available on the DeskDECK device")}>Test connection</button>
-              {cameraTestStatus && <small>{cameraTestStatus}</small>}
-              <button className="primary-setting-button" onClick={() => {
-                if (!cameraName.trim()) return;
-                const instanceId = nextAddedButtonId.current++;
-                setAddedButtons((buttons) => [...buttons, { instanceId, type: "camera", active: false, label: cameraName.trim() }]);
-                setLauncherOrder((order) => [...order.filter((id) => id !== "add"), `camera-${instanceId}`, "add"]);
-                goHome();
-              }}>Save camera</button>
+            <div className="sub-settings camera-setup-fields">
+              <div className="wifi-form"><label>Camera name</label><input value={cameraName} onChange={(event) => setCameraName(event.target.value)} onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
+              <div className="wifi-form"><label>Pi IP or hostname</label><input defaultValue="10.10.30.104" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
+              <div className="wifi-form"><label>Port</label><input defaultValue="8081" inputMode="numeric" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
+              <div className="wifi-form"><label>MJPEG path</label><input defaultValue="/" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
+              <div className="wifi-form"><label>Username (optional)</label><input placeholder="MotionEye username" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
+              <div className="wifi-form"><label>Password (optional)</label><input placeholder="••••••••" type="password" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
             </div>
+            <div className="camera-setup-footer">
+              {cameraTestStatus && <small className="camera-test-feedback">{cameraTestStatus}</small>}
+              <div className="camera-setup-actions">
+                <button className="secondary-setting-button" onClick={() => setCameraTestStatus("Connection test is available on the DeskDECK device")}>Test connection</button>
+                <button className="primary-setting-button" onClick={() => {
+                  if (!cameraName.trim()) return;
+                  const instanceId = nextAddedButtonId.current++;
+                  setAddedButtons((buttons) => [...buttons, { instanceId, type: "camera", active: false, label: cameraName.trim() }]);
+                  setLauncherOrder((order) => [...order.filter((id) => id !== "add"), `camera-${instanceId}`, "add"]);
+                  goHome();
+                }}>Save camera</button>
+              </div>
+            </div>
+            {deskKeyboardOpen && <DeskKeyboard onClose={() => setDeskKeyboardOpen(false)} />}
           </div>
         )}
 
@@ -1150,7 +1254,7 @@ export default function App() {
         )}
 
         {screen === "wifi-settings" && (
-          <div className="screen detail-screen">
+          <div className={`screen detail-screen${deskKeyboardOpen ? " wifi-typing" : ""}`}>
             {titleBar("Wi-Fi", "Connectivity", () => open("settings"))}
             <div className="sub-settings">
               <div className="wifi-current">
@@ -1198,17 +1302,23 @@ export default function App() {
                   value={wifiPassword}
                   placeholder="Enter network password"
                   onChange={(event) => setWifiPassword(event.target.value)}
+                  onFocus={() => setDeskKeyboardOpen(true)}
+                  onPointerDown={() => setDeskKeyboardOpen(true)}
                 />
               </div>
               <button
                 className="primary-setting-button"
-                onClick={() => setWifiConnected(true)}
+                onClick={() => {
+                  setDeskKeyboardOpen(false);
+                  setWifiConnected(true);
+                }}
                 disabled={!wifiPassword && !wifiConnected}
               >
                 <Icon name={wifiConnected ? "check" : "wifi"} size={20} />
                 {wifiConnected ? "Connected" : "Connect"}
               </button>
             </div>
+            {deskKeyboardOpen && <DeskKeyboard onClose={() => setDeskKeyboardOpen(false)} />}
           </div>
         )}
 
@@ -1392,6 +1502,35 @@ export default function App() {
                 <Icon name="check" size={18} />
                 OK
               </button>
+            </div>
+          </div>
+        )}
+        {pendingDeleteId !== null && (
+          <div className="confirm-scrim" role="dialog" aria-modal="true" aria-label="Remove camera?">
+            <div className="confirm-card">
+              <span className="confirm-icon">
+                <Icon name="camera" size={22} />
+              </span>
+              <b>Remove camera?</b>
+              <small>This removes its saved connection settings.</small>
+              <div className="confirm-actions">
+                <button className="secondary-setting-button" onClick={() => setPendingDeleteId(null)}>
+                  Cancel
+                </button>
+                <button
+                  className="primary-setting-button"
+                  onClick={() => {
+                    const instanceId = pendingDeleteId;
+                    setAddedButtons((buttons) =>
+                      buttons.filter((button) => button.instanceId !== instanceId),
+                    );
+                    setLauncherOrder((order) => order.filter((id) => id !== `camera-${instanceId}`));
+                    setPendingDeleteId(null);
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
             </div>
           </div>
         )}

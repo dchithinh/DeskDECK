@@ -311,6 +311,120 @@ static void on_done_click(lv_event_t *e)
     rebuild_launcher();
 }
 
+static void close_camera_dialog(lv_obj_t *dialog)
+{
+    if (dialog != NULL) {
+        lv_obj_delete_async(dialog);
+    }
+}
+
+/* Tapping the dimmed background dismisses the dialog; the card is clickable so taps
+   on its empty areas are absorbed instead of reaching the scrim. */
+static void on_camera_scrim_click(lv_event_t *e)
+{
+    close_camera_dialog(lv_event_get_target(e));
+}
+
+static void on_camera_dialog_cancel(lv_event_t *e)
+{
+    lv_obj_t *button = lv_event_get_target(e);
+    lv_obj_t *actions = lv_obj_get_parent(button);
+    lv_obj_t *card = lv_obj_get_parent(actions);
+    lv_obj_t *scrim = lv_obj_get_parent(card);
+
+    lv_event_stop_bubbling(e);
+    close_camera_dialog(scrim);
+}
+
+static lv_obj_t *build_camera_dialog(deck_id_t id)
+{
+    lv_obj_t *scrim;
+    lv_obj_t *card;
+    lv_obj_t *ico_box;
+    lv_obj_t *actions;
+    lv_obj_t *cancel;
+    lv_obj_t *remove;
+
+    scrim = lv_obj_create(lv_layer_top());
+    ui_strip(scrim);
+    ui_clickable(scrim);
+    lv_obj_set_size(scrim, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(scrim, ui_col(0x11120F), 0);
+    lv_obj_set_style_bg_opa(scrim, (lv_opa_t)184, 0);
+    lv_obj_add_event_cb(scrim, on_camera_scrim_click, LV_EVENT_CLICKED, NULL);
+
+    card = lv_obj_create(scrim);
+    ui_strip(card);
+    lv_obj_set_width(card, lv_pct(100));
+    lv_obj_set_height(card, LV_SIZE_CONTENT);
+    lv_obj_set_style_max_width(card, 340, 0);
+    lv_obj_set_style_pad_all(card, 16, 0);
+    lv_obj_set_style_pad_top(card, 18, 0);
+    lv_obj_set_style_pad_gap(card, 6, 0);
+    lv_obj_set_style_bg_color(card, ui_col(COL_CARD), 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(card, 1, 0);
+    lv_obj_set_style_border_color(card, ui_col(COL_LINE), 0);
+    lv_obj_set_style_radius(card, 22, 0);
+    lv_obj_set_style_shadow_width(card, 24, 0);
+    lv_obj_set_style_shadow_color(card, ui_col(0x000000), 0);
+    lv_obj_set_style_shadow_opa(card, (lv_opa_t)110, 0);
+    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+            LV_FLEX_ALIGN_CENTER);
+    lv_obj_center(card);
+    ui_clickable(card);
+    ico_box = lv_obj_create(card);
+    ui_strip(ico_box);
+    lv_obj_set_size(ico_box, 46, 46);
+    lv_obj_set_style_radius(ico_box, 15, 0);
+    lv_obj_set_style_bg_color(ico_box, ui_col(COL_ICON_BG), 0);
+    lv_obj_set_style_bg_opa(ico_box, LV_OPA_COVER, 0);
+    ui_icon(ico_box, &ui_ico_camera, 22, COL_LIME);
+    lv_obj_center(lv_obj_get_child(ico_box, 0));
+
+    ui_label(card, "Remove camera?", &ui_font_sg_16, COL_INK);    {
+        lv_obj_t *body = ui_label(card, "This removes its saved connection settings.",
+                                  &ui_font_dm_11, COL_MUTED);
+
+        lv_obj_set_width(body, lv_pct(100));
+        lv_obj_set_style_text_align(body, LV_TEXT_ALIGN_CENTER, 0);
+    }
+
+    actions = lv_obj_create(card);
+    ui_strip(actions);
+    lv_obj_set_width(actions, lv_pct(100));
+    /* Grow to the button height: a fixed 44px box plus 9px top padding would clip the
+       44px buttons by 5px at draw time. */
+    lv_obj_set_height(actions, LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_top(actions, 9, 0);
+    lv_obj_set_style_pad_bottom(actions, 0, 0);
+    lv_obj_set_flex_flow(actions, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(actions, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+            LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(actions, 8, 0);
+
+    cancel = lv_button_create(actions);
+    ui_strip(cancel);
+    ui_clickable(cancel);
+    lv_obj_set_flex_grow(cancel, 1);
+    lv_obj_set_height(cancel, 44);
+    ui_style_outline_button(cancel);
+    lv_obj_center(ui_label(cancel, "Cancel", &ui_font_sg_16, COL_INK));
+    lv_obj_add_event_cb(cancel, on_camera_dialog_cancel, LV_EVENT_CLICKED, NULL);
+
+    remove = lv_button_create(actions);
+    ui_strip(remove);
+    ui_clickable(remove);
+    lv_obj_set_flex_grow(remove, 1);
+    lv_obj_set_height(remove, 44);
+    ui_style_primary_button(remove);
+    lv_obj_center(ui_label(remove, "Remove", &ui_font_sg_16, COL_LIME_INK));
+    lv_obj_add_event_cb(remove, on_confirm_camera_delete, LV_EVENT_CLICKED,
+                        (void *)(uintptr_t)id);
+    return scrim;
+}
+
 static void on_delete_badge(lv_event_t *e)
 {
     deck_id_t id = (deck_id_t)(uintptr_t)lv_event_get_user_data(e);
@@ -319,14 +433,7 @@ static void on_delete_badge(lv_event_t *e)
 
     lv_event_stop_bubbling(e);
     if (deck_get_obj(id, &object) && object.type == DECK_TYPE_CAMERA) {
-        lv_obj_t *box = lv_msgbox_create(NULL);
-        lv_obj_t *button;
-        lv_msgbox_add_title(box, "Remove camera?");
-        lv_msgbox_add_text(box, "This removes its saved connection settings.");
-        button = lv_msgbox_add_footer_button(box, "Remove");
-        lv_obj_add_event_cb(button, on_confirm_camera_delete, LV_EVENT_CLICKED,
-                            (void *)(uintptr_t)id);
-        lv_msgbox_add_close_button(box);
+        (void)build_camera_dialog(id);
         return;
     }
     (void)deck_set_pinned(id, false);
@@ -350,10 +457,13 @@ static void on_confirm_camera_delete(lv_event_t *e)
 {
     deck_id_t id = (deck_id_t)(uintptr_t)lv_event_get_user_data(e);
     lv_obj_t *button = lv_event_get_target(e);
-    lv_obj_t *box = lv_obj_get_parent(lv_obj_get_parent(button));
+    lv_obj_t *actions = lv_obj_get_parent(button);
+    lv_obj_t *card = lv_obj_get_parent(actions);
+    lv_obj_t *scrim = lv_obj_get_parent(card);
+
     (void)deck_delete(id);
     deck_sync_notify();
-    lv_obj_delete_async(box);
+    close_camera_dialog(scrim);
     s_items_init = false;
     rebuild_launcher();
 }
