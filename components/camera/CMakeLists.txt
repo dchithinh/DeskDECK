@@ -1,0 +1,2 @@
+idf_component_register(SRCS "src/camera_stream.c" "src/camera_client.c"
+    INCLUDE_DIRS "include" REQUIRES deck PRIV_REQUIRES esp_http_client freertos heap lvgl)

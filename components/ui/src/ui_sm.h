@@ -15,6 +15,8 @@ typedef enum {
     STATE_SLEEP_TIMEOUT,
     STATE_INFO,
     STATE_ADD,
+    STATE_CAMERA,
+    STATE_CAMERA_SETUP,
     STATE_COUNT,
     STATE_NONE = 0xFF
 } sm_state_t;
@@ -32,6 +34,8 @@ typedef enum {
     EVENT_OPEN_SLEEP_TIMEOUT,
     EVENT_OPEN_INFO,
     EVENT_OPEN_ADD,
+    EVENT_OPEN_CAMERA,
+    EVENT_OPEN_CAMERA_SETUP,
     EVENT_TICK,
     EVENT_NONE
 } sm_event_t;

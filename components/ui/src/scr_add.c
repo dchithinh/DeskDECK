@@ -1,4 +1,5 @@
 #include "ui_scr.h"
+#include "scr_camera.h"
 
 #include "deck/deck.h"
 #include "ui_priv.h"
@@ -21,6 +22,7 @@ static const supported_btn_t s_buttons[] = {
     { "Weather", "View current conditions",  &ui_ico_sun,         DECK_TYPE_WEATHER },
     { "Radio",   "Open your desk radio",     &ui_ico_play,        DECK_TYPE_PLAYER },
     { "Scenes",  "Run room automations",     &ui_ico_spark,       DECK_TYPE_LIGHT },
+    { "Camera",  "View a Pi camera stream",  &ui_ico_camera,      DECK_TYPE_CAMERA },
 };
 
 #define BUTTONS_COUNT (sizeof(s_buttons) / sizeof(s_buttons[0]))
@@ -85,6 +87,11 @@ static void on_confirm_ok(lv_event_t *e)
         return;
     }
     b = &s_buttons[s_selected_idx];
+    if (b->type == DECK_TYPE_CAMERA) {
+        scr_camera_begin_add();
+        ui_sm_post(EVENT_OPEN_CAMERA_SETUP);
+        return;
+    }
     format_button_name(name, sizeof(name), b);
     (void)deck_create_ext(b->type, name, "Office", true);
     deck_sync_notify();

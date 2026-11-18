@@ -12,6 +12,7 @@ const ICONS = {
     arrow: `<path d="M5 12h14"/><path d="m15 8 4 4-4 4"/>`,
     back: `<path d="m15 18-6-6 6-6"/>`,
     bulb: `<path d="M9 18h6"/><path d="M10 22h4"/><path d="M8.5 14.5A6 6 0 1 1 15.5 14.5C14.6 15.2 14 16.1 14 17h-4c0-.9-.6-1.8-1.5-2.5Z"/>`,
+    camera: `<path d="M4 8h4l2-2h4l2 2h4v11H4Z"/><circle cx="12" cy="13.5" r="3.5"/>`,
     check: `<path d="m5 12 4 4L19 6"/>`,
     chevron: `<path d="m9 18 6-6-6-6"/>`,
     clock: `<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>`,

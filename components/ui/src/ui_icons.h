@@ -10,6 +10,7 @@ extern "C" {
 extern const lv_image_dsc_t ui_ico_arrow;
 extern const lv_image_dsc_t ui_ico_back;
 extern const lv_image_dsc_t ui_ico_bulb;
+extern const lv_image_dsc_t ui_ico_camera;
 extern const lv_image_dsc_t ui_ico_check;
 extern const lv_image_dsc_t ui_ico_chevron;
 extern const lv_image_dsc_t ui_ico_clock;

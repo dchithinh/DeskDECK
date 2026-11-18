@@ -145,6 +145,15 @@ static int ser_weather_attr(char *b, size_t c, const deck_weather_attr_t *a)
     return snprintf(b, c, "\"temp_c\": %d", a->temp_c);
 }
 
+static int ser_camera_attr(char *b, size_t c, const deck_camera_attr_t *a)
+{
+    return snprintf(b, c,
+                    "\"host\":\"%s\",\"port\":%u,\"path\":\"%s\","
+                    "\"username\":\"%s\",\"password\":\"%s\"",
+                    a->config.host, (unsigned)a->config.port, a->config.path,
+                    a->config.username, a->config.password);
+}
+
 static int ser_obj_attr(char *b, size_t c, const deck_obj_t *o)
 {
     switch (o->type) {
@@ -154,6 +163,7 @@ static int ser_obj_attr(char *b, size_t c, const deck_obj_t *o)
     case DECK_TYPE_PLAYER:  return ser_player_attr(b, c, &o->attr.player);
     case DECK_TYPE_FOCUS:   return ser_focus_attr(b, c, &o->attr.focus);
     case DECK_TYPE_WEATHER: return ser_weather_attr(b, c, &o->attr.weather);
+    case DECK_TYPE_CAMERA:  return ser_camera_attr(b, c, &o->attr.camera);
     default:                return snprintf(b, c, "\"empty\": true");
     }
 }
@@ -352,6 +362,19 @@ static void parse_weather_attr(const char *json, const char *lim, deck_weather_a
     if (read_int_lim(json, lim, "temp_c", &ival)) a->temp_c = ival;
 }
 
+static void parse_camera_attr(const char *json, const char *lim, deck_camera_attr_t *a)
+{
+    int port;
+
+    (void)read_str_lim(json, lim, "host", a->config.host, sizeof(a->config.host));
+    (void)read_str_lim(json, lim, "path", a->config.path, sizeof(a->config.path));
+    (void)read_str_lim(json, lim, "username", a->config.username, sizeof(a->config.username));
+    (void)read_str_lim(json, lim, "password", a->config.password, sizeof(a->config.password));
+    if (read_int_lim(json, lim, "port", &port) && port > 0 && port <= 65535) {
+        a->config.port = (uint16_t)port;
+    }
+}
+
 static void parse_obj_attr(const char *json, const char *lim, deck_obj_t *o)
 {
     const char *attr_pos = find_key_val(json, lim, "attr");
@@ -364,6 +387,7 @@ static void parse_obj_attr(const char *json, const char *lim, deck_obj_t *o)
     case DECK_TYPE_PLAYER:  parse_player_attr(attr_pos, lim, &o->attr.player); break;
     case DECK_TYPE_FOCUS:   parse_focus_attr(attr_pos, lim, &o->attr.focus); break;
     case DECK_TYPE_WEATHER: parse_weather_attr(attr_pos, lim, &o->attr.weather); break;
+    case DECK_TYPE_CAMERA:  parse_camera_attr(attr_pos, lim, &o->attr.camera); break;
     default: break;
     }
 }

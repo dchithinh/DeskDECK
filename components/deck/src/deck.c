@@ -87,6 +87,7 @@ static bool type_known(deck_type_t type)
     case DECK_TYPE_FOCUS:
     case DECK_TYPE_WEATHER:
     case DECK_TYPE_SETTINGS:
+    case DECK_TYPE_CAMERA:
         return true;
     default:
         return false;
@@ -775,6 +776,7 @@ const char *deck_type_to_str(deck_type_t type)
     case DECK_TYPE_FOCUS:    return "focus";
     case DECK_TYPE_WEATHER:  return "weather";
     case DECK_TYPE_SETTINGS: return "settings";
+    case DECK_TYPE_CAMERA:   return "camera";
     default:                 return "none";
     }
 }
@@ -791,7 +793,80 @@ deck_type_t deck_type_from_str(const char *str)
     if (strcmp(str, "focus") == 0)    return DECK_TYPE_FOCUS;
     if (strcmp(str, "weather") == 0)  return DECK_TYPE_WEATHER;
     if (strcmp(str, "settings") == 0) return DECK_TYPE_SETTINGS;
+    if (strcmp(str, "camera") == 0)   return DECK_TYPE_CAMERA;
     return DECK_TYPE_NONE;
+}
+
+bool deck_camera_config_validate(const deck_camera_config_t *cfg)
+{
+    size_t i;
+    if (cfg == NULL || cfg->host[0] == '\0' || cfg->path[0] != '/' || cfg->port == 0 ||
+        !memchr(cfg->host, 0, sizeof(cfg->host)) ||
+        !memchr(cfg->path, 0, sizeof(cfg->path)) ||
+        !memchr(cfg->username, 0, sizeof(cfg->username)) ||
+        !memchr(cfg->password, 0, sizeof(cfg->password))) {
+        return false;
+    }
+    for (i = 0; cfg->host[i]; i++) {
+        char c = cfg->host[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '.' || c == '-')) return false;
+    }
+    for (i = 0; cfg->path[i]; i++) {
+        unsigned char c = (unsigned char)cfg->path[i];
+        if (c <= 32 || c >= 127 || c == '"' || c == '\\') return false;
+    }
+    for (i = 0; cfg->username[i]; i++) {
+        unsigned char c = (unsigned char)cfg->username[i];
+        if (c < 33 || c >= 127 || c == '"' || c == '\\') return false;
+    }
+    for (i = 0; cfg->password[i]; i++) {
+        unsigned char c = (unsigned char)cfg->password[i];
+        if (c < 33 || c >= 127 || c == '"' || c == '\\') return false;
+    }
+    return true;
+}
+
+bool deck_camera_set_config(deck_id_t id, const deck_camera_config_t *cfg)
+{
+    deck_obj_t *object;
+
+    if (!deck_camera_config_validate(cfg)) {
+        return false;
+    }
+    db_lock();
+    object = find_id(id);
+    if (object == NULL || object->type != DECK_TYPE_CAMERA) {
+        db_unlock();
+        return false;
+    }
+    object->attr.camera.config = *cfg;
+    object->seq++;
+    bump();
+    db_unlock();
+    deck_sync_notify();
+    return true;
+}
+
+bool deck_camera_set_name(deck_id_t id, const char *name)
+{
+    deck_obj_t *object;
+    size_t len;
+    if (!name || !(len = strlen(name)) || len >= DECK_NAME_LEN ||
+        strchr(name, '"') || strchr(name, '\\')) return false;
+    db_lock();
+    object = find_id(id);
+    if (!object || object->type != DECK_TYPE_CAMERA ||
+        (find_named(DECK_TYPE_CAMERA, name) && strcmp(object->name, name))) {
+        db_unlock();
+        return false;
+    }
+    copy_str(object->name, sizeof(object->name), name);
+    object->seq++;
+    bump();
+    db_unlock();
+    deck_sync_notify();
+    return true;
 }
 
 deck_id_t deck_find(deck_type_t type)
@@ -1072,7 +1147,7 @@ static void enqueue_user_job(deck_id_t id, deck_type_t type, deck_act_t act, con
     static uint32_t s_req_seq = 0;
     hub_job_t job;
 
-    if (type == DECK_TYPE_SETTINGS || type == DECK_TYPE_FOCUS) {
+    if (type == DECK_TYPE_SETTINGS || type == DECK_TYPE_FOCUS || type == DECK_TYPE_CAMERA) {
         return;
     }
     memset(&job, 0, sizeof(job));

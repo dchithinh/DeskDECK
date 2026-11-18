@@ -3,6 +3,7 @@
 #include "deck/deck.h"
 #include "ui_priv.h"
 #include "ui_theme.h"
+#include "scr_camera.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -48,6 +49,7 @@ static uint32_t s_last_page_scroll = 0;
 static void rebuild_launcher(void);
 static void poll_home(void);
 static void sync_launcher_items(void);
+static void on_confirm_camera_delete(lv_event_t *e);
 
 /* --------------------------------------------------------------------------
  * Wiggle Animation
@@ -313,8 +315,20 @@ static void on_delete_badge(lv_event_t *e)
 {
     deck_id_t id = (deck_id_t)(uintptr_t)lv_event_get_user_data(e);
     uint8_t i;
+    deck_obj_t object;
 
     lv_event_stop_bubbling(e);
+    if (deck_get_obj(id, &object) && object.type == DECK_TYPE_CAMERA) {
+        lv_obj_t *box = lv_msgbox_create(NULL);
+        lv_obj_t *button;
+        lv_msgbox_add_title(box, "Remove camera?");
+        lv_msgbox_add_text(box, "This removes its saved connection settings.");
+        button = lv_msgbox_add_footer_button(box, "Remove");
+        lv_obj_add_event_cb(button, on_confirm_camera_delete, LV_EVENT_CLICKED,
+                            (void *)(uintptr_t)id);
+        lv_msgbox_add_close_button(box);
+        return;
+    }
     (void)deck_set_pinned(id, false);
     deck_sync_notify();
 
@@ -329,6 +343,18 @@ static void on_delete_badge(lv_event_t *e)
             break;
         }
     }
+    rebuild_launcher();
+}
+
+static void on_confirm_camera_delete(lv_event_t *e)
+{
+    deck_id_t id = (deck_id_t)(uintptr_t)lv_event_get_user_data(e);
+    lv_obj_t *button = lv_event_get_target(e);
+    lv_obj_t *box = lv_obj_get_parent(lv_obj_get_parent(button));
+    (void)deck_delete(id);
+    deck_sync_notify();
+    lv_obj_delete_async(box);
+    s_items_init = false;
     rebuild_launcher();
 }
 
@@ -354,6 +380,7 @@ static void on_tile_click(lv_event_t *e)
         return;
     }
     if (item->event != EVENT_NONE) {
+        if (item->type == DECK_TYPE_CAMERA) scr_camera_select(item->id);
         ui_sm_post(item->event);
     }
 }
@@ -535,6 +562,10 @@ static void map_pinned_to_item(const deck_obj_t *o, launcher_item_t *item)
         item->ico = &ui_ico_focus;
         item->event = EVENT_OPEN_FOCUS;
         break;
+    case DECK_TYPE_CAMERA:
+        item->ico = &ui_ico_camera;
+        item->event = EVENT_OPEN_CAMERA;
+        break;
     default:
         item->ico = &ui_ico_spark;
         item->event = EVENT_OPEN_ROOM;
@@ -598,6 +629,9 @@ static void sync_launcher_items(void)
         for (i = 0; i < s_item_count; i++) {
             if (s_items[i].removable && s_items[i].id == pid) {
                 found = true;
+                if (s_items[i].type == DECK_TYPE_CAMERA) {
+                    snprintf(s_items[i].label, sizeof(s_items[i].label), "%s", pinned[p_idx].name);
+                }
                 if (s_items[i].type == DECK_TYPE_LIGHT) {
                     s_items[i].dot_on = pinned[p_idx].attr.light.on;
                 } else if (s_items[i].type == DECK_TYPE_FAN) {

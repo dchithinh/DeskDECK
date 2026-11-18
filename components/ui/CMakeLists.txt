@@ -28,7 +28,8 @@ idf_component_register(
         "src/scr_music.c"
         "src/scr_settings.c"
         "src/scr_add.c"
+        "src/scr_camera.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "src"
-    REQUIRES board hw deck lvgl
+    REQUIRES board hw deck camera lvgl
 )

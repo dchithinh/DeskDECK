@@ -38,6 +38,9 @@ string(REPLACE "#define LV_FONT_MONTSERRAT_28 0" "#define LV_FONT_MONTSERRAT_28 
 string(REPLACE "#define LV_FONT_MONTSERRAT_48 0" "#define LV_FONT_MONTSERRAT_48 1"
        LV_CONF "${LV_CONF}")
 string(REPLACE "#define LV_USE_SDL 0" "#define LV_USE_SDL 1" LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_USE_TJPGD 0" "#define LV_USE_TJPGD 1" LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_USE_FS_MEMFS 0" "#define LV_USE_FS_MEMFS 1" LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_FS_MEMFS_LETTER 0" "#define LV_FS_MEMFS_LETTER 65" LV_CONF "${LV_CONF}")
 string(REPLACE "#define LV_SDL_ACCELERATED 1" "#define LV_SDL_ACCELERATED 0"
        LV_CONF "${LV_CONF}")
 if(EXISTS ${LV_CONF_OUT})
@@ -104,14 +107,18 @@ add_executable(deskdeck_sim
     ${DESKDECK_ROOT}/components/ui/src/scr_music.c
     ${DESKDECK_ROOT}/components/ui/src/scr_settings.c
     ${DESKDECK_ROOT}/components/ui/src/scr_add.c
+    ${DESKDECK_ROOT}/components/ui/src/scr_camera.c
+    ${DESKDECK_ROOT}/components/camera/src/camera_client.c
 )
 
 target_include_directories(deskdeck_sim PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
+    ${LVGL_DIR}/src
     ${DESKDECK_ROOT}/components/board/include
     ${DESKDECK_ROOT}/components/hw/include
     ${DESKDECK_ROOT}/components/hw/src
     ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/camera/include
     ${DESKDECK_ROOT}/components/ui/include
     ${DESKDECK_ROOT}/components/ui/src
 )
@@ -149,16 +156,45 @@ add_executable(test_focus_backend
     test_focus_backend.c
     ${DESKDECK_ROOT}/components/deck/src/deck_focus.c
 )
+add_executable(test_camera_backend
+    test_camera_backend.c
+    board_host.c
+    hw_host.c
+    ${DESKDECK_ROOT}/components/hw/src/hal_storage_json.c
+    ${DESKDECK_ROOT}/components/deck/src/deck.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_focus.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_sync.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
+)
 add_executable(test_time_sync
     test_time_sync.c
     ${DESKDECK_ROOT}/components/board/src/board_time_sync_policy.c
 )
+add_executable(test_camera_stream
+    test_camera_stream.c
+    ${DESKDECK_ROOT}/components/camera/src/camera_stream.c
+)
+target_include_directories(test_camera_stream PRIVATE
+    ${DESKDECK_ROOT}/components/camera/include
+)
+target_compile_options(test_camera_stream PRIVATE -UNDEBUG)
 target_include_directories(test_time_sync PRIVATE
     ${DESKDECK_ROOT}/components/board/src
 )
 target_compile_options(test_time_sync PRIVATE -UNDEBUG)
 target_compile_options(test_focus_backend PRIVATE -UNDEBUG)
+target_compile_options(test_camera_backend PRIVATE -UNDEBUG)
+target_compile_definitions(test_camera_backend PRIVATE UI_SIM=1)
 target_include_directories(test_focus_backend PRIVATE
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/deck/src
+)
+target_include_directories(test_camera_backend PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
     ${DESKDECK_ROOT}/components/deck/include
     ${DESKDECK_ROOT}/components/deck/src
 )
@@ -216,6 +252,7 @@ target_include_directories(test_display_sleep PRIVATE
     ${DESKDECK_ROOT}/components/hw/include
     ${DESKDECK_ROOT}/components/hw/src
     ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/camera/include
     ${DESKDECK_ROOT}/components/ui/include
     ${DESKDECK_ROOT}/components/ui/src
 )
@@ -228,6 +265,7 @@ target_include_directories(test_focus_layout PRIVATE
     ${DESKDECK_ROOT}/components/hw/include
     ${DESKDECK_ROOT}/components/hw/src
     ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/camera/include
     ${DESKDECK_ROOT}/components/ui/include
     ${DESKDECK_ROOT}/components/ui/src
 )

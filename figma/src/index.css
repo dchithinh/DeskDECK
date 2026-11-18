@@ -1956,6 +1956,95 @@ input[type="range"]::-webkit-slider-thumb {
   text-align: center;
   padding: 18px 30px 17px;
 }
+
+.camera-preview {
+  height: 282px;
+  margin: 14px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 9px;
+  color: var(--lime);
+  background: linear-gradient(135deg, #20241d, #34382f);
+}
+.camera-preview span { color: var(--ink); font: 600 16px "Space Grotesk", sans-serif; }
+.camera-preview small { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .1em; }
+.camera-preview-cover {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  background: #151812;
+}
+.camera-scene {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(16, 19, 14, .08), rgba(9, 11, 8, .42)),
+    linear-gradient(112deg, #59664d 0 38%, #a29b80 38% 64%, #393d32 64% 100%);
+}
+.camera-scene-window {
+  position: absolute;
+  width: 130px;
+  height: 118px;
+  left: 33px;
+  top: 28px;
+  border: 8px solid #292d25;
+  background: linear-gradient(145deg, #acc7bd, #708d82);
+  box-shadow: 0 0 50px rgba(202, 227, 208, .2);
+}
+.camera-scene-window::before,
+.camera-scene-window::after {
+  content: "";
+  position: absolute;
+  background: #292d25;
+}
+.camera-scene-window::before { width: 7px; inset-block: 0; left: 50%; }
+.camera-scene-window::after { height: 7px; inset-inline: 0; top: 50%; }
+.camera-scene-desk {
+  position: absolute;
+  width: 310px;
+  height: 84px;
+  right: -24px;
+  bottom: 34px;
+  border-radius: 8px 0 0 0;
+  background: linear-gradient(180deg, #765c3f 0 18%, #3d3023 18% 100%);
+  transform: skewX(-7deg);
+}
+.camera-scene-plant {
+  position: absolute;
+  width: 68px;
+  height: 86px;
+  right: 54px;
+  bottom: 84px;
+  border-radius: 70% 15% 65% 20%;
+  background: #526c42;
+  box-shadow: -26px 7px 0 -8px #668353, 18px 14px 0 -10px #769162;
+  transform: rotate(-9deg);
+}
+.camera-live-badge {
+  position: absolute;
+  left: 14px;
+  bottom: 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 999px;
+  color: #f4f6ee !important;
+  background: rgba(17, 20, 15, .72);
+  backdrop-filter: blur(8px);
+}
+.camera-live-badge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b8f45d;
+  box-shadow: 0 0 0 3px rgba(184, 244, 93, .18);
+}
 .add-feature-hero > span {
   width: 66px;
   height: 66px;

@@ -14,6 +14,10 @@ extern "C" {
 #define DECK_ARTIST_LEN 32
 #define DECK_GREET_LEN 24
 #define DECK_NAME_LEN 24
+#define DECK_CAMERA_HOST_LEN 64
+#define DECK_CAMERA_PATH_LEN 96
+#define DECK_CAMERA_USER_LEN 32
+#define DECK_CAMERA_PASS_LEN 64
 #define DECK_OBJ_MAX 16
 #define DECK_ID_NONE 0
 
@@ -28,6 +32,7 @@ typedef enum {
     DECK_TYPE_FOCUS,
     DECK_TYPE_WEATHER,
     DECK_TYPE_SETTINGS,
+    DECK_TYPE_CAMERA,
 } deck_type_t;
 
 typedef enum {
@@ -137,6 +142,18 @@ typedef struct {
 } deck_weather_attr_t;
 
 typedef struct {
+    char host[DECK_CAMERA_HOST_LEN];
+    uint16_t port;
+    char path[DECK_CAMERA_PATH_LEN];
+    char username[DECK_CAMERA_USER_LEN];
+    char password[DECK_CAMERA_PASS_LEN];
+} deck_camera_config_t;
+
+typedef struct {
+    deck_camera_config_t config;
+} deck_camera_attr_t;
+
+typedef struct {
     char ssid[DECK_SSID_LEN];
     int8_t rssi;
 } deck_wifi_ap_t;
@@ -199,6 +216,7 @@ typedef struct {
         deck_focus_attr_t focus;
         deck_weather_attr_t weather;
         deck_settings_attr_t settings;
+        deck_camera_attr_t camera;
     } attr;
 } deck_obj_t;
 
@@ -222,6 +240,9 @@ deck_id_t deck_find_by_name(deck_type_t type, const char *name);
 
 const char *deck_type_to_str(deck_type_t type);
 deck_type_t deck_type_from_str(const char *str);
+bool deck_camera_config_validate(const deck_camera_config_t *cfg);
+bool deck_camera_set_config(deck_id_t id, const deck_camera_config_t *cfg);
+bool deck_camera_set_name(deck_id_t id, const char *name);
 
 uint32_t deck_seq(void);
 bool deck_get_obj(deck_id_t id, deck_obj_t *out);
