@@ -24,7 +24,25 @@ bool camera_stream_feed_jpeg(camera_stream_t *stream, const uint8_t *jpeg, size_
     stream->jpeg = s_jpeg;
     stream->jpeg_len = len;
     stream->state = CAMERA_STREAM_LIVE;
+    stream->published++;
     return true;
+}
+
+bool camera_stream_should_decode(const camera_stream_t *stream)
+{
+    if (stream == NULL) {
+        return false;
+    }
+    /* Decode only when no published frame is still waiting for the display. */
+    return stream->published == stream->presented;
+}
+
+void camera_stream_mark_presented(camera_stream_t *stream)
+{
+    if (stream == NULL) {
+        return;
+    }
+    stream->presented = stream->published;
 }
 
 void camera_stream_stop(camera_stream_t *stream)

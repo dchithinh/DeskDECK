@@ -1,4 +1,5 @@
 #include "camera/camera_client.h"
+#include "camera/camera_stream.h"
 
 #ifdef UI_SIM
 #include <string.h>
@@ -33,6 +34,9 @@ size_t camera_client_copy_frame(uint8_t *destination, size_t capacity, uint32_t 
 #include <strings.h>
 
 #define CAMERA_HTTP_TIMEOUT_MS 5000
+/* Kept modest on purpose: the worker stack is small, so the read buffer is a
+   static buffer rather than a large stack array. */
+#define CAMERA_READ_CHUNK_BYTES 2048
 static const char *TAG = "camera_client";
 static SemaphoreHandle_t s_lock;
 static TaskHandle_t s_task;
@@ -44,6 +48,8 @@ static size_t s_length;
 static uint16_t s_width;
 static uint16_t s_height;
 static uint32_t s_revision;
+static camera_stream_t s_stream;
+static uint8_t s_read_chunk[CAMERA_READ_CHUNK_BYTES];
 
 typedef struct {
     const uint8_t *input;
@@ -86,16 +92,14 @@ static int jpeg_output(JDEC *decoder, void *bitmap, JRECT *rect)
 static bool decode_jpeg(const uint8_t *jpeg, size_t jpeg_size, uint8_t *output,
                         size_t capacity, uint16_t *width, uint16_t *height)
 {
+    /* Work buffer is allocated once instead of per frame: it is internal RAM
+       and a per-frame malloc/free measurably fragments and slows the loop. */
+    static uint8_t s_work[4096];
     static camera_jpeg_decode_t ctx;
     JDEC decoder;
-    uint8_t *work = malloc(4096);
     JRESULT result;
 
-    if (!work) {
-        return false;
-    }
     if (capacity < CAMERA_DECODE_OUT_BYTES) {
-        free(work);
         return false;
     }
     memset(&ctx, 0, sizeof(ctx));
@@ -104,7 +108,7 @@ static bool decode_jpeg(const uint8_t *jpeg, size_t jpeg_size, uint8_t *output,
     ctx.output = output;
     ctx.output_capacity = capacity;
 
-    result = jd_prepare(&decoder, jpeg_input, work, 4096, &ctx);
+    result = jd_prepare(&decoder, jpeg_input, s_work, sizeof(s_work), &ctx);
     if (result != JDR_OK) {
         goto done;
     }
@@ -123,7 +127,6 @@ static bool decode_jpeg(const uint8_t *jpeg, size_t jpeg_size, uint8_t *output,
         *height = CAMERA_DECODE_OUT_HEIGHT;
     }
 done:
-    free(work);
     if (result != JDR_OK) {
         ESP_LOGW(TAG, "JPEG cover decode failed: %d", result);
         return false;
@@ -213,15 +216,15 @@ static void receive_stream(void)
         goto close;
     }
     while (!interrupted()) {
-        uint8_t chunk[1024];
-        int count = esp_http_client_read(client, (char *)chunk, sizeof(chunk));
+        int count = esp_http_client_read(client, (char *)s_read_chunk,
+                                         sizeof(s_read_chunk));
         int i;
         if (count <= 0) {
             ESP_LOGW(TAG, "Stream read ended for %s (%d)", url, count);
             break;
         }
         for (i = 0; i < count; i++) {
-            uint8_t byte = chunk[i];
+            uint8_t byte = s_read_chunk[i];
             if (!in_frame) {
                 if (prev == 0xff && byte == 0xd8) {
                     incoming[0] = 0xff; incoming[1] = 0xd8;
@@ -231,7 +234,10 @@ static void receive_stream(void)
                 incoming[length++] = byte;
                 if (prev == 0xff && byte == 0xd9) {
                     uint16_t width, height;
-                    if (decode_jpeg(incoming, length, decoded,
+                    /* Skip the decode when the panel has not consumed the
+                       previous frame: decoding it would be wasted CPU. */
+                    if (camera_stream_should_decode(&s_stream) &&
+                        decode_jpeg(incoming, length, decoded,
                                     CAMERA_DECODE_OUT_BYTES, &width, &height)) {
                         /* Publish by swapping in the freshly decoded buffer: no
                            full-frame copy while the UI holds the lock. */
@@ -295,7 +301,10 @@ bool camera_client_start(const deck_camera_config_t *config)
     s_length = 0;
     s_width = 0;
     s_height = 0;
+    camera_stream_init(&s_stream);
     s_status = CAMERA_CLIENT_CONNECTING;
+    /* Priority 3 stays below the LVGL task (5) on purpose: this task runs long
+       decode bursts and must not starve the display. */
     if (xTaskCreate(worker, "camera_http", 6144, NULL, 3, &s_task) != pdPASS) {
         s_status = CAMERA_CLIENT_IDLE;
         return false;
@@ -334,6 +343,8 @@ size_t camera_client_copy_frame(uint8_t *destination, size_t capacity, uint32_t 
         if (revision) *revision = s_revision;
         if (width) *width = s_width;
         if (height) *height = s_height;
+        /* The panel now owns this frame, so the next decode is worth doing. */
+        camera_stream_mark_presented(&s_stream);
     }
     xSemaphoreGive(s_lock);
     return size;

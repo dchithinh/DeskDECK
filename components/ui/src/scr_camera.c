@@ -159,8 +159,7 @@ static void poll_camera(void)
     if (!s_preview_image || !s_image_data) return;
     size = camera_client_copy_frame(s_image_data, CAMERA_RENDER_MAX_BYTES,
                                     &revision, &width, &height);
-    if (size && revision != s_seen_revision && width && height) {
-        /* Same descriptor, new pixels: the source is already registered. */
+    if (size && revision != s_seen_revision && width && height) {        /* Same descriptor, new pixels: the source is already registered. */
         if (s_image_desc.data != s_image_data) {
             s_image_desc.data = s_image_data;
             lv_image_set_src(s_preview_image, &s_image_desc);
@@ -352,7 +351,7 @@ static void on_save(lv_event_t *e)
 static void enter_setup(lv_obj_t *root)
 {
     static const char *labels[] = {
-        "CAMERA NAME", "PI IP OR HOSTNAME", "PORT", "MJPEG PATH",
+        "CAMERA NAME", "HOSTNAME", "PORT", "MJPEG PATH",
         "USERNAME (OPTIONAL)", "PASSWORD (OPTIONAL)"
     };
     deck_obj_t camera;
