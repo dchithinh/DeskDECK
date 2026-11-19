@@ -141,7 +141,6 @@ int main(void)
     ui_sm_post(EVENT_OPEN_CAMERA_SETUP);
     pump();
     require_true(ui_sm_state() == STATE_CAMERA_SETUP, "camera setup opens");
-
     test = button_with_label(lv_screen_active(), "Test connection");
     save = button_with_label(lv_screen_active(), "Save camera");
     require_true(test != NULL, "Test connection is a button");
@@ -385,6 +384,45 @@ int main(void)
                 "removed camera tile is gone from Home");
         require_true(find_label(ui_content(), "Focus") != NULL,
                 "home stays usable after removing a camera");
+    }
+
+    /* The global tick must stay slow; only the live view needs a fast cadence. */
+    require_true(ui_test_tick_period() == UI_TICK_PERIOD_MS,
+            "global UI tick keeps its defined period");
+    require_true(UI_TICK_PERIOD_MS == 200, "global UI tick stays at 200 ms");
+    require_true(ui_test_camera_period() == 0,
+            "no camera timer is created until the live view opens");
+
+    {
+        deck_camera_config_t cfg = {0};
+        deck_id_t live_id;
+
+        snprintf(cfg.host, sizeof(cfg.host), "%s", "10.10.30.104");
+        cfg.port = 8081;
+        snprintf(cfg.path, sizeof(cfg.path), "%s", "/");
+        live_id = deck_create_ext(DECK_TYPE_CAMERA, "Live camera", "Office", true);
+        require_true(live_id != DECK_ID_NONE, "live camera object is created");
+        require_true(deck_camera_set_config(live_id, &cfg), "live camera config is stored");
+
+        scr_camera_select(live_id);
+        ui_sm_post(EVENT_OPEN_CAMERA);
+        pump();
+        settle_layout();
+        require_true(ui_sm_state() == STATE_CAMERA, "live view opens");
+        require_true(ui_test_camera_period() > 0,
+                "live view creates its own refresh timer");
+        require_true(ui_test_camera_period() < UI_TICK_PERIOD_MS,
+                "camera refresh is faster than the global tick");
+        require_true(ui_test_camera_period() <= 40,
+                "camera refresh reaches a smooth frame cadence");
+        require_true(ui_test_tick_period() == UI_TICK_PERIOD_MS,
+                "opening the live view does not speed up the global tick");
+
+        ui_sm_post(EVENT_OPEN_HOME);
+        pump();
+        settle_layout();
+        require_true(ui_test_camera_period() == 0,
+                "leaving the live view deletes its refresh timer");
     }
 
     puts("[PASS] Camera setup uses bottom Test/Save row and Wi-Fi keyboard");

@@ -171,6 +171,14 @@ add_executable(test_time_sync
     test_time_sync.c
     ${DESKDECK_ROOT}/components/board/src/board_time_sync_policy.c
 )
+add_executable(test_camera_decode
+    test_camera_decode.c
+    ${DESKDECK_ROOT}/components/camera/src/camera_decode.c
+)
+target_include_directories(test_camera_decode PRIVATE
+    ${DESKDECK_ROOT}/components/camera/include
+)
+target_compile_options(test_camera_decode PRIVATE -UNDEBUG)
 add_executable(test_camera_stream
     test_camera_stream.c
     ${DESKDECK_ROOT}/components/camera/src/camera_stream.c

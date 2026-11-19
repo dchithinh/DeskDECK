@@ -1,15 +1,17 @@
 #ifndef CAMERA_CLIENT_H
 #define CAMERA_CLIENT_H
 
+#include "camera/camera_decode.h"
+
 #include "deck/deck.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #define CAMERA_FRAME_MAX_BYTES (256u * 1024u)
-#define CAMERA_RENDER_MAX_WIDTH 432u
-#define CAMERA_RENDER_MAX_HEIGHT 300u
-#define CAMERA_RENDER_MAX_BYTES (CAMERA_RENDER_MAX_WIDTH * CAMERA_RENDER_MAX_HEIGHT * 3u)
+#define CAMERA_RENDER_MAX_WIDTH CAMERA_DECODE_OUT_WIDTH
+#define CAMERA_RENDER_MAX_HEIGHT CAMERA_DECODE_OUT_HEIGHT
+#define CAMERA_RENDER_MAX_BYTES CAMERA_DECODE_OUT_BYTES
 
 typedef enum {
     CAMERA_CLIENT_IDLE,

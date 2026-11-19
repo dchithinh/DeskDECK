@@ -4,6 +4,10 @@
 #include "lvgl.h"
 #include "ui_icons.h"
 
+/* Global UI tick: drives every screen's poll, the status bar, and sleep.
+   Camera video is on its own faster timer (see ui_camera_timer_period). */
+#define UI_TICK_PERIOD_MS 200
+
 lv_obj_t *ui_content(void);
 void ui_chrome_create(void);
 void ui_chrome_paint(void);
@@ -18,5 +22,11 @@ lv_obj_t *ui_icon(lv_obj_t *parent, const lv_image_dsc_t *src, int32_t size, uin
 lv_obj_t *ui_icon_btn(lv_obj_t *parent, const lv_image_dsc_t *src, lv_event_cb_t cb, void *user);
 lv_obj_t *ui_label(lv_obj_t *parent, const char *text, const lv_font_t *font, uint32_t col);
 void ui_anim_in(lv_obj_t *obj, bool detail);
+
+#ifdef UI_SIM
+/* Test seams: the periods the UI actually created, without reaching into LVGL. */
+uint32_t ui_test_tick_period(void);
+uint32_t ui_test_camera_period(void);
+#endif
 
 #endif

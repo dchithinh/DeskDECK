@@ -60,3 +60,10 @@ the gate request instead of presenting the doc as if it were pre-approved.
 - When a new element has no existing Figma counterpart, design it in `figma/` first
   using the same tokens as neighbouring screens, and show that design for approval
   before writing firmware UI code.
+
+## Build
+
+Environment variables set here
+IDF_PATH: C:\esp\v6.1\esp-idf
+IDF_TOOLS_PATH: C:\Espressif\tools
+IDF_PYTHON_ENV_PATH: C:\Espressif\tools\python\v6.1\venv

@@ -18,6 +18,10 @@
 
 #define CAMERA_WAKE_LOCK 2u
 
+/* The live view needs a faster cadence than the global UI tick. 30 ms matches
+   the panel's 15 ms refresh with room for one skipped frame. */
+#define CAMERA_REFRESH_PERIOD_MS 30
+
 static deck_id_t s_camera_id;
 static bool s_editing;
 static lv_obj_t *s_fields[6];
@@ -33,7 +37,11 @@ static lv_obj_t *s_preview_label;
 static lv_image_dsc_t s_image_desc;
 static uint8_t *s_image_data;
 static uint32_t s_seen_revision;
+static lv_timer_t *s_refresh_timer;
+static const char s_refresh_tag;
 static void on_edit(lv_event_t *e);
+static void poll_camera(void);
+static void on_refresh_timer(lv_timer_t *timer);
 #ifndef UI_SIM
 static const char *TAG = "scr_camera";
 #endif
@@ -88,14 +96,35 @@ static void enter_camera(lv_obj_t *root)
     s_preview_image = lv_image_create(preview);
     lv_obj_set_size(s_preview_image, lv_pct(100), lv_pct(100));
     lv_image_set_inner_align(s_preview_image, LV_IMAGE_ALIGN_CENTER);
+    if (s_image_data != NULL) {
+        /* Describe the frame once; poll_camera only swaps header.data. */
+        memset(&s_image_desc, 0, sizeof(s_image_desc));
+        s_image_desc.header.cf = LV_COLOR_FORMAT_RGB565;
+        s_image_desc.header.w = CAMERA_RENDER_MAX_WIDTH;
+        s_image_desc.header.h = CAMERA_RENDER_MAX_HEIGHT;
+        s_image_desc.header.stride = (uint32_t)CAMERA_RENDER_MAX_WIDTH * 2u;
+        s_image_desc.data = s_image_data;
+        s_image_desc.data_size = CAMERA_RENDER_MAX_BYTES;
+        lv_image_set_src(s_preview_image, &s_image_desc);
+    }
     s_preview_label = ui_label(preview, !s_image_data ? "Camera memory unavailable" :
                                started ? "Connecting to camera..." : "Unable to start camera",
                                &ui_font_sg_22, COL_INK);
     lv_obj_center(s_preview_label);
+
+    /* Frames refresh on their own fast timer so the shared UI tick stays slow. */
+    if (s_refresh_timer == NULL) {
+        s_refresh_timer = lv_timer_create(on_refresh_timer, CAMERA_REFRESH_PERIOD_MS,
+                                          (void *)&s_refresh_tag);
+    }
 }
 
 static void exit_camera(void)
 {
+    if (s_refresh_timer != NULL) {
+        lv_timer_delete(s_refresh_timer);
+        s_refresh_timer = NULL;
+    }
     camera_client_stop();
     free(s_image_data);
     s_image_data = NULL;
@@ -104,6 +133,24 @@ static void exit_camera(void)
     ui_sleep_set_wake_lock(CAMERA_WAKE_LOCK, false);
 }
 
+static void on_refresh_timer(lv_timer_t *timer)
+{
+    (void)timer;
+    poll_camera();
+}
+
+#ifdef UI_SIM
+uint32_t ui_test_camera_period(void)
+{
+    /* Prove a live LVGL timer carries our tag, rather than trusting a flag. */
+    for (lv_timer_t *t = lv_timer_get_next(NULL); t != NULL; t = lv_timer_get_next(t)) {
+        if (lv_timer_get_user_data(t) == (void *)&s_refresh_tag) {
+            return CAMERA_REFRESH_PERIOD_MS;
+        }
+    }
+    return 0u;
+}
+#endif
 static void poll_camera(void)
 {
     uint32_t revision = s_seen_revision;
@@ -113,15 +160,11 @@ static void poll_camera(void)
     size = camera_client_copy_frame(s_image_data, CAMERA_RENDER_MAX_BYTES,
                                     &revision, &width, &height);
     if (size && revision != s_seen_revision && width && height) {
-        lv_image_set_src(s_preview_image, NULL);
-        memset(&s_image_desc, 0, sizeof(s_image_desc));
-        s_image_desc.header.cf = LV_COLOR_FORMAT_RGB888;
-        s_image_desc.header.w = width;
-        s_image_desc.header.h = height;
-        s_image_desc.header.stride = (uint32_t)width * 3u;
-        s_image_desc.data = s_image_data;
-        s_image_desc.data_size = size;
-        lv_image_set_src(s_preview_image, &s_image_desc);
+        /* Same descriptor, new pixels: the source is already registered. */
+        if (s_image_desc.data != s_image_data) {
+            s_image_desc.data = s_image_data;
+            lv_image_set_src(s_preview_image, &s_image_desc);
+        }
         lv_obj_invalidate(s_preview_image);
         lv_obj_set_hidden(s_preview_label, true);
         s_seen_revision = revision;
@@ -413,8 +456,10 @@ static void enter_setup(lv_obj_t *root)
 
 void scr_camera_reg(void)
 {
+    /* The live view polls from its own CAMERA_REFRESH_PERIOD_MS timer, so the
+       shared UI tick has no work to do here (on_do left NULL). */
     static const ui_scr_ops_t ops = { .state = STATE_CAMERA, .on_entry = enter_camera,
-                                      .on_do = poll_camera, .on_exit = exit_camera };
+                                      .on_do = NULL, .on_exit = exit_camera };
     static const ui_scr_ops_t setup = { .state = STATE_CAMERA_SETUP, .on_entry = enter_setup,
                                         .on_do = poll_setup, .on_exit = exit_setup };
     ui_scr_reg(&ops);

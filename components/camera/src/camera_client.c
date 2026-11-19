@@ -51,18 +51,10 @@ typedef struct {
     size_t input_pos;
     uint8_t *output;
     size_t output_capacity;
-    uint16_t output_width;
-    uint16_t output_height;
-    uint16_t crop_x;
-    uint16_t crop_y;
-    uint16_t crop_width;
-    uint16_t crop_height;
+    camera_crop_t crop;
+    uint16_t x_map[CAMERA_DECODE_OUT_WIDTH];
+    uint16_t y_map[CAMERA_DECODE_OUT_HEIGHT];
 } camera_jpeg_decode_t;
-
-static uint16_t ceil_ratio(uint32_t numerator, uint16_t denominator)
-{
-    return (uint16_t)((numerator + denominator - 1u) / denominator);
-}
 
 static size_t jpeg_input(JDEC *decoder, uint8_t *buffer, size_t requested)
 {
@@ -78,86 +70,57 @@ static int jpeg_output(JDEC *decoder, void *bitmap, JRECT *rect)
 {
     camera_jpeg_decode_t *ctx = decoder->device;
     uint16_t source_width = rect->right - rect->left + 1u;
-    const uint8_t *source = bitmap;
-    size_t stride = (size_t)ctx->output_width * 3u;
-    uint16_t crop_right = ctx->crop_x + ctx->crop_width - 1u;
-    uint16_t crop_bottom = ctx->crop_y + ctx->crop_height - 1u;
-    uint16_t left = rect->left > ctx->crop_x ? rect->left : ctx->crop_x;
-    uint16_t right = rect->right < crop_right ? rect->right : crop_right;
-    uint16_t top = rect->top > ctx->crop_y ? rect->top : ctx->crop_y;
-    uint16_t bottom = rect->bottom < crop_bottom ? rect->bottom : crop_bottom;
-    uint16_t out_x1, out_x2, out_y1, out_y2;
-    if (stride * ctx->output_height > ctx->output_capacity) return 0;
-    if (left > right || top > bottom) return 1;
-    out_x1 = ceil_ratio((uint32_t)(left - ctx->crop_x) * ctx->output_width,
-                        ctx->crop_width);
-    out_x2 = ceil_ratio((uint32_t)(right + 1u - ctx->crop_x) * ctx->output_width,
-                        ctx->crop_width) - 1u;
-    out_y1 = ceil_ratio((uint32_t)(top - ctx->crop_y) * ctx->output_height,
-                        ctx->crop_height);
-    out_y2 = ceil_ratio((uint32_t)(bottom + 1u - ctx->crop_y) * ctx->output_height,
-                        ctx->crop_height) - 1u;
-    for (uint16_t y = out_y1; y <= out_y2; y++) {
-        uint16_t source_y = ctx->crop_y +
-            ((uint32_t)y * ctx->crop_height / ctx->output_height);
-        for (uint16_t x = out_x1; x <= out_x2; x++) {
-            uint16_t source_x = ctx->crop_x +
-                ((uint32_t)x * ctx->crop_width / ctx->output_width);
-            size_t source_offset;
-            size_t output_offset;
-            source_offset = ((size_t)(source_y - rect->top) * source_width +
-                             (source_x - rect->left)) * 3u;
-            output_offset = (size_t)y * stride + (size_t)x * 3u;
-            if (output_offset + 3u > ctx->output_capacity) return 0;
-            memcpy(ctx->output + output_offset, source + source_offset, 3u);
-        }
-    }
-    return 1;
+    camera_blit_t blit = {
+        .src = bitmap,
+        .src_stride = (uint16_t)(source_width * 3u),
+        .crop = &ctx->crop,
+        .x_map = ctx->x_map,
+        .y_map = ctx->y_map,
+        .out = ctx->output,
+        .out_capacity = ctx->output_capacity,
+    };
+
+    return camera_blit_rect(&blit, rect->left, rect->top, rect->right, rect->bottom);
 }
 
 static bool decode_jpeg(const uint8_t *jpeg, size_t jpeg_size, uint8_t *output,
                         size_t capacity, uint16_t *width, uint16_t *height)
 {
-    camera_jpeg_decode_t ctx = {
-        .input = jpeg, .input_size = jpeg_size, .output = output,
-        .output_capacity = capacity,
-    };
+    static camera_jpeg_decode_t ctx;
     JDEC decoder;
     uint8_t *work = malloc(4096);
     JRESULT result;
-    if (!work) return false;
-    result = jd_prepare(&decoder, jpeg_input, work, 4096, &ctx);
-    if (result != JDR_OK) goto done;
-    ctx.output_width = CAMERA_RENDER_MAX_WIDTH;
-    ctx.output_height = CAMERA_RENDER_MAX_HEIGHT;
-    if ((uint32_t)decoder.width * ctx.output_height >
-        (uint32_t)decoder.height * ctx.output_width) {
-        ctx.crop_height = decoder.height;
-        ctx.crop_width = (uint32_t)decoder.height * ctx.output_width /
-                         ctx.output_height;
-        ctx.crop_x = (decoder.width - ctx.crop_width) / 2u;
-        ctx.crop_y = 0;
-    } else {
-        ctx.crop_width = decoder.width;
-        ctx.crop_height = (uint32_t)decoder.width * ctx.output_height /
-                          ctx.output_width;
-        ctx.crop_x = 0;
-        ctx.crop_y = (decoder.height - ctx.crop_height) / 2u;
+
+    if (!work) {
+        return false;
     }
-    if (!ctx.crop_width || !ctx.crop_height) {
+    if (capacity < CAMERA_DECODE_OUT_BYTES) {
+        free(work);
+        return false;
+    }
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.input = jpeg;
+    ctx.input_size = jpeg_size;
+    ctx.output = output;
+    ctx.output_capacity = capacity;
+
+    result = jd_prepare(&decoder, jpeg_input, work, 4096, &ctx);
+    if (result != JDR_OK) {
+        goto done;
+    }
+    if (!camera_cover_crop(decoder.width, decoder.height, &ctx.crop)) {
         result = JDR_PAR;
         goto done;
     }
-    if ((size_t)ctx.output_width * ctx.output_height * 3u > capacity) {
-        result = JDR_MEM1;
-        goto done;
-    }
-    /* Decode MCUs normally and map the centered cover crop directly into the
-       display-sized RGB frame, avoiding a second LVGL transform. */
+    /* Built once per frame so the blit loop needs no division. */
+    camera_build_maps(&ctx.crop, ctx.x_map, ctx.y_map);
+
+    /* Decode MCUs and map the centered cover crop straight into the
+       display-sized RGB565 frame, avoiding an LVGL transform at draw time. */
     result = jd_decomp(&decoder, jpeg_output, 0);
     if (result == JDR_OK) {
-        *width = ctx.output_width;
-        *height = ctx.output_height;
+        *width = CAMERA_DECODE_OUT_WIDTH;
+        *height = CAMERA_DECODE_OUT_HEIGHT;
     }
 done:
     free(work);
@@ -194,7 +157,7 @@ static void receive_stream(void)
     char url[DECK_CAMERA_HOST_LEN + DECK_CAMERA_PATH_LEN + 16];
     uint8_t *incoming = heap_caps_malloc(CAMERA_FRAME_MAX_BYTES,
                                          MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    uint8_t *decoded = heap_caps_malloc(CAMERA_RENDER_MAX_BYTES,
+    uint8_t *decoded = heap_caps_malloc(CAMERA_DECODE_OUT_BYTES,
                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     size_t length = 0;
     bool in_frame = false;
@@ -203,7 +166,7 @@ static void receive_stream(void)
     esp_http_client_handle_t client;
     esp_http_client_config_t config = {
         .timeout_ms = CAMERA_HTTP_TIMEOUT_MS,
-        .buffer_size = 1024,
+        .buffer_size = 4096,
         .keep_alive_enable = true,
     };
     esp_err_t err;
@@ -269,11 +232,17 @@ static void receive_stream(void)
                 if (prev == 0xff && byte == 0xd9) {
                     uint16_t width, height;
                     if (decode_jpeg(incoming, length, decoded,
-                                    CAMERA_RENDER_MAX_BYTES, &width, &height)) {
-                        size_t decoded_size = (size_t)width * height * 3u;
+                                    CAMERA_DECODE_OUT_BYTES, &width, &height)) {
+                        /* Publish by swapping in the freshly decoded buffer: no
+                           full-frame copy while the UI holds the lock. */
                         xSemaphoreTake(s_lock, portMAX_DELAY);
-                        memcpy(s_frame, decoded, decoded_size);
-                        s_length = decoded_size;
+                        {
+                            uint8_t *previous = s_frame;
+
+                            s_frame = decoded;
+                            decoded = previous;
+                        }
+                        s_length = CAMERA_DECODE_OUT_BYTES;
                         s_width = width;
                         s_height = height;
                         s_revision++;
@@ -317,7 +286,7 @@ bool camera_client_start(const deck_camera_config_t *config)
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
     if (!s_lock) return false;
     if (!s_frame) {
-        s_frame = heap_caps_malloc(CAMERA_RENDER_MAX_BYTES,
+        s_frame = heap_caps_malloc(CAMERA_DECODE_OUT_BYTES,
                                    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     }
     if (!s_frame) return false;
