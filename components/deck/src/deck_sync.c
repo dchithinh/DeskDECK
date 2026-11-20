@@ -54,6 +54,7 @@ bool deck_sync_is_persisted_act(deck_act_t act)
     }
 }
 
+#if !DECK_STORAGE_FORMAT_JSON
 typedef struct {
     uint32_t magic;
     uint16_t version;
@@ -71,7 +72,6 @@ static uint32_t focus_checksum(const focus_blob_t *blob)
     return h;
 }
 
-#if !DECK_STORAGE_FORMAT_JSON
 static bool save_focus_binary(void)
 {
     deck_id_t id = deck_find(DECK_TYPE_FOCUS);
@@ -94,7 +94,7 @@ static bool load_focus_binary(void)
     if (!hw_storage_read_raw("focus.bin", &blob, sizeof(blob), &len) || len != sizeof(blob) ||
         blob.magic != 0x464F4353u || blob.version != 1 || blob.checksum != focus_checksum(&blob))
         return false;
-    if ((blob.settings.work_min != 15 && blob.settings.work_min != 25 && blob.settings.work_min != 45) ||
+    if (!deck_focus_work_min_ok(blob.settings.work_min) ||
         blob.settings.daily_goal_min < 30 || blob.settings.daily_goal_min > 480 ||
         blob.settings.daily_goal_min % 30 || blob.history.cycle_position > 3 ||
         blob.history.recent_count > DECK_FOCUS_RECENTS) return false;
@@ -179,8 +179,24 @@ static bool commit_snapshot_json(const hw_persisted_settings_t *cfg)
     fn = hw_storage_get_filename(".json");
     ok = hw_storage_write_raw(fn, buffer->json, n);
     if (ok) {
-        ESP_LOGI(TAG, "Persisted settings + %u objects saved in JSON (%zu bytes to %s)",
-                 count, n, fn);
+        uint8_t i;
+        uint32_t week = 0;
+        uint16_t minutes = 0;
+
+        for (i = 0; i < count; i++) {
+            if (buffer->objs[i].type == DECK_TYPE_FOCUS) {
+                uint8_t d;
+                week = buffer->objs[i].attr.focus.history.week_key;
+                for (d = 0; d < DECK_FOCUS_WEEK_DAYS; d++) {
+                    minutes = (uint16_t)(minutes +
+                                         buffer->objs[i].attr.focus.history.days[d].minutes);
+                }
+                break;
+            }
+        }
+        ESP_LOGI(TAG,
+                 "Persisted settings + %u objects saved in JSON (%zu bytes to %s, focus week=%lu min=%u)",
+                 count, n, fn, (unsigned long)week, (unsigned)minutes);
     } else {
         ESP_LOGE(TAG, "Failed to write JSON storage to '%s'", fn);
     }
@@ -373,8 +389,25 @@ bool deck_sync_load_initial(deck_settings_attr_t *out_settings)
         uint8_t obj_count = 0;
         bool loaded = load_initial_json(&cfg, buffer, &obj_count);
         if (loaded) {
-            ESP_LOGI(TAG, "Loaded settings + %u objects from JSON (%s)",
-                     obj_count, hw_storage_get_filename(".json"));
+            uint8_t i;
+            uint32_t week = 0;
+            uint16_t minutes = 0;
+
+            for (i = 0; i < obj_count; i++) {
+                if (buffer->objs[i].type == DECK_TYPE_FOCUS) {
+                    uint8_t d;
+                    week = buffer->objs[i].attr.focus.history.week_key;
+                    for (d = 0; d < DECK_FOCUS_WEEK_DAYS; d++) {
+                        minutes = (uint16_t)(minutes +
+                                             buffer->objs[i].attr.focus.history.days[d].minutes);
+                    }
+                    break;
+                }
+            }
+            ESP_LOGI(TAG,
+                     "Loaded settings + %u objects from JSON (%s, focus week=%lu min=%u)",
+                     obj_count, hw_storage_get_filename(".json"),
+                     (unsigned long)week, (unsigned)minutes);
             apply_restored_settings(&cfg, out_settings);
             if (obj_count > 0) {
                 deck_restore_objects(buffer->objs, obj_count);

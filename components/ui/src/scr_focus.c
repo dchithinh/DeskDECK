@@ -53,6 +53,31 @@ static lv_obj_t *s_full_sec;
 static lv_obj_t *s_full_meta;
 static lv_obj_t *s_full_bar;
 
+static int32_t two_digit_width(const lv_font_t *font)
+{
+    uint16_t max_w = 0;
+    char d;
+
+    for (d = '0'; d <= '9'; d++) {
+        uint16_t w = lv_font_get_glyph_width(font, (uint32_t)d, 0);
+
+        if (w > max_w) {
+            max_w = w;
+        }
+    }
+    return (int32_t)max_w * 2;
+}
+
+static void pin_two_digit_label(lv_obj_t *lab, const lv_font_t *font)
+{
+    int32_t w = two_digit_width(font);
+
+    lv_obj_set_width(lab, w);
+    lv_obj_set_style_min_width(lab, w, 0);
+    lv_obj_set_style_max_width(lab, w, 0);
+    lv_obj_set_style_text_align(lab, LV_TEXT_ALIGN_CENTER, 0);
+}
+
 /* Today widgets */
 static lv_obj_t *s_today_time;
 static lv_obj_t *s_today_sub;
@@ -381,11 +406,14 @@ static void build_full_overlay(void)
     sec_col = lv_obj_create(split);
     ui_strip(sec_col);
     lv_obj_set_size(sec_col, 110, LV_SIZE_CONTENT);
+    lv_obj_set_style_min_width(sec_col, 110, 0);
+    lv_obj_set_style_max_width(sec_col, 110, 0);
     lv_obj_set_flex_flow(sec_col, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(sec_col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(sec_col, 4, 0);
     ui_label(sec_col, "SECONDS", &ui_font_dm_11, COL_MUTED);
     s_full_sec = ui_label(sec_col, "00", &ui_font_sg_68, COL_LIME);
+    pin_two_digit_label(s_full_sec, &ui_font_sg_68);
     ui_label(sec_col, "REMAINING", &ui_font_dm_11, COL_MUTED);
 
     footer = lv_obj_create(o);
@@ -839,33 +867,7 @@ static void enter_focus(lv_obj_t *root)
 
 static bool fill_expected_days(uint32_t week, uint32_t expected_days[7])
 {
-    struct tm monday = {0};
-    uint8_t i;
-    int year = (int)(week / 10000u);
-    int month = (int)((week / 100u) % 100u);
-    int day = (int)(week % 100u);
-
-    if (year < 2020 || month < 1 || month > 12 || day < 1 || day > 31) {
-        return false;
-    }
-    monday.tm_year = year - 1900;
-    monday.tm_mon = month - 1;
-    monday.tm_mday = day;
-    monday.tm_hour = 12;
-    monday.tm_isdst = -1;
-    if (mktime(&monday) == (time_t)-1) {
-        return false;
-    }
-    for (i = 0; i < 7; i++) {
-        struct tm part = monday;
-        part.tm_mday += (int)i;
-        if (mktime(&part) == (time_t)-1) {
-            return false;
-        }
-        expected_days[i] = (uint32_t)(part.tm_year + 1900) * 10000u +
-                           (uint32_t)(part.tm_mon + 1) * 100u + (uint32_t)part.tm_mday;
-    }
-    return true;
+    return deck_focus_week_days(week, expected_days);
 }
 
 static void paint_focus_stats(const deck_focus_attr_t *f)
@@ -874,7 +876,6 @@ static void paint_focus_stats(const deck_focus_attr_t *f)
 #ifdef UI_SIM
     if (s_test_now != 0) now = s_test_now;
 #endif
-    struct tm tmv;
     const deck_focus_day_t *today = NULL;
     uint32_t week;
     uint16_t total = 0;
@@ -889,26 +890,21 @@ static void paint_focus_stats(const deck_focus_attr_t *f)
     static const char *const names[7] = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
 
     memset(expected_days, 0, sizeof(expected_days));
+    today_key = 0;
+    week = f->history.week_key;
     if (now >= DECK_TIME_MIN_VALID) {
-#ifdef UI_SIM
-        { struct tm *p = localtime(&now); if (p == NULL) return; tmv = *p; }
-#else
-        if (localtime_r(&now, &tmv) == NULL) return;
-#endif
-        day_index = (uint8_t)((tmv.tm_wday + 6) % 7);
-        today_key = (uint32_t)(tmv.tm_year + 1900) * 10000u +
-                    (uint32_t)(tmv.tm_mon + 1) * 100u + (uint32_t)tmv.tm_mday;
-        tmv.tm_mday -= day_index;
-        tmv.tm_hour = 12;
-        tmv.tm_isdst = -1;
-        (void)mktime(&tmv);
-        week = (uint32_t)(tmv.tm_year + 1900) * 10000u +
-               (uint32_t)(tmv.tm_mon + 1) * 100u + (uint32_t)tmv.tm_mday;
-        (void)fill_expected_days(week, expected_days);
-    } else {
-        today_key = 0;
-        week = f->history.week_key;
-        (void)fill_expected_days(week, expected_days);
+        today_key = deck_focus_date_key(now);
+        week = deck_focus_week_key(now);
+        if (week < 20200101u) {
+            week = f->history.week_key;
+        }
+    }
+    (void)fill_expected_days(week, expected_days);
+    for (i = 0; i < 7; i++) {
+        if (expected_days[i] == today_key && today_key != 0) {
+            day_index = i;
+            break;
+        }
     }
     if (s_stats_valid && s_painted_date == today_key &&
         s_painted_goal == f->settings.daily_goal_min &&

@@ -333,7 +333,8 @@ static void parse_focus_attr(const char *json, const char *lim, deck_focus_attr_
     history = find_key_val(json, lim, "history");
     if (settings != NULL) {
         if (read_int_lim(settings, history != NULL ? history : lim, "work_min", &ival) &&
-            (ival == 15 || ival == 25 || ival == 45)) a->settings.work_min = (uint8_t)ival;
+            ival >= 0 && ival <= 255 && deck_focus_work_min_ok((uint8_t)ival))
+            a->settings.work_min = (uint8_t)ival;
         if (read_int_lim(settings, history != NULL ? history : lim, "daily_goal_min", &ival) &&
             ival >= 30 && ival <= 480 && ival % 30 == 0) a->settings.daily_goal_min = (uint16_t)ival;
         if (read_bool_lim(settings, history != NULL ? history : lim, "auto_start_breaks", &bval))
@@ -370,7 +371,8 @@ static void parse_focus_attr(const char *json, const char *lim, deck_focus_attr_
             snprintf(key, sizeof(key), "r%u", i);
             p = find_key_val(history, lim, key);
             if (p != NULL && sscanf(p, "[%lu,%u,%u]", &date, &at, &min) == 3 &&
-                date <= 20991231ul && at <= 2359u && (min == 15 || min == 25 || min == 45)) {
+                date <= 20991231ul && at <= 2359u && min <= 255u &&
+                deck_focus_work_min_ok((uint8_t)min)) {
                 a->history.recent[i] = (deck_focus_recent_t){ (uint32_t)date, (uint16_t)at, (uint8_t)min };
             }
         }

@@ -62,12 +62,19 @@ int main(void)
         assert(f.history.days[0].minutes == 0);
         assert(f.history.cycle_position == 1);
     }
-    f.history.week_key = 20261207;
-    f.history.days[0].date_key = 20261207;
+    f.history.week_key = 20261109;
+    f.history.days[0].date_key = 20261109;
     f.history.days[0].minutes = 45;
     f.history.days[0].sessions = 3;
     f.history.days[0].best_minutes = 15;
     f.history.days[0].best_hhmm = 1000;
+    f.history.recent_count = 0;
+    memset(f.history.days + 1, 0, sizeof(f.history.days) - sizeof(f.history.days[0]));
+    memset(f.history.recent, 0, sizeof(f.history.recent));
+    assert(deck_focus_history_valid(&f.history));
+    assert(!deck_focus_prune(&f, local_date(2020, 1, 6, 8, 0), true));
+    assert(f.history.week_key == 20261109);
+    assert(f.history.days[0].minutes == 45);
     deck_focus_reset_runtime(&f);
     f.timer.run = true;
     f.timer.remain_s = 1;
@@ -76,6 +83,50 @@ int main(void)
     assert(f.history.days[0].minutes == 60);
     f.history.days[0].best_hhmm = 1061;
     assert(!deck_focus_history_valid(&f.history));
+    {
+        time_t friday = local_date(2026, 11, 20, 10, 0);
+        deck_focus_defaults(&f);
+        arg.u8 = 15;
+        assert(deck_focus_apply(&f, DECK_ACT_FOCUS_SET_DURATION, &arg));
+        f.timer.run = true;
+        f.timer.remain_s = 1;
+        assert(deck_focus_tick(&f, friday, true) == DECK_FOCUS_COMPLETE_WORK);
+        assert(f.history.week_key == 20261116);
+        assert(f.history.days[4].date_key == 20261120);
+        assert(f.history.days[4].minutes == 15);
+        assert(f.history.days[4].sessions == 1);
+    }
+    {
+        time_t friday = local_date(2026, 11, 20, 10, 0);
+        deck_focus_defaults(&f);
+        arg.u8 = 15;
+        assert(deck_focus_apply(&f, DECK_ACT_FOCUS_SET_DURATION, &arg));
+        f.history.week_key = 20261123;
+        f.timer.run = true;
+        f.timer.remain_s = 1;
+        assert(deck_focus_tick(&f, friday, true) == DECK_FOCUS_COMPLETE_WORK);
+        assert(f.history.week_key == 20261116);
+        assert(f.history.days[4].date_key == 20261120);
+        assert(f.history.days[4].minutes == 15);
+        assert(f.history.days[4].sessions == 1);
+        assert(deck_focus_history_valid(&f.history));
+    }
+    {
+        deck_focus_defaults(&f);
+        f.history.week_key = 20261116;
+        f.history.days[0].date_key = 20261116;
+        f.history.days[0].minutes = 45;
+        f.history.days[0].sessions = 1;
+        f.history.days[0].best_minutes = 45;
+        f.history.days[0].best_hhmm = 1000;
+        assert(deck_focus_history_valid(&f.history));
+        assert(!deck_focus_prune(&f, local_date(2040, 1, 2, 8, 0), true));
+        assert(f.history.week_key == 20261116);
+        assert(f.history.days[0].minutes == 45);
+        assert(deck_focus_prune(&f, local_date(2026, 11, 23, 8, 0), true));
+        assert(f.history.week_key == 20261123);
+        assert(f.history.days[0].minutes == 0);
+    }
     printf("Focus backend tests passed\n");
     return 0;
 }

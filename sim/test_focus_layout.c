@@ -306,6 +306,33 @@ int main(void)
         assert_label_inside_parent(timer_session, "timer session");
         assert_label_inside_parent(full_min, "full-mode minutes");
         assert_label_inside_parent(full_sec, "full-mode seconds");
+        {
+            lv_obj_t *seconds_cap = find_label(full_overlay, "SECONDS");
+            lv_obj_t *remaining_cap = find_label(full_overlay, "REMAINING");
+            lv_area_t sec0;
+            lv_area_t rem0;
+            lv_area_t sec1;
+            lv_area_t rem1;
+
+            require_true(seconds_cap != NULL && remaining_cap != NULL,
+                         "full mode has Seconds and Remaining captions");
+            lv_obj_get_coords(seconds_cap, &sec0);
+            lv_obj_get_coords(remaining_cap, &rem0);
+            lv_label_set_text(full_sec, "11");
+            lv_obj_update_layout(lv_screen_active());
+            lv_obj_get_coords(seconds_cap, &sec1);
+            lv_obj_get_coords(remaining_cap, &rem1);
+            require_true(sec0.x1 == sec1.x1 && rem0.x1 == rem1.x1,
+                         "full-mode Seconds/Remaining stay put for narrow digits");
+            lv_label_set_text(full_sec, "88");
+            lv_obj_update_layout(lv_screen_active());
+            lv_obj_get_coords(seconds_cap, &sec1);
+            lv_obj_get_coords(remaining_cap, &rem1);
+            require_true(sec0.x1 == sec1.x1 && rem0.x1 == rem1.x1,
+                         "full-mode Seconds/Remaining stay put for wide digits");
+            lv_label_set_text(full_sec, "00");
+            lv_obj_update_layout(lv_screen_active());
+        }
         lv_obj_set_hidden(full_overlay, true);
         lv_obj_get_coords(timer_arc, &orbit_area);
         lv_obj_get_coords(lv_obj_get_parent(find_label(lv_screen_active(), "Start")), &start_area);
@@ -329,15 +356,18 @@ int main(void)
         deck_id_t fid = deck_find(DECK_TYPE_FOCUS);
         deck_obj_t fobj;
         time_t now = time(NULL);
-        struct tm t = *localtime(&now);
-        uint8_t weekday = (uint8_t)((t.tm_wday + 6) % 7);
-        uint32_t today_key = (uint32_t)(t.tm_year + 1900) * 10000u +
-                             (uint32_t)(t.tm_mon + 1) * 100u + (uint32_t)t.tm_mday;
-        t.tm_mday -= weekday;
-        (void)mktime(&t);
+        uint8_t weekday;
+        uint32_t today_key = deck_focus_date_key(now);
+        uint32_t week_key = deck_focus_week_key(now);
+        uint32_t week_days[DECK_FOCUS_WEEK_DAYS];
+        require_true(deck_focus_week_days(week_key, week_days), "current week days are valid");
+        weekday = 0;
+        while (weekday < 7 && week_days[weekday] != today_key) {
+            weekday++;
+        }
+        require_true(weekday < 7, "today is in the current focus week");
         require_true(deck_get_obj(fid, &fobj), "Focus object is readable");
-        fobj.attr.focus.history.week_key = (uint32_t)(t.tm_year + 1900) * 10000u +
-                                            (uint32_t)(t.tm_mon + 1) * 100u + (uint32_t)t.tm_mday;
+        fobj.attr.focus.history.week_key = week_key;
         fobj.attr.focus.history.days[weekday].date_key = today_key;
         fobj.attr.focus.history.days[weekday].minutes = 45;
         fobj.attr.focus.history.days[weekday].sessions = 3;

@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <time.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -271,6 +272,9 @@ bool deck_set_pinned(deck_id_t id, bool pinned);
 bool deck_delete(deck_id_t id);
 void deck_sync_notify(void);
 void deck_restore_objects(const deck_obj_t *objs, uint8_t count);
+uint32_t deck_focus_date_key(time_t now);
+uint32_t deck_focus_week_key(time_t now);
+bool deck_focus_week_days(uint32_t week_key, uint32_t out_days[DECK_FOCUS_WEEK_DAYS]);
 
 /* 1. Outbound / Local User Action (Updates RAM + queues to Hub Outbox) */
 bool deck_action(deck_id_t id, deck_act_t act, const deck_act_arg_t *arg);

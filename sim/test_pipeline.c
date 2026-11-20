@@ -89,6 +89,33 @@ int main(void)
         assert(deck_storage_to_json(&cfg, &focus, 1, json, sizeof(json)) > 0);
         assert(deck_storage_from_json(json, &loaded_cfg, restored, 1, &count));
         assert(restored[0].attr.focus.history.week_key == 0);
+        {
+            deck_obj_t one = {0};
+            deck_obj_t back[1] = {{0}};
+            uint8_t n = 0;
+            one.id = 3;
+            one.type = DECK_TYPE_FOCUS;
+            strcpy(one.name, "Focus");
+            one.attr.focus.settings.work_min = 15;
+            one.attr.focus.settings.daily_goal_min = 150;
+            one.attr.focus.settings.auto_start_breaks = true;
+            one.attr.focus.history.week_key = 20261116;
+            one.attr.focus.history.days[4].date_key = 20261120;
+            one.attr.focus.history.days[4].minutes = 15;
+            one.attr.focus.history.days[4].sessions = 1;
+            one.attr.focus.history.days[4].best_minutes = 15;
+            one.attr.focus.history.days[4].best_hhmm = 1532;
+            one.attr.focus.history.recent_count = 1;
+            one.attr.focus.history.recent[0].date_key = 20261120;
+            one.attr.focus.history.recent[0].hhmm = 1532;
+            one.attr.focus.history.recent[0].minutes = 15;
+            assert(deck_storage_to_json(&cfg, &one, 1, json, sizeof(json)) > 0);
+            assert(deck_storage_from_json(json, &loaded_cfg, back, 1, &n));
+            assert(n == 1);
+            assert(back[0].attr.focus.history.week_key == 20261116);
+            assert(back[0].attr.focus.history.days[4].minutes == 15);
+            assert(back[0].attr.focus.history.recent[0].minutes == 15);
+        }
         assert(!deck_storage_from_json("{\"objects\":[{\"id\":1}", &loaded_cfg,
                                        restored, 1, &count));
         {

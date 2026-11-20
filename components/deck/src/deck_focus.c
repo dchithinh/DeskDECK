@@ -20,6 +20,107 @@ static uint32_t date_key(const struct tm *t)
            (uint32_t)(t->tm_mon + 1) * 100u + (uint32_t)t->tm_mday;
 }
 
+static uint32_t make_date_key(int year, int month, int day)
+{
+    return (uint32_t)year * 10000u + (uint32_t)month * 100u + (uint32_t)day;
+}
+
+static int month_length(int year, int month)
+{
+    static const uint8_t days[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+
+    if (month < 1 || month > 12) {
+        return 0;
+    }
+    if (month == 2 && ((year % 4 == 0 && year % 100 != 0) || (year % 400 == 0))) {
+        return 29;
+    }
+    return days[month - 1];
+}
+
+static bool split_date_key(uint32_t key, int *year, int *month, int *day)
+{
+    int y = (int)(key / 10000u);
+    int m = (int)((key / 100u) % 100u);
+    int d = (int)(key % 100u);
+
+    if (y < 2020 || y > 2099 || m < 1 || m > 12 || d < 1 || d > month_length(y, m)) {
+        return false;
+    }
+    *year = y;
+    *month = m;
+    *day = d;
+    return true;
+}
+
+/* Sakamoto: 0 = Sunday. */
+static int civil_wday_sun0(int year, int month, int day)
+{
+    static const int t[] = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 };
+
+    if (month < 3) {
+        year--;
+    }
+    return (year + year / 4 - year / 100 + year / 400 + t[month - 1] + day) % 7;
+}
+
+static bool add_days_key(uint32_t key, int delta, uint32_t *out)
+{
+    int year;
+    int month;
+    int day;
+    int dim;
+
+    if (out == NULL || !split_date_key(key, &year, &month, &day)) {
+        return false;
+    }
+    day += delta;
+    while (day > (dim = month_length(year, month))) {
+        day -= dim;
+        month++;
+        if (month > 12) {
+            month = 1;
+            year++;
+        }
+        if (year > 2099) {
+            return false;
+        }
+    }
+    while (day < 1) {
+        month--;
+        if (month < 1) {
+            month = 12;
+            year--;
+        }
+        if (year < 2020) {
+            return false;
+        }
+        day += month_length(year, month);
+    }
+    *out = make_date_key(year, month, day);
+    return true;
+}
+
+bool deck_focus_week_days(uint32_t week_key, uint32_t out_days[DECK_FOCUS_WEEK_DAYS])
+{
+    int year;
+    int month;
+    int day;
+    uint8_t i;
+
+    if (out_days == NULL || !split_date_key(week_key, &year, &month, &day) ||
+            civil_wday_sun0(year, month, day) != 1) {
+        return false;
+    }
+    out_days[0] = week_key;
+    for (i = 1; i < DECK_FOCUS_WEEK_DAYS; i++) {
+        if (!add_days_key(week_key, (int)i, &out_days[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
 uint32_t deck_focus_date_key(time_t now)
 {
     struct tm t;
@@ -29,32 +130,23 @@ uint32_t deck_focus_date_key(time_t now)
 uint32_t deck_focus_week_key(time_t now)
 {
     struct tm t;
-    if (!local_parts(now, &t)) return 0;
-    t.tm_mday -= (t.tm_wday + 6) % 7;
-    t.tm_hour = 12;
-    t.tm_min = 0;
-    t.tm_sec = 0;
-    t.tm_isdst = -1;
-    if (mktime(&t) == (time_t)-1) return 0;
-    return date_key(&t);
-}
+    uint32_t today;
+    uint32_t monday;
+    int year;
+    int month;
+    int day;
 
-static bool parse_date_key(uint32_t key, struct tm *out)
-{
-    int year = (int)(key / 10000u);
-    int month = (int)((key / 100u) % 100u);
-    int day = (int)(key % 100u);
-    time_t epoch;
-    if (year < 2020 || year > 2099 || month < 1 || month > 12 || day < 1 || day > 31)
-        return false;
-    memset(out, 0, sizeof(*out));
-    out->tm_year = year - 1900;
-    out->tm_mon = month - 1;
-    out->tm_mday = day;
-    out->tm_hour = 12;
-    out->tm_isdst = -1;
-    epoch = mktime(out);
-    return epoch != (time_t)-1 && date_key(out) == key;
+    if (!local_parts(now, &t)) {
+        return 0;
+    }
+    today = date_key(&t);
+    if (!split_date_key(today, &year, &month, &day)) {
+        return 0;
+    }
+    if (!add_days_key(today, -((civil_wday_sun0(year, month, day) + 6) % 7), &monday)) {
+        return 0;
+    }
+    return monday;
 }
 
 static bool hhmm_valid(uint16_t hhmm)
@@ -64,7 +156,6 @@ static bool hhmm_valid(uint16_t hhmm)
 
 bool deck_focus_history_valid(const deck_focus_history_t *h)
 {
-    struct tm monday;
     uint32_t expected[DECK_FOCUS_WEEK_DAYS];
     uint8_t i, j;
     if (h == NULL || h->cycle_position > 3 || h->recent_count > DECK_FOCUS_RECENTS)
@@ -75,13 +166,9 @@ bool deck_focus_history_valid(const deck_focus_history_t *h)
             if (h->days[i].date_key || h->days[i].minutes || h->days[i].sessions) return false;
         return true;
     }
-    if (!parse_date_key(h->week_key, &monday) || monday.tm_wday != 1) return false;
+    if (!deck_focus_week_days(h->week_key, expected)) return false;
     for (i = 0; i < DECK_FOCUS_WEEK_DAYS; i++) {
-        struct tm day = monday;
         const deck_focus_day_t *d = &h->days[i];
-        day.tm_mday += i;
-        if (mktime(&day) == (time_t)-1) return false;
-        expected[i] = date_key(&day);
         if (d->date_key == 0) {
             if (d->minutes || d->sessions || d->best_minutes || d->best_hhmm) return false;
             continue;
@@ -89,19 +176,23 @@ bool deck_focus_history_valid(const deck_focus_history_t *h)
         if (d->date_key != expected[i] || d->sessions == 0 ||
             d->minutes < (uint32_t)d->sessions * 15u ||
             d->minutes > (uint32_t)d->sessions * 45u ||
-            (d->best_minutes != 15 && d->best_minutes != 25 && d->best_minutes != 45) ||
+            !deck_focus_work_min_ok(d->best_minutes) ||
             !hhmm_valid(d->best_hhmm)) return false;
     }
     for (i = 0; i < h->recent_count; i++) {
         const deck_focus_recent_t *r = &h->recent[i];
         bool found = false;
-        if ((r->minutes != 15 && r->minutes != 25 && r->minutes != 45) ||
-            !hhmm_valid(r->hhmm)) return false;
+        if (!deck_focus_work_min_ok(r->minutes) || !hhmm_valid(r->hhmm)) return false;
         for (j = 0; j < DECK_FOCUS_WEEK_DAYS; j++)
             if (r->date_key == expected[j]) found = true;
         if (!found) return false;
     }
     return true;
+}
+
+bool deck_focus_work_min_ok(uint8_t work_min)
+{
+    return work_min == 15 || work_min == 25 || work_min == 45;
 }
 
 void deck_focus_reset_runtime(deck_focus_attr_t *f)
@@ -129,7 +220,7 @@ bool deck_focus_apply(deck_focus_attr_t *f, deck_act_t act, const deck_act_arg_t
     switch (act) {
     case DECK_ACT_FOCUS_SET_DURATION:
     case DECK_ACT_SET_MINUTES:
-        if (arg == NULL || (arg->u8 != 15 && arg->u8 != 25 && arg->u8 != 45)) return false;
+        if (arg == NULL || !deck_focus_work_min_ok(arg->u8)) return false;
         f->settings.work_min = arg->u8;
         deck_focus_reset_runtime(f);
         return true;
@@ -165,51 +256,45 @@ bool deck_focus_apply(deck_focus_attr_t *f, deck_act_t act, const deck_act_arg_t
     }
 }
 
-static bool rebase_history_week(deck_focus_history_t *history, uint32_t week)
+static bool week_is_soon_after(uint32_t stored, uint32_t now_week)
 {
-    struct tm old_monday;
-    struct tm new_monday;
-    uint32_t old_dates[DECK_FOCUS_WEEK_DAYS];
-    uint32_t new_dates[DECK_FOCUS_WEEK_DAYS];
     uint8_t i;
-    uint8_t j;
+    uint32_t next;
 
-    if (!parse_date_key(history->week_key, &old_monday) ||
-        !parse_date_key(week, &new_monday)) return false;
-    for (i = 0; i < DECK_FOCUS_WEEK_DAYS; i++) {
-        struct tm old_day = old_monday;
-        struct tm new_day = new_monday;
-        old_day.tm_mday += i;
-        new_day.tm_mday += i;
-        if (mktime(&old_day) == (time_t)-1 || mktime(&new_day) == (time_t)-1)
+    if (stored == 0 || now_week == stored) {
+        return false;
+    }
+    next = stored;
+    for (i = 1; i <= 8; i++) {
+        if (!add_days_key(stored, (int)i * 7, &next)) {
             return false;
-        old_dates[i] = date_key(&old_day);
-        new_dates[i] = date_key(&new_day);
-    }
-    for (i = 0; i < DECK_FOCUS_WEEK_DAYS; i++) {
-        if (history->days[i].date_key != 0) history->days[i].date_key = new_dates[i];
-    }
-    for (i = 0; i < history->recent_count; i++) {
-        for (j = 0; j < DECK_FOCUS_WEEK_DAYS; j++) {
-            if (history->recent[i].date_key == old_dates[j]) {
-                history->recent[i].date_key = new_dates[j];
-                break;
-            }
+        }
+        if (next == now_week) {
+            return true;
         }
     }
-    history->week_key = week;
-    return true;
+    return false;
 }
 
 bool deck_focus_prune(deck_focus_attr_t *f, time_t now, bool valid_date)
 {
     uint32_t week;
+    uint32_t days[DECK_FOCUS_WEEK_DAYS];
     uint8_t cycle;
     if (f == NULL || !valid_date) return false;
     week = deck_focus_week_key(now);
     if (week < 20200101u || week == f->history.week_key) return false;
-    if (week < f->history.week_key) {
-        return rebase_history_week(&f->history, week);
+    /* Clock behind a real stored week (boot RTC/NTP) must not rebase or wipe.
+     * An invalid leftover week_key is replaced so sessions can record again. */
+    if (f->history.week_key != 0 && week < f->history.week_key) {
+        if (deck_focus_week_days(f->history.week_key, days)) {
+            return false;
+        }
+    } else if (f->history.week_key != 0 &&
+               deck_focus_week_days(f->history.week_key, days) &&
+               !week_is_soon_after(f->history.week_key, week)) {
+        /* Far-ahead boot clocks must not look like a week rollover. */
+        return false;
     }
     cycle = f->history.cycle_position;
     memset(&f->history, 0, sizeof(f->history));
@@ -222,16 +307,32 @@ static void record_work(deck_focus_attr_t *f, time_t now, bool valid_date)
 {
     struct tm t;
     uint32_t week;
+    uint32_t days[DECK_FOCUS_WEEK_DAYS];
+    uint32_t dk;
     deck_focus_day_t *d;
     uint16_t hhmm;
     uint8_t i;
     if (!valid_date || !local_parts(now, &t)) return;
     week = deck_focus_week_key(now);
-    if (week < 20200101u || week != f->history.week_key) return;
-    i = (uint8_t)((t.tm_wday + 6) % 7);
+    if (week < 20200101u) return;
+    if (f->history.week_key != week) {
+        uint8_t cycle = f->history.cycle_position;
+
+        memset(&f->history, 0, sizeof(f->history));
+        f->history.week_key = week;
+        f->history.cycle_position = cycle;
+    }
+    if (!deck_focus_week_days(f->history.week_key, days)) return;
+    dk = date_key(&t);
+    for (i = 0; i < DECK_FOCUS_WEEK_DAYS; i++) {
+        if (days[i] == dk) {
+            break;
+        }
+    }
+    if (i >= DECK_FOCUS_WEEK_DAYS) return;
     d = &f->history.days[i];
     hhmm = (uint16_t)(t.tm_hour * 100 + t.tm_min);
-    d->date_key = date_key(&t);
+    d->date_key = dk;
     d->minutes += f->settings.work_min;
     d->sessions++;
     if (f->settings.work_min > d->best_minutes) {
@@ -240,7 +341,7 @@ static void record_work(deck_focus_attr_t *f, time_t now, bool valid_date)
     }
     if (f->history.recent_count < DECK_FOCUS_RECENTS) f->history.recent_count++;
     for (i = f->history.recent_count - 1; i > 0; --i) f->history.recent[i] = f->history.recent[i - 1];
-    f->history.recent[0].date_key = date_key(&t);
+    f->history.recent[0].date_key = dk;
     f->history.recent[0].hhmm = hhmm;
     f->history.recent[0].minutes = f->settings.work_min;
 }

@@ -672,13 +672,31 @@ static uint8_t tick_locked(time_t now, uint8_t hour, uint8_t minute,
                 *persist = true;
                 s_objs[i].seq++;
                 dirty = true;
+                ESP_LOGW("DECK", "Focus week rolled to %lu",
+                         (unsigned long)f->history.week_key);
             }
             if (elapsed_s > 0 && f->timer.run && f->timer.remain_s > 0) {
                 for (second = 0; second < elapsed_s && f->timer.run; second++) {
                     deck_focus_complete_t completed = deck_focus_tick(f, now, now >= DECK_TIME_MIN_VALID);
                     if (completed != DECK_FOCUS_COMPLETE_NONE) {
                         completed_mask |= (uint8_t)(1u << (completed - DECK_FOCUS_COMPLETE_WORK));
-                        if (completed == DECK_FOCUS_COMPLETE_WORK) *persist = true;
+                        if (completed == DECK_FOCUS_COMPLETE_WORK) {
+                            uint8_t d;
+
+                            *persist = true;
+                            for (d = 0; d < DECK_FOCUS_WEEK_DAYS; d++) {
+                                if (f->history.days[d].date_key == deck_focus_date_key(now)) {
+                                    break;
+                                }
+                            }
+                            ESP_LOGI("DECK",
+                                     "Focus work recorded week=%lu date=%lu slot=%u min=%u sessions=%u",
+                                     (unsigned long)f->history.week_key,
+                                     (unsigned long)deck_focus_date_key(now),
+                                     (unsigned)d,
+                                     (unsigned)(d < DECK_FOCUS_WEEK_DAYS ? f->history.days[d].minutes : 0),
+                                     (unsigned)(d < DECK_FOCUS_WEEK_DAYS ? f->history.days[d].sessions : 0));
+                        }
                     }
                 }
                 s_objs[i].seq++;
