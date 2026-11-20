@@ -7,11 +7,24 @@
 
 static uint8_t s_backlight = 80;
 static int s_sound_counts[3];
+static unsigned s_restart_count;
 
 bool hw_init(void)
 {
     s_backlight = 80;
+    s_restart_count = 0;
     return true;
+}
+
+void hw_restart(void)
+{
+    s_restart_count++;
+    board_restart();
+}
+
+int sim_restart_count(void)
+{
+    return (int)s_restart_count;
 }
 
 void hw_backlight_set(uint8_t pct)

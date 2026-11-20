@@ -36,6 +36,7 @@ typedef enum {
 } board_storage_type_t;
 
 bool board_init(void);
+void board_restart(void);
 bool board_display_start(void);
 bool board_display_started(void);
 bool board_display_lock(uint32_t timeout_ms);

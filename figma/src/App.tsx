@@ -13,6 +13,7 @@ type IconName =
   | "fan"
   | "focus"
   | "home"
+  | "info"
   | "lock"
   | "minus"
   | "moon"
@@ -82,6 +83,13 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       <>
         <path d="m3 11 9-8 9 8" />
         <path d="M5 10v10h14V10M9 20v-6h6v6" />
+      </>
+    ),
+    info: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 16v-4" />
+        <circle cx="12" cy="8" r=".8" fill="currentColor" stroke="none" />
       </>
     ),
     lock: (
@@ -1272,7 +1280,7 @@ export default function App() {
               </button>
               <button className="setting-row" onClick={() => open("panel-info")}>
                 <span className="setting-symbol">
-                  <Icon name="settings" />
+                  <Icon name="info" />
                 </span>
                 <span>
                   <b>Panel info</b>
@@ -1557,10 +1565,10 @@ export default function App() {
         {screen === "panel-info" && (
           <div className="screen detail-screen">
             {titleBar("Panel info", "About DeskDeck", () => open("settings"))}
-            <div className="sub-settings">
+            <div className="sub-settings panel-info-body">
               <div className="panel-identity">
                 <span>
-                  <Icon name="settings" size={33} />
+                  <Icon name="info" size={33} />
                 </span>
                 <div>
                   <small>DESK PANEL</small>
@@ -1582,13 +1590,9 @@ export default function App() {
                   </div>
                 ))}
               </div>
-              <div className="system-ready">
-                <i />
-                <span>
-                  <b>System ready</b>
-                  <small>All services are running normally</small>
-                </span>
-              </div>
+              <button className="primary-setting-button panel-reboot" type="button">
+                Reboot
+              </button>
             </div>
           </div>
         )}

@@ -2086,30 +2086,20 @@ input[type="range"]::-webkit-slider-thumb {
     500 11px "Space Grotesk",
     sans-serif;
 }
-.system-ready {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding-top: 2px;
+.panel-info-body {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
 }
-.system-ready > i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--lime);
-  box-shadow: 0 0 0 5px rgba(214, 246, 111, 0.08);
+.panel-info-body .info-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
-.system-ready span {
-  display: flex;
-  flex-direction: column;
-}
-.system-ready b {
-  font-size: 10px;
-}
-.system-ready small {
-  color: var(--muted);
-  font-size: 8px;
+.panel-reboot {
+  width: 100%;
+  flex-shrink: 0;
 }
 
 .add-feature-hero {

@@ -33,6 +33,10 @@ bool board_init(void)
     return true;
 }
 
+void board_restart(void)
+{
+}
+
 bool board_display_start(void)
 {
     s_disp = true;

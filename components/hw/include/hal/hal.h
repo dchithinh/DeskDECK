@@ -46,6 +46,7 @@ typedef struct {
 } hw_power_t;
 
 bool hw_init(void);
+void hw_restart(void);
 void hw_backlight_set(uint8_t pct);
 uint8_t hw_backlight_get(void);
 void hw_audio_beep(void);

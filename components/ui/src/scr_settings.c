@@ -294,7 +294,7 @@ static void enter_settings(lv_obj_t *root)
                 EVENT_OPEN_WIFI, &s_wifi_sub, &s_wifi_trail);
     setting_row(list, &ui_ico_moon, "Sleep display", sleep_buf, NULL,
                 EVENT_OPEN_SLEEP, &s_sleep_sub, NULL);
-    setting_row(list, &ui_ico_settings, "Panel info", "ESP32-S3 - v1.0", NULL,
+    setting_row(list, &ui_ico_info, "Panel info", "ESP32-S3 - v1.0", NULL,
                 EVENT_OPEN_INFO, NULL, NULL);
 
     s_seq = 0;
@@ -1289,22 +1289,26 @@ static lv_obj_t *make_info_row(lv_obj_t *list, const char *label, const char *va
     return v;
 }
 
+static void on_reboot(lv_event_t *e)
+{
+    (void)e;
+    hw_restart();
+}
+
 static void enter_info(lv_obj_t *root)
 {
     lv_obj_t *col;
     lv_obj_t *hero;
     lv_obj_t *txt;
     lv_obj_t *list;
-    lv_obj_t *rdy;
-    lv_obj_t *dot;
-    lv_obj_t *rtxt;
+    lv_obj_t *reboot;
 
     s_id_settings = deck_create(DECK_TYPE_SETTINGS, "Settings");
     ui_title_bar_back(root, "ABOUT DESKDECK", "Panel info", on_back_settings);
     col = make_sub_col(root);
 
     hero = make_hero_card(col, 86);
-    (void)make_symbol_box(hero, &ui_ico_settings, 52, 17, 33);
+    (void)make_symbol_box(hero, &ui_ico_info, 52, 17, 33);
     txt = lv_obj_create(hero);
     ui_strip(txt);
     lv_obj_set_flex_grow(txt, 1);
@@ -1319,9 +1323,12 @@ static void enter_info(lv_obj_t *root)
     ui_strip(list);
     ui_style_card(list);
     lv_obj_set_width(list, lv_pct(100));
-    lv_obj_set_height(list, LV_SIZE_CONTENT);
+    lv_obj_set_height(list, 1);
+    lv_obj_set_flex_grow(list, 1);
+    lv_obj_set_style_min_height(list, 0, 0);
     lv_obj_set_style_radius(list, 19, 0);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
 
     (void)make_info_row(list, "Software", "DeskDeck OS 1.0.0", false);
     (void)make_info_row(list, "Processor", "ESP32-S3 - Dual-core", false);
@@ -1329,31 +1336,14 @@ static void enter_info(lv_obj_t *root)
     (void)make_info_row(list, "Display", "4.0 inch - 480 × 480", false);
     s_info_net = make_info_row(list, "Network", "Desk Network", true);
 
-    rdy = lv_obj_create(col);
-    ui_strip(rdy);
-    lv_obj_set_width(rdy, lv_pct(100));
-    lv_obj_set_height(rdy, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(rdy, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(rdy, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(rdy, 10, 0);
-
-    dot = lv_obj_create(rdy);
-    ui_strip(dot);
-    lv_obj_set_size(dot, 9, 9);
-    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(dot, ui_col(COL_LIME), 0);
-    lv_obj_set_style_shadow_width(dot, 8, 0);
-    lv_obj_set_style_shadow_color(dot, ui_col(COL_LIME), 0);
-    lv_obj_set_style_shadow_opa(dot, LV_OPA_40, 0);
-
-    rtxt = lv_obj_create(rdy);
-    ui_strip(rtxt);
-    lv_obj_set_size(rtxt, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(rtxt, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(rtxt, 3, 0);
-    ui_label(rtxt, "System ready", &ui_font_dm_11, COL_INK);
-    ui_label(rtxt, "All services are running normally", &ui_font_dm_11, COL_MUTED);
+    reboot = lv_button_create(col);
+    ui_strip(reboot);
+    ui_clickable(reboot);
+    lv_obj_set_width(reboot, lv_pct(100));
+    lv_obj_set_height(reboot, 44);
+    ui_style_primary_button(reboot);
+    lv_obj_center(ui_label(reboot, "Reboot", &ui_font_sg_16, COL_LIME_INK));
+    lv_obj_add_event_cb(reboot, on_reboot, LV_EVENT_SHORT_CLICKED, NULL);
 
     s_seq = 0;
     poll_info();

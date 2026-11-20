@@ -17,6 +17,7 @@ extern const lv_image_dsc_t ui_ico_clock;
 extern const lv_image_dsc_t ui_ico_fan;
 extern const lv_image_dsc_t ui_ico_focus;
 extern const lv_image_dsc_t ui_ico_home;
+extern const lv_image_dsc_t ui_ico_info;
 extern const lv_image_dsc_t ui_ico_minus;
 extern const lv_image_dsc_t ui_ico_moon;
 extern const lv_image_dsc_t ui_ico_music;

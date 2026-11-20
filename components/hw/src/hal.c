@@ -29,6 +29,11 @@ bool hw_init(void)
     return true;
 }
 
+void hw_restart(void)
+{
+    board_restart();
+}
+
 void hw_backlight_set(uint8_t pct)
 {
     if (pct > 100) {

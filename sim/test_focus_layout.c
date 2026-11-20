@@ -16,6 +16,7 @@
 extern void scr_focus_test_set_now(time_t now);
 extern void deck_test_time_begin(uint64_t monotonic_ms);
 extern void deck_test_time_tick(time_t wall_s, uint64_t monotonic_ms);
+extern int sim_restart_count(void);
 
 #define TEST_HOR 480
 #define TEST_VER 480
@@ -140,6 +141,22 @@ static lv_obj_t *find_class(lv_obj_t *obj, const lv_obj_class_t *cls)
     }
     for (i = 0; i < lv_obj_get_child_count(obj); i++) {
         lv_obj_t *found = find_class(lv_obj_get_child(obj, i), cls);
+        if (found != NULL) {
+            return found;
+        }
+    }
+    return NULL;
+}
+
+static lv_obj_t *find_button_with_label(lv_obj_t *obj, const char *text)
+{
+    uint32_t i;
+
+    if (lv_obj_get_class(obj) == &lv_button_class && find_label(obj, text) != NULL) {
+        return obj;
+    }
+    for (i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *found = find_button_with_label(lv_obj_get_child(obj, i), text);
         if (found != NULL) {
             return found;
         }
@@ -468,6 +485,21 @@ int main(void)
             "Wi-Fi in-range list is present");
     require_true(find_class(lv_screen_active(), &lv_dropdown_class) == NULL,
             "Wi-Fi list is not a dropdown");
+
+    ui_sm_post(EVENT_OPEN_SETTINGS);
+    pump();
+    ui_sm_post(EVENT_OPEN_INFO);
+    pump();
+    settle_screen();
+    require_true(ui_sm_state() == STATE_INFO, "panel info opens");
+    require_true(find_label(lv_screen_active(), "System ready") == NULL,
+            "panel info has no System ready copy");
+    require_true(find_button_with_label(lv_screen_active(), "Reboot") != NULL,
+            "panel info has a Reboot button");
+    lv_obj_send_event(find_button_with_label(lv_screen_active(), "Reboot"),
+            LV_EVENT_SHORT_CLICKED, NULL);
+    pump();
+    require_true(sim_restart_count() == 1, "Reboot requests a panel restart");
 
     puts("[PASS] Focus Today, Week, and Settings layouts are reachable");
     return 0;
