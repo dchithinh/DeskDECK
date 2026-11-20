@@ -193,21 +193,45 @@ static int ser_one_obj(char *b, size_t c, const deck_obj_t *o)
 
 static int ser_settings_section(char *b, size_t c, const hw_persisted_settings_t *cfg)
 {
-    return snprintf(b, c,
-                    "  \"settings\": {\n"
-                    "    \"backlight_pct\": %u,\n"
-                    "    \"sleep_minutes\": %u,\n"
-                    "    \"night_dim\": %s,\n"
-                    "    \"wifi_ssid\": \"%s\",\n"
-                    "    \"wifi_pass\": \"%s\",\n"
-                    "    \"wifi_autoconnect\": %s\n"
-                    "  },\n",
-                    (unsigned)cfg->backlight_pct,
-                    (unsigned)cfg->sleep_minutes,
-                    cfg->night_dim ? "true" : "false",
-                    cfg->wifi_ssid,
-                    cfg->wifi_pass,
-                    cfg->wifi_autoconnect ? "true" : "false");
+    size_t off = 0;
+    uint8_t i;
+    uint8_t n_saved = cfg->wifi_saved_count;
+    int n;
+
+#define SAPP(...) do { \
+    n = snprintf(b + off, c - off, __VA_ARGS__); \
+    if (n < 0 || (size_t)n >= c - off) return -1; \
+    off += (size_t)n; \
+} while (0)
+
+    if (n_saved > HW_WIFI_SAVED_MAX) {
+        n_saved = HW_WIFI_SAVED_MAX;
+    }
+    SAPP("  \"settings\": {\n"
+         "    \"backlight_pct\": %u,\n"
+         "    \"sleep_minutes\": %u,\n"
+         "    \"night_dim\": %s,\n"
+         "    \"wifi_ssid\": \"%s\",\n"
+         "    \"wifi_pass\": \"%s\",\n"
+         "    \"wifi_autoconnect\": %s,\n"
+         "    \"wifi_last_ssid\": \"%s\",\n"
+         "    \"wifi_saved\": [\n",
+         (unsigned)cfg->backlight_pct,
+         (unsigned)cfg->sleep_minutes,
+         cfg->night_dim ? "true" : "false",
+         cfg->wifi_ssid,
+         cfg->wifi_pass,
+         cfg->wifi_autoconnect ? "true" : "false",
+         cfg->wifi_last_ssid);
+    for (i = 0; i < n_saved; i++) {
+        SAPP("      {\"ssid\": \"%s\", \"pass\": \"%s\"}%s\n",
+             cfg->wifi_saved[i].ssid,
+             cfg->wifi_saved[i].pass,
+             (i + 1 < n_saved) ? "," : "");
+    }
+    SAPP("    ]\n  },\n");
+#undef SAPP
+    return (int)off;
 }
 
 size_t deck_storage_to_json(const hw_persisted_settings_t *cfg,
@@ -422,6 +446,73 @@ static bool parse_one_obj(const char *start, const char *end, deck_obj_t *out)
     return true;
 }
 
+static uint8_t parse_wifi_saved_array(const char *json, const char *lim,
+                                     hw_wifi_login_t *out, uint8_t max)
+{
+    const char *pos = find_key_val(json, lim, "wifi_saved");
+    const char *p;
+    uint8_t count = 0;
+
+    if (pos == NULL || out == NULL || max == 0) {
+        return 0;
+    }
+    p = strchr(pos, '[');
+    if (p == NULL || (lim != NULL && p >= lim)) {
+        return 0;
+    }
+    p++;
+    while (*p != '\0' && *p != ']' && (lim == NULL || p < lim) && count < max) {
+        const char *item_start = strchr(p, '{');
+        const char *item_end;
+        int depth;
+        bool in_string;
+        bool escaped;
+
+        if (item_start == NULL || (lim != NULL && item_start >= lim)) {
+            break;
+        }
+        depth = 0;
+        in_string = false;
+        escaped = false;
+        item_end = item_start;
+        for (; *item_end != '\0' && (lim == NULL || item_end < lim); item_end++) {
+            if (escaped) {
+                escaped = false;
+                continue;
+            }
+            if (*item_end == '\\' && in_string) {
+                escaped = true;
+                continue;
+            }
+            if (*item_end == '"') {
+                in_string = !in_string;
+                continue;
+            }
+            if (in_string) {
+                continue;
+            }
+            if (*item_end == '{') {
+                depth++;
+            }
+            if (*item_end == '}' && --depth == 0) {
+                break;
+            }
+        }
+        if (*item_end == '\0' || (lim != NULL && item_end >= lim)) {
+            break;
+        }
+        (void)read_str_lim(item_start, item_end + 1, "ssid",
+                           out[count].ssid, sizeof(out[count].ssid));
+        (void)read_str_lim(item_start, item_end + 1, "pass",
+                           out[count].pass, sizeof(out[count].pass));
+        if (out[count].ssid[0] != '\0') {
+            count++;
+        }
+        p = item_end + 1;
+    }
+    return count;
+}
+
 static void parse_settings_obj(const char *json, hw_persisted_settings_t *out)
 {
     const char *set_start = find_key_val(json, NULL, "settings");
@@ -447,6 +538,21 @@ static void parse_settings_obj(const char *json, hw_persisted_settings_t *out)
         out->wifi_autoconnect = bval;
     } else {
         out->wifi_autoconnect = true;
+    }
+    (void)read_str_lim(scope, NULL, "wifi_last_ssid", out->wifi_last_ssid,
+                       sizeof(out->wifi_last_ssid));
+    out->wifi_saved_count = parse_wifi_saved_array(scope, NULL, out->wifi_saved,
+                                                   HW_WIFI_SAVED_MAX);
+    if (out->wifi_saved_count == 0 && out->wifi_ssid[0] != '\0') {
+        memcpy(out->wifi_saved[0].ssid, out->wifi_ssid, sizeof(out->wifi_saved[0].ssid));
+        memcpy(out->wifi_saved[0].pass, out->wifi_pass, sizeof(out->wifi_saved[0].pass));
+        out->wifi_saved[0].ssid[sizeof(out->wifi_saved[0].ssid) - 1] = '\0';
+        out->wifi_saved[0].pass[sizeof(out->wifi_saved[0].pass) - 1] = '\0';
+        out->wifi_saved_count = 1;
+        if (out->wifi_last_ssid[0] == '\0') {
+            memcpy(out->wifi_last_ssid, out->wifi_ssid, sizeof(out->wifi_last_ssid));
+            out->wifi_last_ssid[sizeof(out->wifi_last_ssid) - 1] = '\0';
+        }
     }
 }
 

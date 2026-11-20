@@ -17,6 +17,7 @@ extern "C" {
 typedef struct {
     char ssid[BOARD_WIFI_SSID_LEN];
     int8_t rssi;
+    bool open;
 } board_wifi_ap_t;
 
 typedef enum {
@@ -55,6 +56,7 @@ bool board_rtc_set(time_t now);
 bool board_wifi_init(void);
 uint8_t board_wifi_scan(board_wifi_ap_t *out, uint8_t max_ap);
 bool board_wifi_connect(const char *ssid, const char *pass);
+void board_wifi_disconnect(void);
 board_wifi_state_t board_wifi_status(void);
 
 bool board_storage_init(void);

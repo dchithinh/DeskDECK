@@ -128,6 +128,7 @@ uint8_t hw_wifi_scan(hw_wifi_ap_t *out, uint8_t max_ap)
         memcpy(out[i].ssid, aps[i].ssid, HW_WIFI_SSID_LEN);
         out[i].ssid[HW_WIFI_SSID_LEN - 1] = '\0';
         out[i].rssi = aps[i].rssi;
+        out[i].open = aps[i].open;
     }
     return n;
 }
@@ -135,6 +136,11 @@ uint8_t hw_wifi_scan(hw_wifi_ap_t *out, uint8_t max_ap)
 bool hw_wifi_connect(const char *ssid, const char *pass)
 {
     return board_wifi_connect(ssid, pass);
+}
+
+void hw_wifi_disconnect(void)
+{
+    board_wifi_disconnect();
 }
 
 hw_wifi_state_t hw_wifi_status(void)

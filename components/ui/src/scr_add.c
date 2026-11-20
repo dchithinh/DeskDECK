@@ -60,13 +60,14 @@ static void on_row_clicked(lv_event_t *e)
 
 static void format_button_name(char *dst, size_t dst_len, const supported_btn_t *b)
 {
-    deck_obj_t existing[DECK_OBJ_MAX];
-    uint8_t count = deck_get_pinned(existing, DECK_OBJ_MAX);
+    deck_id_t ids[DECK_OBJ_MAX];
+    deck_obj_t one;
+    uint8_t count = deck_get_pinned_ids(ids, DECK_OBJ_MAX);
     uint8_t type_count = 0;
     uint8_t i;
 
     for (i = 0; i < count; i++) {
-        if (existing[i].type == b->type) {
+        if (deck_get_obj(ids[i], &one) && one.type == b->type) {
             type_count++;
         }
     }

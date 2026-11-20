@@ -25,6 +25,7 @@ static uint32_t     s_seq;
 static deck_id_t    s_next_id;
 static uint64_t     s_last_monotonic_ms;
 static uint32_t     s_tick_carry_ms;
+static bool         s_wifi_boot_pending;
 
 #ifdef UI_SIM
 static CRITICAL_SECTION s_lock;
@@ -115,7 +116,8 @@ static bool act_ok(deck_type_t type, deck_act_t act)
     case DECK_TYPE_SETTINGS:
         return act == DECK_ACT_SET_BACKLIGHT || act == DECK_ACT_EVENING ||
                act == DECK_ACT_SCAN_WIFI || act == DECK_ACT_SELECT_WIFI ||
-               act == DECK_ACT_CONNECT_WIFI || act == DECK_ACT_SET_SLEEP ||
+               act == DECK_ACT_CONNECT_WIFI || act == DECK_ACT_FORGET_WIFI ||
+               act == DECK_ACT_SET_SLEEP ||
                act == DECK_ACT_TOGGLE_NIGHT_DIM;
     case DECK_TYPE_WEATHER:
         return false;
@@ -171,6 +173,12 @@ static void fill_clock(uint8_t *hour, uint8_t *minute, char *greet, time_t now)
 {
     struct tm tmv;
 
+    if (now < DECK_TIME_MIN_VALID) {
+        *hour = 24;
+        *minute = 0;
+        greet[0] = '\0';
+        return;
+    }
     deck_localtime(now, &tmv);
     *hour = (uint8_t)tmv.tm_hour;
     *minute = (uint8_t)tmv.tm_min;
@@ -205,11 +213,13 @@ static bool scan_wifi_aps(deck_settings_wifi_t *w)
     w->ap_count = n;
     for (i = 0; i < n; i++) {
         if (strncmp(w->aps[i].ssid, aps[i].ssid, DECK_SSID_LEN) != 0 ||
-                w->aps[i].rssi != aps[i].rssi) {
+                w->aps[i].rssi != aps[i].rssi ||
+                w->aps[i].open != aps[i].open) {
             changed = true;
         }
         copy_str(w->aps[i].ssid, DECK_SSID_LEN, aps[i].ssid);
         w->aps[i].rssi = aps[i].rssi;
+        w->aps[i].open = aps[i].open;
     }
     if (n > 0 && !ssid_in_aps(w, w->ssid)) {
         copy_str(w->ssid, DECK_SSID_LEN, w->aps[0].ssid);
@@ -452,15 +462,102 @@ static bool act_settings_wifi(deck_settings_wifi_t *w, const deck_act_arg_t *arg
     return true;
 }
 
+static int wifi_saved_index(const deck_settings_wifi_t *w, const char *ssid)
+{
+    uint8_t i;
+
+    if (ssid == NULL || ssid[0] == '\0') {
+        return -1;
+    }
+    for (i = 0; i < w->saved_count && i < DECK_WIFI_SAVED_MAX; i++) {
+        if (strncmp(w->saved[i].ssid, ssid, DECK_SSID_LEN) == 0) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+static void wifi_remember_success(deck_settings_wifi_t *w)
+{
+    int idx;
+
+    if (w->ssid[0] == '\0') {
+        return;
+    }
+    idx = wifi_saved_index(w, w->ssid);
+    if (idx >= 0) {
+        if (w->pending_pass[0] != '\0') {
+            copy_str(w->saved[idx].pass, DECK_WIFI_PASS_LEN, w->pending_pass);
+        }
+        copy_str(w->last_ssid, DECK_SSID_LEN, w->ssid);
+        return;
+    }
+    if (w->saved_count >= DECK_WIFI_SAVED_MAX) {
+        memmove(&w->saved[0], &w->saved[1],
+                sizeof(w->saved[0]) * (DECK_WIFI_SAVED_MAX - 1));
+        w->saved_count = DECK_WIFI_SAVED_MAX - 1;
+        memset(&w->saved[w->saved_count], 0, sizeof(w->saved[0]));
+    }
+    copy_str(w->saved[w->saved_count].ssid, DECK_SSID_LEN, w->ssid);
+    copy_str(w->saved[w->saved_count].pass, DECK_WIFI_PASS_LEN, w->pending_pass);
+    w->saved_count++;
+    copy_str(w->last_ssid, DECK_SSID_LEN, w->ssid);
+}
+
 static bool act_settings_connect(deck_settings_wifi_t *w, const char *pass)
 {
-    if (!hw_wifi_connect(w->ssid, pass)) {
+    const char *use_pass = (pass != NULL) ? pass : "";
+    int idx;
+
+    copy_str(w->pending_pass, DECK_WIFI_PASS_LEN, use_pass);
+    if (use_pass[0] == '\0') {
+        idx = wifi_saved_index(w, w->ssid);
+        if (idx >= 0) {
+            use_pass = w->saved[idx].pass;
+            copy_str(w->pending_pass, DECK_WIFI_PASS_LEN, use_pass);
+        }
+    }
+    if (!hw_wifi_connect(w->ssid, use_pass)) {
         w->state = DECK_WIFI_STATE_FAIL;
         w->on = false;
         return true;
     }
     w->state = DECK_WIFI_STATE_CONNECTING;
     w->on = false;
+    return true;
+}
+
+static bool act_settings_forget(deck_settings_wifi_t *w, const char *ssid)
+{
+    int idx;
+    uint8_t i;
+    bool current;
+
+    if ((ssid == NULL || ssid[0] == '\0') && w->ssid[0] != '\0') {
+        ssid = w->ssid;
+    }
+    if (ssid == NULL || ssid[0] == '\0') {
+        return false;
+    }
+    current = (strncmp(w->ssid, ssid, DECK_SSID_LEN) == 0);
+    idx = wifi_saved_index(w, ssid);
+    if (idx >= 0) {
+        for (i = (uint8_t)idx; i + 1 < w->saved_count; i++) {
+            w->saved[i] = w->saved[i + 1];
+        }
+        w->saved_count--;
+        memset(&w->saved[w->saved_count], 0, sizeof(w->saved[0]));
+        if (strncmp(w->last_ssid, ssid, DECK_SSID_LEN) == 0) {
+            w->last_ssid[0] = '\0';
+        }
+    } else if (!current) {
+        return false;
+    }
+    if (current) {
+        hw_wifi_disconnect();
+        w->on = false;
+        w->state = DECK_WIFI_STATE_DISCONNECTED;
+    }
     return true;
 }
 
@@ -478,6 +575,8 @@ static bool act_settings(deck_settings_attr_t *a, deck_act_t act,
         return act_settings_wifi(&a->wifi, arg);
     case DECK_ACT_CONNECT_WIFI:
         return act_settings_connect(&a->wifi, arg->s);
+    case DECK_ACT_FORGET_WIFI:
+        return act_settings_forget(&a->wifi, arg->s);
     case DECK_ACT_SET_SLEEP:
         return act_settings_sleep_min(&a->sleep, arg->u8);
     case DECK_ACT_TOGGLE_NIGHT_DIM:
@@ -561,18 +660,22 @@ static uint8_t tick_locked(time_t now, uint8_t hour, uint8_t minute,
             if (tick_settings_wifi(&st->wifi)) {
                 s_objs[i].seq++;
                 dirty = true;
+                if (st->wifi.state == DECK_WIFI_STATE_CONNECTED) {
+                    wifi_remember_success(&st->wifi);
+                    *persist = true;
+                }
             }
         }
         if (s_objs[i].type == DECK_TYPE_FOCUS) {
             f = &s_objs[i].attr.focus;
-            if (deck_focus_prune(f, now, now >= 1577836800)) {
+            if (deck_focus_prune(f, now, now >= DECK_TIME_MIN_VALID)) {
                 *persist = true;
                 s_objs[i].seq++;
                 dirty = true;
             }
             if (elapsed_s > 0 && f->timer.run && f->timer.remain_s > 0) {
                 for (second = 0; second < elapsed_s && f->timer.run; second++) {
-                    deck_focus_complete_t completed = deck_focus_tick(f, now, now >= 1577836800);
+                    deck_focus_complete_t completed = deck_focus_tick(f, now, now >= DECK_TIME_MIN_VALID);
                     if (completed != DECK_FOCUS_COMPLETE_NONE) {
                         completed_mask |= (uint8_t)(1u << (completed - DECK_FOCUS_COMPLETE_WORK));
                         if (completed == DECK_FOCUS_COMPLETE_WORK) *persist = true;
@@ -629,7 +732,12 @@ static void time_tick_at(time_t now, uint64_t monotonic_now_ms)
     if (elapsed_s > 3600u) elapsed_s = 3600u;
     completed_mask = tick_locked(now, hour, minute, greet, elapsed_s, &persist);
     db_unlock();
-    if (persist) deck_sync_notify();
+    if (persist) {
+        deck_sync_notify();
+    }
+    if (s_wifi_boot_pending) {
+        deck_wifi_boot_reconnect();
+    }
     for (sound = 0; sound < 3; sound++) {
         if ((completed_mask & (1u << sound)) != 0) {
             hw_focus_completion_sound((hw_sound_t)sound);
@@ -729,6 +837,7 @@ static void init_settings_from_storage(deck_id_t sid)
         db_unlock();
         hw_backlight_set(loaded.display.backlight_pct);
     }
+    deck_wifi_boot_reconnect();
 }
 
 void deck_init(void)
@@ -795,6 +904,85 @@ deck_type_t deck_type_from_str(const char *str)
     if (strcmp(str, "settings") == 0) return DECK_TYPE_SETTINGS;
     if (strcmp(str, "camera") == 0)   return DECK_TYPE_CAMERA;
     return DECK_TYPE_NONE;
+}
+
+static bool ssid_in_hw_aps(const hw_wifi_ap_t *aps, uint8_t n, const char *ssid)
+{
+    uint8_t i;
+
+    if (ssid == NULL || ssid[0] == '\0') {
+        return false;
+    }
+    for (i = 0; i < n; i++) {
+        if (strncmp(aps[i].ssid, ssid, DECK_SSID_LEN) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void deck_wifi_boot_reconnect(void)
+{
+    deck_id_t id;
+    deck_obj_t obj;
+    hw_wifi_ap_t aps[DECK_WIFI_AP_MAX];
+    uint8_t n;
+    uint8_t i;
+    char ssid[DECK_SSID_LEN];
+    deck_act_arg_t arg = {0};
+
+    id = deck_find(DECK_TYPE_SETTINGS);
+    if (id == DECK_ID_NONE || !deck_get_obj(id, &obj)) {
+        return;
+    }
+    n = hw_wifi_scan(aps, DECK_WIFI_AP_MAX);
+    if (n == 0) {
+        s_wifi_boot_pending = true;
+        return;
+    }
+    s_wifi_boot_pending = false;
+    ssid[0] = '\0';
+    if (obj.attr.settings.wifi.last_ssid[0] != '\0' &&
+            wifi_saved_index(&obj.attr.settings.wifi, obj.attr.settings.wifi.last_ssid) >= 0 &&
+            ssid_in_hw_aps(aps, n, obj.attr.settings.wifi.last_ssid)) {
+        copy_str(ssid, DECK_SSID_LEN, obj.attr.settings.wifi.last_ssid);
+    }
+    if (ssid[0] == '\0') {
+        for (i = 0; i < obj.attr.settings.wifi.saved_count && i < DECK_WIFI_SAVED_MAX; i++) {
+            if (ssid_in_hw_aps(aps, n, obj.attr.settings.wifi.saved[i].ssid)) {
+                copy_str(ssid, DECK_SSID_LEN, obj.attr.settings.wifi.saved[i].ssid);
+                break;
+            }
+        }
+    }
+    if (ssid[0] == '\0') {
+        return;
+    }
+    arg.s = ssid;
+    (void)deck_action(id, DECK_ACT_SELECT_WIFI, &arg);
+    arg.s = "";
+    (void)deck_action(id, DECK_ACT_CONNECT_WIFI, &arg);
+}
+
+bool deck_wifi_login_known(const char *ssid)
+{
+    deck_obj_t obj;
+    deck_id_t id;
+    uint8_t i;
+
+    if (ssid == NULL || ssid[0] == '\0') {
+        return false;
+    }
+    id = deck_find(DECK_TYPE_SETTINGS);
+    if (id == DECK_ID_NONE || !deck_get_obj(id, &obj)) {
+        return false;
+    }
+    for (i = 0; i < obj.attr.settings.wifi.saved_count && i < DECK_WIFI_SAVED_MAX; i++) {
+        if (strncmp(obj.attr.settings.wifi.saved[i].ssid, ssid, DECK_SSID_LEN) == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool deck_camera_config_validate(const deck_camera_config_t *cfg)
@@ -1031,6 +1219,23 @@ uint8_t deck_get_pinned(deck_obj_t *out_arr, uint8_t max_count)
     return copied;
 }
 
+uint8_t deck_get_pinned_ids(deck_id_t *out_ids, uint8_t max_count)
+{
+    uint8_t i, copied = 0;
+
+    if (out_ids == NULL || max_count == 0) {
+        return 0;
+    }
+    db_lock();
+    for (i = 0; i < s_count && copied < max_count; i++) {
+        if (s_objs[i].pinned && s_objs[i].type != DECK_TYPE_SETTINGS) {
+            out_ids[copied++] = s_objs[i].id;
+        }
+    }
+    db_unlock();
+    return copied;
+}
+
 bool deck_set_pinned(deck_id_t id, bool pinned)
 {
     deck_obj_t *o;
@@ -1199,6 +1404,9 @@ bool deck_action(deck_id_t id, deck_act_t act, const deck_act_arg_t *arg)
             deck_sync_notify();
         }
         enqueue_user_job(id, type, act, arg);
+        if (act == DECK_ACT_SCAN_WIFI && s_wifi_boot_pending) {
+            deck_wifi_boot_reconnect();
+        }
     }
     return dirty;
 }

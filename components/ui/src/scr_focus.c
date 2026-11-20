@@ -837,6 +837,37 @@ static void enter_focus(lv_obj_t *root)
     poll_focus();
 }
 
+static bool fill_expected_days(uint32_t week, uint32_t expected_days[7])
+{
+    struct tm monday = {0};
+    uint8_t i;
+    int year = (int)(week / 10000u);
+    int month = (int)((week / 100u) % 100u);
+    int day = (int)(week % 100u);
+
+    if (year < 2020 || month < 1 || month > 12 || day < 1 || day > 31) {
+        return false;
+    }
+    monday.tm_year = year - 1900;
+    monday.tm_mon = month - 1;
+    monday.tm_mday = day;
+    monday.tm_hour = 12;
+    monday.tm_isdst = -1;
+    if (mktime(&monday) == (time_t)-1) {
+        return false;
+    }
+    for (i = 0; i < 7; i++) {
+        struct tm part = monday;
+        part.tm_mday += (int)i;
+        if (mktime(&part) == (time_t)-1) {
+            return false;
+        }
+        expected_days[i] = (uint32_t)(part.tm_year + 1900) * 10000u +
+                           (uint32_t)(part.tm_mon + 1) * 100u + (uint32_t)part.tm_mday;
+    }
+    return true;
+}
+
 static void paint_focus_stats(const deck_focus_attr_t *f)
 {
     time_t now = time(NULL);
@@ -844,48 +875,49 @@ static void paint_focus_stats(const deck_focus_attr_t *f)
     if (s_test_now != 0) now = s_test_now;
 #endif
     struct tm tmv;
-    const deck_focus_day_t *today;
+    const deck_focus_day_t *today = NULL;
     uint32_t week;
     uint16_t total = 0;
     uint16_t max_day = 0;
     uint32_t expected_days[7];
+    uint32_t today_key;
     uint8_t best_day = 0;
-    uint8_t day_index;
+    uint8_t day_index = 255;
     uint8_t streak = 0;
     uint8_t i;
     char buf[48];
     static const char *const names[7] = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
 
+    memset(expected_days, 0, sizeof(expected_days));
+    if (now >= DECK_TIME_MIN_VALID) {
 #ifdef UI_SIM
-    { struct tm *p = localtime(&now); if (p == NULL) return; tmv = *p; }
+        { struct tm *p = localtime(&now); if (p == NULL) return; tmv = *p; }
 #else
-    if (localtime_r(&now, &tmv) == NULL) return;
+        if (localtime_r(&now, &tmv) == NULL) return;
 #endif
-    day_index = (uint8_t)((tmv.tm_wday + 6) % 7);
-    {
-        uint32_t today_key = (uint32_t)(tmv.tm_year + 1900) * 10000u +
-                             (uint32_t)(tmv.tm_mon + 1) * 100u + (uint32_t)tmv.tm_mday;
-        if (s_stats_valid && s_painted_date == today_key &&
-            s_painted_goal == f->settings.daily_goal_min &&
-            memcmp(&s_painted_history, &f->history, sizeof(f->history)) == 0) return;
-        s_painted_date = today_key;
+        day_index = (uint8_t)((tmv.tm_wday + 6) % 7);
+        today_key = (uint32_t)(tmv.tm_year + 1900) * 10000u +
+                    (uint32_t)(tmv.tm_mon + 1) * 100u + (uint32_t)tmv.tm_mday;
+        tmv.tm_mday -= day_index;
+        tmv.tm_hour = 12;
+        tmv.tm_isdst = -1;
+        (void)mktime(&tmv);
+        week = (uint32_t)(tmv.tm_year + 1900) * 10000u +
+               (uint32_t)(tmv.tm_mon + 1) * 100u + (uint32_t)tmv.tm_mday;
+        (void)fill_expected_days(week, expected_days);
+    } else {
+        today_key = 0;
+        week = f->history.week_key;
+        (void)fill_expected_days(week, expected_days);
     }
-    tmv.tm_mday -= day_index;
-    tmv.tm_hour = 12;
-    tmv.tm_isdst = -1;
-    (void)mktime(&tmv);
-    week = (uint32_t)(tmv.tm_year + 1900) * 10000u +
-           (uint32_t)(tmv.tm_mon + 1) * 100u + (uint32_t)tmv.tm_mday;
-    for (i = 0; i < 7; i++) {
-        struct tm day = tmv;
-        day.tm_mday += i;
-        (void)mktime(&day);
-        expected_days[i] = (uint32_t)(day.tm_year + 1900) * 10000u +
-                           (uint32_t)(day.tm_mon + 1) * 100u + (uint32_t)day.tm_mday;
+    if (s_stats_valid && s_painted_date == today_key &&
+        s_painted_goal == f->settings.daily_goal_min &&
+        memcmp(&s_painted_history, &f->history, sizeof(f->history)) == 0) return;
+    s_painted_date = today_key;
+    if (day_index < 7 && f->history.week_key == week &&
+            f->history.days[day_index].date_key == expected_days[day_index]) {
+        today = &f->history.days[day_index];
     }
-    today = f->history.week_key == week &&
-            f->history.days[day_index].date_key == expected_days[day_index] ?
-            &f->history.days[day_index] : NULL;
     s_tracked_minutes = today != NULL ? today->minutes : 0;
     s_completed_sessions = today != NULL ? today->sessions : 0;
 

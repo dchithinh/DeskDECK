@@ -8,10 +8,12 @@ type IconName =
   | "camera"
   | "check"
   | "chevron"
+  | "close"
   | "clock"
   | "fan"
   | "focus"
   | "home"
+  | "lock"
   | "minus"
   | "moon"
   | "music"
@@ -52,6 +54,12 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
     ),
     check: <path d="m5 12 4 4L19 6" />,
     chevron: <path d="m9 18 6-6-6-6" />,
+    close: (
+      <>
+        <path d="M7 7l10 10" />
+        <path d="M17 7 7 17" />
+      </>
+    ),
     clock: (
       <>
         <circle cx="12" cy="12" r="8" />
@@ -74,6 +82,12 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       <>
         <path d="m3 11 9-8 9 8" />
         <path d="M5 10v10h14V10M9 20v-6h6v6" />
+      </>
+    ),
+    lock: (
+      <>
+        <rect x="6" y="11" width="12" height="10" rx="2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
       </>
     ),
     minus: <path d="M5 12h14" />,
@@ -249,9 +263,10 @@ function DeskKeyboard({ onClose }: { onClose: () => void }) {
 
 const pad = (value: number) => String(value).padStart(2, "0");
 const wifiNetworks = [
-  { name: "Desk Network", signal: "Strong" },
-  { name: "Home 5G", signal: "Strong" },
-  { name: "Studio Guest", signal: "Good" },
+  { name: "Desk Network", signal: "Strong", open: false },
+  { name: "Home 5G", signal: "Strong", open: false },
+  { name: "Studio Guest", signal: "Good", open: false },
+  { name: "Cafe Open", signal: "Fair", open: true },
 ];
 const supportedButtons = [
   { id: "camera", label: "Camera", description: "View a Pi camera stream", icon: "camera" },
@@ -292,6 +307,14 @@ export default function App() {
   const [wifiNetwork, setWifiNetwork] = useState("Desk Network");
   const [wifiPassword, setWifiPassword] = useState("");
   const [wifiConnected, setWifiConnected] = useState(true);
+  const [wifiSaved, setWifiSaved] = useState<string[]>(["Desk Network"]);
+  const [wifiPasswordSsid, setWifiPasswordSsid] = useState<string | null>(null);
+  const [wifiSetupSsid, setWifiSetupSsid] = useState<string | null>(null);
+  const [wifiScanning, setWifiScanning] = useState(false);
+  const wifiLongPress = useRef<{ timer: number | null; fired: boolean }>({
+    timer: null,
+    fired: false,
+  });
   const [sleepAfter, setSleepAfter] = useState("10 min");
   const [nightDim, setNightDim] = useState(true);
   const [addedButtons, setAddedButtons] = useState<AddedButton[]>([]);
@@ -319,6 +342,14 @@ export default function App() {
     const clock = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(clock);
   }, []);
+
+  useEffect(() => {
+    if (!wifiScanning) {
+      return;
+    }
+    const timer = window.setTimeout(() => setWifiScanning(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [wifiScanning]);
 
   useEffect(() => {
     if (!running) return;
@@ -1255,70 +1286,193 @@ export default function App() {
 
         {screen === "wifi-settings" && (
           <div className={`screen detail-screen${deskKeyboardOpen ? " wifi-typing" : ""}`}>
-            {titleBar("Wi-Fi", "Connectivity", () => open("settings"))}
-            <div className="sub-settings">
+            {titleBar("Wi-Fi", "Connectivity", () => {
+              setDeskKeyboardOpen(false);
+              setWifiPasswordSsid(null);
+              open("settings");
+            })}
+            <div className="sub-settings wifi-body">
               <div className="wifi-current">
                 <span className="setting-symbol">
                   <Icon name="wifi" />
                 </span>
                 <div>
-                  <small>{wifiConnected ? "Connected to" : "Selected network"}</small>
-                  <strong>{wifiNetwork}</strong>
+                  <small>{wifiConnected ? "Connected to" : "Not connected"}</small>
+                  <strong>{wifiConnected ? wifiNetwork : "Choose a network"}</strong>
                 </div>
                 <i className={wifiConnected ? "online" : ""} />
               </div>
 
-              <span className="section-label">Available networks</span>
-              <div className="wifi-select">
-                <Icon name="wifi" size={22} />
-                <label>
-                  <select
-                    aria-label="Available Wi-Fi networks"
-                    value={wifiNetwork}
-                    onChange={(event) => {
-                      setWifiNetwork(event.target.value);
-                      setWifiConnected(false);
+              <span className="section-label">In range</span>
+              <button
+                className="secondary-setting-button wifi-scan"
+                type="button"
+                disabled={wifiScanning}
+                onClick={() => {
+                  setWifiScanning(true);
+                  setWifiPasswordSsid(null);
+                  setDeskKeyboardOpen(false);
+                }}
+              >
+                {wifiScanning ? "Scanning..." : "Scan"}
+              </button>
+              <div className="wifi-list" aria-label="In-range Wi-Fi networks">
+                {wifiNetworks.map((network) => {
+                  const saved = wifiSaved.includes(network.name);
+                  const clearLongPress = () => {
+                    if (wifiLongPress.current.timer !== null) {
+                      window.clearTimeout(wifiLongPress.current.timer);
+                      wifiLongPress.current.timer = null;
+                    }
+                  };
+                  return (
+                    <button
+                      className={`wifi-ap${wifiNetwork === network.name && wifiConnected ? " is-current" : ""}`}
+                      key={network.name}
+                      type="button"
+                      onContextMenu={(event) => event.preventDefault()}
+                      onPointerDown={() => {
+                        wifiLongPress.current.fired = false;
+                        clearLongPress();
+                        wifiLongPress.current.timer = window.setTimeout(() => {
+                          wifiLongPress.current.fired = true;
+                          wifiLongPress.current.timer = null;
+                          setWifiSetupSsid(network.name);
+                          setWifiPasswordSsid(null);
+                          setDeskKeyboardOpen(false);
+                        }, 500);
+                      }}
+                      onPointerUp={clearLongPress}
+                      onPointerLeave={clearLongPress}
+                      onPointerCancel={clearLongPress}
+                      onClick={() => {
+                        if (wifiLongPress.current.fired) {
+                          wifiLongPress.current.fired = false;
+                          return;
+                        }
+                        if (saved || network.open) {
+                          setWifiNetwork(network.name);
+                          setWifiConnected(true);
+                          setWifiPassword("");
+                          setWifiPasswordSsid(null);
+                          setDeskKeyboardOpen(false);
+                          if (!saved) {
+                            setWifiSaved((prev) =>
+                              prev.includes(network.name) ? prev : [...prev, network.name],
+                            );
+                          }
+                          return;
+                        }
+                        setWifiNetwork(network.name);
+                        setWifiConnected(false);
+                        setWifiPassword("");
+                        setWifiPasswordSsid(network.name);
+                        setDeskKeyboardOpen(true);
+                      }}
+                    >
+                      <span className="setting-symbol">
+                        <Icon name="wifi" />
+                      </span>
+                      <span>
+                        <b>{network.name}</b>
+                        <small>
+                          {network.signal} signal
+                          {saved ? " - Saved" : network.open ? " - Open" : " - Secured"}
+                        </small>
+                      </span>
+                      <Icon name={saved || network.open ? "check" : "lock"} size={18} />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {wifiPasswordSsid !== null && (
+              <div className="wifi-sheet">
+                <div className="wifi-form">
+                  <label htmlFor="wifi-password">Password for {wifiPasswordSsid}</label>
+                  <input
+                    id="wifi-password"
+                    type="password"
+                    value={wifiPassword}
+                    placeholder="Enter network password"
+                    onChange={(event) => setWifiPassword(event.target.value)}
+                    onFocus={() => setDeskKeyboardOpen(true)}
+                    onPointerDown={() => setDeskKeyboardOpen(true)}
+                  />
+                </div>
+                <div className="wifi-sheet-actions">
+                  <button
+                    className="secondary-setting-button"
+                    onClick={() => {
+                      setWifiPasswordSsid(null);
+                      setDeskKeyboardOpen(false);
                       setWifiPassword("");
                     }}
                   >
-                    {wifiNetworks.map(({ name }) => (
-                      <option value={name} key={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                  <small>
-                    {wifiNetworks.find(({ name }) => name === wifiNetwork)?.signal} signal - Secured
-                  </small>
-                </label>
-                <Icon name="chevron" size={20} />
+                    Cancel
+                  </button>
+                  <button
+                    className="primary-setting-button"
+                    disabled={!wifiPassword}
+                    onClick={() => {
+                      setWifiConnected(true);
+                      setWifiSaved((prev) =>
+                        prev.includes(wifiPasswordSsid) ? prev : [...prev, wifiPasswordSsid],
+                      );
+                      setWifiPasswordSsid(null);
+                      setDeskKeyboardOpen(false);
+                      setWifiPassword("");
+                    }}
+                  >
+                    <Icon name="wifi" size={20} />
+                    Connect
+                  </button>
+                </div>
               </div>
-
-              <div className="wifi-form">
-                <label htmlFor="wifi-password">Password</label>
-                <input
-                  id="wifi-password"
-                  type="password"
-                  value={wifiPassword}
-                  placeholder="Enter network password"
-                  onChange={(event) => setWifiPassword(event.target.value)}
-                  onFocus={() => setDeskKeyboardOpen(true)}
-                  onPointerDown={() => setDeskKeyboardOpen(true)}
-                />
-              </div>
-              <button
-                className="primary-setting-button"
-                onClick={() => {
-                  setDeskKeyboardOpen(false);
-                  setWifiConnected(true);
-                }}
-                disabled={!wifiPassword && !wifiConnected}
-              >
-                <Icon name={wifiConnected ? "check" : "wifi"} size={20} />
-                {wifiConnected ? "Connected" : "Connect"}
-              </button>
-            </div>
+            )}
             {deskKeyboardOpen && <DeskKeyboard onClose={() => setDeskKeyboardOpen(false)} />}
+            {wifiSetupSsid !== null && (
+              <div
+                className="confirm-scrim"
+                role="dialog"
+                aria-modal="true"
+                aria-label={`${wifiSetupSsid} setup`}
+                onClick={() => setWifiSetupSsid(null)}
+              >
+                <div className="confirm-card wifi-setup-card" onClick={(event) => event.stopPropagation()}>
+                  <button
+                    className="icon-button wifi-setup-close"
+                    type="button"
+                    aria-label="Close"
+                    onClick={() => setWifiSetupSsid(null)}
+                  >
+                    <Icon name="close" size={18} />
+                  </button>
+                  <span className="confirm-icon">
+                    <Icon name="wifi" size={22} />
+                  </span>
+                  <b>{wifiSetupSsid}</b>
+                  <small>Network setup</small>
+                  {(wifiSaved.includes(wifiSetupSsid) ||
+                    (wifiConnected && wifiNetwork === wifiSetupSsid)) && (
+                    <button
+                      className="wifi-setup-forget"
+                      type="button"
+                      onClick={() => {
+                        const ssid = wifiSetupSsid;
+                        setWifiSaved((prev) => prev.filter((name) => name !== ssid));
+                        if (wifiNetwork === ssid) {
+                          setWifiConnected(false);
+                        }
+                        setWifiSetupSsid(null);
+                      }}
+                    >
+                      Forget
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

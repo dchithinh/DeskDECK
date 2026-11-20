@@ -16,6 +16,8 @@
 static const char *TAG = "board.wifi";
 static SemaphoreHandle_t s_lock;
 static board_wifi_ap_t s_aps[BOARD_WIFI_AP_MAX];
+static board_wifi_ap_t s_scan_tmp[BOARD_WIFI_AP_MAX];
+static wifi_ap_record_t s_scan_recs[SCAN_REC_MAX];
 static uint8_t s_ap_count;
 static bool s_ready;
 static bool s_scanning;
@@ -80,22 +82,22 @@ static bool has_ssid(const board_wifi_ap_t *list, uint8_t count, const char *ssi
 
 static void store_ap_records(const wifi_ap_record_t *recs, uint16_t rec_count)
 {
-    board_wifi_ap_t tmp[BOARD_WIFI_AP_MAX];
     uint8_t n = 0;
     uint16_t i;
 
     for (i = 0; i < rec_count && n < BOARD_WIFI_AP_MAX; i++) {
         const char *ssid = (const char *)recs[i].ssid;
-        if (ssid[0] == '\0' || has_ssid(tmp, n, ssid)) {
+        if (ssid[0] == '\0' || has_ssid(s_scan_tmp, n, ssid)) {
             continue;
         }
-        copy_ssid(tmp[n].ssid, ssid, BOARD_WIFI_SSID_LEN);
-        tmp[n].rssi = recs[i].rssi;
+        copy_ssid(s_scan_tmp[n].ssid, ssid, BOARD_WIFI_SSID_LEN);
+        s_scan_tmp[n].rssi = recs[i].rssi;
+        s_scan_tmp[n].open = (recs[i].authmode == WIFI_AUTH_OPEN);
         n++;
     }
 
     (void)xSemaphoreTake(s_lock, portMAX_DELAY);
-    memcpy(s_aps, tmp, sizeof(tmp));
+    memcpy(s_aps, s_scan_tmp, sizeof(s_aps));
     s_ap_count = n;
     s_scanning = false;
     (void)xSemaphoreGive(s_lock);
@@ -103,11 +105,11 @@ static void store_ap_records(const wifi_ap_record_t *recs, uint16_t rec_count)
 
 static void handle_scan_done(void)
 {
-    wifi_ap_record_t recs[SCAN_REC_MAX];
     uint16_t num = SCAN_REC_MAX;
 
-    if (esp_wifi_scan_get_ap_records(&num, recs) == ESP_OK) {
-        store_ap_records(recs, num);
+    /* Event task stack is 2304 bytes; wifi_ap_record_t[16] does not fit on it. */
+    if (esp_wifi_scan_get_ap_records(&num, s_scan_recs) == ESP_OK) {
+        store_ap_records(s_scan_recs, num);
     } else {
         (void)xSemaphoreTake(s_lock, portMAX_DELAY);
         s_scanning = false;
@@ -186,7 +188,6 @@ static void start_async_scan(void)
 bool board_wifi_init(void)
 {
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-    wifi_config_t saved_cfg = {0};
     esp_err_t err;
 
     if (s_ready) {
@@ -212,7 +213,7 @@ bool board_wifi_init(void)
     }
     (void)esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &on_wifi_event, NULL);
     (void)esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &on_ip_event, NULL);
-    err = esp_wifi_set_storage(WIFI_STORAGE_FLASH);
+    err = esp_wifi_set_storage(WIFI_STORAGE_RAM);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "Wi-Fi credential storage init failed (%s)", esp_err_to_name(err));
         return false;
@@ -222,19 +223,6 @@ bool board_wifi_init(void)
         return false;
     }
     s_ready = true;
-    err = esp_wifi_get_config(WIFI_IF_STA, &saved_cfg);
-    if (err == ESP_OK && saved_cfg.sta.ssid[0] != '\0') {
-        set_wifi_state(BOARD_WIFI_STATE_CONNECTING);
-        err = esp_wifi_connect();
-        if (err == ESP_OK) {
-            ESP_LOGI(TAG, "Reconnecting to saved Wi-Fi network");
-            return true;
-        }
-        ESP_LOGW(TAG, "Saved Wi-Fi reconnect failed to start (%s)", esp_err_to_name(err));
-        set_wifi_state(BOARD_WIFI_STATE_FAIL);
-    } else if (err != ESP_OK) {
-        ESP_LOGW(TAG, "Could not read saved Wi-Fi config (%s)", esp_err_to_name(err));
-    }
     start_async_scan();
     return true;
 }
@@ -284,6 +272,16 @@ bool board_wifi_connect(const char *ssid, const char *pass)
         return false;
     }
     return true;
+}
+
+void board_wifi_disconnect(void)
+{
+    if (!s_ready) {
+        set_wifi_state(BOARD_WIFI_STATE_DISCONNECTED);
+        return;
+    }
+    (void)esp_wifi_disconnect();
+    set_wifi_state(BOARD_WIFI_STATE_DISCONNECTED);
 }
 
 board_wifi_state_t board_wifi_status(void)

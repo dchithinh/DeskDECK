@@ -38,7 +38,7 @@ if ($paramTest) {
     if ($paramBinary) {
         & $cmake --build $build --target test_focus_backend test_focus_binary
     } else {
-        & $cmake --build $build --target test_focus_backend test_camera_backend test_camera_decode test_camera_stream test_pipeline test_focus_layout test_camera_ui test_display_sleep test_time_sync
+        & $cmake --build $build --target test_focus_backend test_camera_backend test_camera_decode test_camera_stream test_pipeline test_focus_layout test_camera_ui test_display_sleep test_time_sync test_wifi_backend test_wifi_ui
     }
 } else {
     & $cmake --build $build
@@ -48,7 +48,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if ($paramTest) {
-    $testNames = if ($paramBinary) { @('test_focus_backend', 'test_focus_binary') } else { @('test_display_sleep', 'test_focus_backend', 'test_camera_backend', 'test_camera_decode', 'test_camera_stream', 'test_pipeline', 'test_focus_layout', 'test_camera_ui', 'test_time_sync') }
+    $testNames = if ($paramBinary) { @('test_focus_backend', 'test_focus_binary') } else { @('test_display_sleep', 'test_focus_backend', 'test_camera_backend', 'test_camera_decode', 'test_camera_stream', 'test_pipeline', 'test_focus_layout', 'test_camera_ui', 'test_time_sync', 'test_wifi_backend', 'test_wifi_ui') }
     foreach ($name in $testNames) {
         $testExe = Join-Path $build "$name.exe"
         $testDir = Join-Path $build "$name-data"

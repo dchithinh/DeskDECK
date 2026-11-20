@@ -10,6 +10,8 @@ extern "C" {
 
 #define DECK_SSID_LEN 32
 #define DECK_WIFI_AP_MAX 6
+#define DECK_WIFI_SAVED_MAX 4
+#define DECK_WIFI_PASS_LEN 64
 #define DECK_TRACK_LEN 32
 #define DECK_ARTIST_LEN 32
 #define DECK_GREET_LEN 24
@@ -20,6 +22,8 @@ extern "C" {
 #define DECK_CAMERA_PASS_LEN 64
 #define DECK_OBJ_MAX 16
 #define DECK_ID_NONE 0
+/* Civil time before 2020-01-01 UTC is untrusted (epoch / empty RTC). */
+#define DECK_TIME_MIN_VALID 1577836800
 
 typedef uint8_t deck_id_t;
 
@@ -56,6 +60,7 @@ typedef enum {
     DECK_ACT_SCAN_WIFI,
     DECK_ACT_SELECT_WIFI,
     DECK_ACT_CONNECT_WIFI,
+    DECK_ACT_FORGET_WIFI,
     DECK_ACT_SET_SLEEP,
     DECK_ACT_TOGGLE_NIGHT_DIM,
     DECK_ACT_FOCUS_SET_DURATION,
@@ -155,7 +160,13 @@ typedef struct {
 
 typedef struct {
     char ssid[DECK_SSID_LEN];
+    char pass[DECK_WIFI_PASS_LEN];
+} deck_wifi_login_t;
+
+typedef struct {
+    char ssid[DECK_SSID_LEN];
     int8_t rssi;
+    bool open;
 } deck_wifi_ap_t;
 
 typedef enum {
@@ -182,6 +193,10 @@ typedef struct {
     char ssid[DECK_SSID_LEN];
     uint8_t ap_count;
     deck_wifi_ap_t aps[DECK_WIFI_AP_MAX];
+    uint8_t saved_count;
+    deck_wifi_login_t saved[DECK_WIFI_SAVED_MAX];
+    char last_ssid[DECK_SSID_LEN];
+    char pending_pass[DECK_WIFI_PASS_LEN];
 } deck_settings_wifi_t;
 
 typedef struct {
@@ -240,6 +255,8 @@ deck_id_t deck_find_by_name(deck_type_t type, const char *name);
 
 const char *deck_type_to_str(deck_type_t type);
 deck_type_t deck_type_from_str(const char *str);
+bool deck_wifi_login_known(const char *ssid);
+void deck_wifi_boot_reconnect(void);
 bool deck_camera_config_validate(const deck_camera_config_t *cfg);
 bool deck_camera_set_config(deck_id_t id, const deck_camera_config_t *cfg);
 bool deck_camera_set_name(deck_id_t id, const char *name);
@@ -249,6 +266,7 @@ bool deck_get_obj(deck_id_t id, deck_obj_t *out);
 uint8_t deck_get_all(deck_obj_t *out_arr, uint8_t max_count);
 uint8_t deck_get_by_room(const char *room, deck_obj_t *out_arr, uint8_t max_count);
 uint8_t deck_get_pinned(deck_obj_t *out_arr, uint8_t max_count);
+uint8_t deck_get_pinned_ids(deck_id_t *out_ids, uint8_t max_count);
 bool deck_set_pinned(deck_id_t id, bool pinned);
 bool deck_delete(deck_id_t id);
 void deck_sync_notify(void);

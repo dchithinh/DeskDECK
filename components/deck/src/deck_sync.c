@@ -39,7 +39,7 @@ bool deck_sync_is_persisted_act(deck_act_t act)
     case DECK_ACT_SET_BACKLIGHT:
     case DECK_ACT_SET_SLEEP:
     case DECK_ACT_TOGGLE_NIGHT_DIM:
-    case DECK_ACT_CONNECT_WIFI:
+    case DECK_ACT_FORGET_WIFI:
 #if DECK_STORAGE_FORMAT_JSON
     case DECK_ACT_TOGGLE_ON:
     case DECK_ACT_SET_ON:
@@ -140,6 +140,20 @@ static void pack_persisted_cfg(const deck_settings_attr_t *s, hw_persisted_setti
     out->night_dim = s->sleep.night_dim;
     safe_copy_str(out->wifi_ssid, sizeof(out->wifi_ssid), s->wifi.ssid);
     out->wifi_autoconnect = true;
+    out->wifi_saved_count = s->wifi.saved_count;
+    if (out->wifi_saved_count > HW_WIFI_SAVED_MAX) {
+        out->wifi_saved_count = HW_WIFI_SAVED_MAX;
+    }
+    {
+        uint8_t i;
+        for (i = 0; i < out->wifi_saved_count; i++) {
+            safe_copy_str(out->wifi_saved[i].ssid, sizeof(out->wifi_saved[i].ssid),
+                          s->wifi.saved[i].ssid);
+            safe_copy_str(out->wifi_saved[i].pass, sizeof(out->wifi_saved[i].pass),
+                          s->wifi.saved[i].pass);
+        }
+    }
+    safe_copy_str(out->wifi_last_ssid, sizeof(out->wifi_last_ssid), s->wifi.last_ssid);
 }
 
 static bool commit_snapshot_json(const hw_persisted_settings_t *cfg)
@@ -177,29 +191,48 @@ static bool commit_snapshot_json(const hw_persisted_settings_t *cfg)
 static bool commit_snapshot(void)
 {
     deck_id_t sid;
-    deck_obj_t sobj;
-    hw_persisted_settings_t cfg;
+    deck_obj_t *sobj;
+    hw_persisted_settings_t *cfg;
+    bool ok;
 
     sid = deck_find(DECK_TYPE_SETTINGS);
-    if (sid == DECK_ID_NONE || !deck_get_obj(sid, &sobj)) {
+    if (sid == DECK_ID_NONE) {
         ESP_LOGW(TAG, "Cannot commit: settings object not found");
         return false;
     }
+    sobj = malloc(sizeof(*sobj));
+    cfg = malloc(sizeof(*cfg));
+    if (sobj == NULL || cfg == NULL) {
+        ESP_LOGE(TAG, "Failed to allocate snapshot state");
+        free(sobj);
+        free(cfg);
+        return false;
+    }
+    if (!deck_get_obj(sid, sobj)) {
+        ESP_LOGW(TAG, "Cannot commit: settings object not found");
+        free(sobj);
+        free(cfg);
+        return false;
+    }
 
-    pack_persisted_cfg(&sobj.attr.settings, &cfg);
+    pack_persisted_cfg(&sobj->attr.settings, cfg);
 #if DECK_STORAGE_FORMAT_JSON
-    return commit_snapshot_json(&cfg);
+    ok = commit_snapshot_json(cfg);
 #else
-    bool ok = hw_storage_save_settings(&cfg);
-    if (ok) ok = save_focus_binary();
+    ok = hw_storage_save_settings(cfg);
+    if (ok) {
+        ok = save_focus_binary();
+    }
     if (ok) {
         ESP_LOGI(TAG, "Persisted settings saved (BL=%u%%, Sleep=%um, NightDim=%d, WiFi='%s')",
-                 cfg.backlight_pct, cfg.sleep_minutes, cfg.night_dim, cfg.wifi_ssid);
+                 cfg->backlight_pct, cfg->sleep_minutes, cfg->night_dim, cfg->wifi_ssid);
     } else {
         ESP_LOGE(TAG, "Failed to save persisted settings to storage");
     }
-    return ok;
 #endif
+    free(sobj);
+    free(cfg);
+    return ok;
 }
 
 #ifdef UI_SIM
@@ -262,6 +295,23 @@ static void apply_restored_settings(const hw_persisted_settings_t *cfg,
     if (cfg->wifi_ssid[0] != '\0') {
         safe_copy_str(out_settings->wifi.ssid, sizeof(out_settings->wifi.ssid), cfg->wifi_ssid);
     }
+    out_settings->wifi.saved_count = cfg->wifi_saved_count;
+    if (out_settings->wifi.saved_count > DECK_WIFI_SAVED_MAX) {
+        out_settings->wifi.saved_count = DECK_WIFI_SAVED_MAX;
+    }
+    {
+        uint8_t i;
+        for (i = 0; i < out_settings->wifi.saved_count; i++) {
+            safe_copy_str(out_settings->wifi.saved[i].ssid,
+                          sizeof(out_settings->wifi.saved[i].ssid),
+                          cfg->wifi_saved[i].ssid);
+            safe_copy_str(out_settings->wifi.saved[i].pass,
+                          sizeof(out_settings->wifi.saved[i].pass),
+                          cfg->wifi_saved[i].pass);
+        }
+    }
+    safe_copy_str(out_settings->wifi.last_ssid, sizeof(out_settings->wifi.last_ssid),
+                  cfg->wifi_last_ssid);
 }
 
 static bool load_initial_json(hw_persisted_settings_t *cfg,
@@ -307,6 +357,7 @@ static bool orig_load_initial(deck_settings_attr_t *out_settings)
     if (cfg.wifi_ssid[0] != '\0') {
         safe_copy_str(out_settings->wifi.ssid, sizeof(out_settings->wifi.ssid), cfg.wifi_ssid);
     }
+    apply_restored_settings(&cfg, out_settings);
     return true;
 }
 
@@ -370,7 +421,7 @@ bool deck_sync_init(void)
 #else
     BaseType_t ret;
 
-    ret = xTaskCreatePinnedToCore(sync_worker_task, "deck_sync", 3072, NULL, 1, &s_sync_task, 0);
+    ret = xTaskCreatePinnedToCore(sync_worker_task, "deck_sync", 4096, NULL, 1, &s_sync_task, 0);
     if (ret != pdPASS) {
         ESP_LOGE(TAG, "Failed to create deck_sync task");
         return false;

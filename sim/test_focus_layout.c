@@ -14,6 +14,8 @@
 #include <string.h>
 
 extern void scr_focus_test_set_now(time_t now);
+extern void deck_test_time_begin(uint64_t monotonic_ms);
+extern void deck_test_time_tick(time_t wall_s, uint64_t monotonic_ms);
 
 #define TEST_HOR 480
 #define TEST_VER 480
@@ -348,6 +350,26 @@ int main(void)
 
     week_view = open_tab("Week", "THIS WEEK", 3);
     require_true(find_label(week_view, "0h 45m") != NULL, "Week reads backend history");
+    scr_focus_test_set_now(60);
+    lv_tick_inc(210);
+    pump();
+    require_true(find_label(week_view, "0h 45m") != NULL,
+                 "Week keeps restored minutes while wall clock is still epoch");
+    {
+        deck_id_t sid = deck_find(DECK_TYPE_SETTINGS);
+        deck_obj_t settings;
+        lv_obj_t *bar = lv_obj_get_child(lv_screen_active(), 0);
+
+        deck_test_time_begin(200000);
+        deck_test_time_tick(60, 201000);
+        require_true(deck_get_obj(sid, &settings), "settings clock is readable");
+        require_true(settings.attr.settings.time.hour > 23,
+                     "epoch wall clock is not published as a civil time");
+        ui_chrome_paint();
+        require_true(find_label(bar, "--:--") != NULL,
+                     "header clock stays unset until time is trusted");
+    }
+    scr_focus_test_set_now(0);
     assert_scroll_reaches_last_child(week_view, "Week");
 
     {
@@ -439,23 +461,13 @@ int main(void)
     pump();
     settle_screen();
     require_true(ui_sm_state() == STATE_WIFI, "Wi-Fi screen opens");
-    {
-        lv_obj_t *pass = find_class(lv_screen_active(), &lv_textarea_class);
-
-        require_true(pass != NULL, "Wi-Fi password field is present");
-        require_true(lv_obj_get_height(pass) == 43, "Wi-Fi field height matches Figma");
-        require_true(lv_obj_get_style_radius(pass, 0) == 14,
-                "Wi-Fi field uses the Figma 14px radius");
-        require_true(lv_obj_get_style_border_width(pass, LV_PART_CURSOR) == 0,
-                "unfocused Wi-Fi field draws no caret");
-        lv_obj_add_state(pass, LV_STATE_FOCUSED);
-        require_true(lv_obj_get_style_border_width(pass, LV_PART_CURSOR) >= 2,
-                "focused Wi-Fi field draws a thick caret");
-        require_true(lv_color_eq(lv_obj_get_style_border_color(pass, LV_PART_CURSOR),
-                        ui_col(COL_INK)),
-                "Wi-Fi field caret contrasts with the field fill");
-        lv_obj_remove_state(pass, LV_STATE_FOCUSED);
-    }
+    require_true(find_label(lv_screen_active(), "Scan") != NULL ||
+                    find_label(lv_screen_active(), "Scanning...") != NULL,
+            "Wi-Fi Scan control is present");
+    require_true(find_label(lv_screen_active(), "Desk Network") != NULL,
+            "Wi-Fi in-range list is present");
+    require_true(find_class(lv_screen_active(), &lv_dropdown_class) == NULL,
+            "Wi-Fi list is not a dropdown");
 
     puts("[PASS] Focus Today, Week, and Settings layouts are reachable");
     return 0;

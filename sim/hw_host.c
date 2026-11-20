@@ -87,9 +87,10 @@ bool hw_display_ready(void)
 uint8_t hw_wifi_scan(hw_wifi_ap_t *out, uint8_t max_ap)
 {
     static const hw_wifi_ap_t defaults[] = {
-        { "Desk Network", -45 },
-        { "Home 5G", -52 },
-        { "Studio Guest", -68 },
+        { "Desk Network", -45, false },
+        { "Home 5G", -52, false },
+        { "Studio Guest", -68, false },
+        { "Cafe Open", -70, true },
     };
     uint8_t n = (uint8_t)(sizeof(defaults) / sizeof(defaults[0]));
     uint8_t i;
@@ -109,6 +110,11 @@ uint8_t hw_wifi_scan(hw_wifi_ap_t *out, uint8_t max_ap)
 bool hw_wifi_connect(const char *ssid, const char *pass)
 {
     return board_wifi_connect(ssid, pass);
+}
+
+void hw_wifi_disconnect(void)
+{
+    board_wifi_disconnect();
 }
 
 hw_wifi_state_t hw_wifi_status(void)

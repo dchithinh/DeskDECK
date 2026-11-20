@@ -96,8 +96,13 @@ void ui_chrome_paint(void)
         return;
     }
     s_seq = set.seq;
-    snprintf(buf, sizeof(buf), "%02u:%02u", set.attr.settings.time.hour, set.attr.settings.time.minute);
-    lv_label_set_text(s_clock, buf);
+    if (set.attr.settings.time.hour > 23) {
+        lv_label_set_text(s_clock, "--:--");
+    } else {
+        snprintf(buf, sizeof(buf), "%02u:%02u", set.attr.settings.time.hour,
+                 set.attr.settings.time.minute);
+        lv_label_set_text(s_clock, buf);
+    }
     lv_obj_set_hidden(s_wifi, set.attr.settings.wifi.state != DECK_WIFI_STATE_CONNECTED);
     lv_obj_set_style_image_recolor(s_wifi, ui_col(COL_LIME), 0);
     if (s_batt_fill != NULL) {

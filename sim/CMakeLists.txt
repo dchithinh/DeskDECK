@@ -167,6 +167,17 @@ add_executable(test_camera_backend
     ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
     ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
 )
+add_executable(test_wifi_backend
+    test_wifi_backend.c
+    board_host.c
+    hw_host.c
+    ${DESKDECK_ROOT}/components/hw/src/hal_storage_json.c
+    ${DESKDECK_ROOT}/components/deck/src/deck.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_focus.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_sync.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
+)
 add_executable(test_time_sync
     test_time_sync.c
     ${DESKDECK_ROOT}/components/board/src/board_time_sync_policy.c
@@ -194,11 +205,21 @@ target_compile_options(test_time_sync PRIVATE -UNDEBUG)
 target_compile_options(test_focus_backend PRIVATE -UNDEBUG)
 target_compile_options(test_camera_backend PRIVATE -UNDEBUG)
 target_compile_definitions(test_camera_backend PRIVATE UI_SIM=1)
+target_compile_options(test_wifi_backend PRIVATE -UNDEBUG)
+target_compile_definitions(test_wifi_backend PRIVATE UI_SIM=1)
 target_include_directories(test_focus_backend PRIVATE
     ${DESKDECK_ROOT}/components/deck/include
     ${DESKDECK_ROOT}/components/deck/src
 )
 target_include_directories(test_camera_backend PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/deck/src
+)
+target_include_directories(test_wifi_backend PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${DESKDECK_ROOT}/components/board/include
     ${DESKDECK_ROOT}/components/hw/include
@@ -254,6 +275,10 @@ add_executable(test_camera_ui
     test_camera_ui.c
     ${DESKDECK_SIM_SOURCES}
 )
+add_executable(test_wifi_ui
+    test_wifi_ui.c
+    ${DESKDECK_SIM_SOURCES}
+)
 add_executable(test_display_sleep
     test_display_sleep.c
     ${DESKDECK_SIM_SOURCES}
@@ -302,8 +327,26 @@ target_compile_definitions(test_camera_ui PRIVATE
 )
 target_compile_options(test_camera_ui PRIVATE -UNDEBUG)
 target_link_libraries(test_camera_ui PRIVATE lvgl::lvgl)
+target_include_directories(test_wifi_ui PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/camera/include
+    ${DESKDECK_ROOT}/components/ui/include
+    ${DESKDECK_ROOT}/components/ui/src
+)
+target_compile_definitions(test_wifi_ui PRIVATE
+    UI_SIM=1
+    SDL_MAIN_HANDLED=1
+)
+target_compile_options(test_wifi_ui PRIVATE -UNDEBUG)
+target_link_libraries(test_wifi_ui PRIVATE lvgl::lvgl)
 if(MINGW)
     target_link_libraries(test_pipeline PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
+    target_link_libraries(test_wifi_backend PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_display_sleep PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_camera_ui PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
+    target_link_libraries(test_wifi_ui PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
 endif()

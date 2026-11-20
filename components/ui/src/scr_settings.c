@@ -38,17 +38,17 @@ static uint8_t s_bright_preview_pct;
 static lv_obj_t *s_wifi_cur_state;
 static lv_obj_t *s_wifi_cur_ssid;
 static lv_obj_t *s_wifi_cur_dot;
-static lv_obj_t *s_wifi_dd;
-static lv_obj_t *s_wifi_sel_ssid;
-static lv_obj_t *s_wifi_sel_sig;
 static lv_obj_t *s_wifi_pass_ta;
-static lv_obj_t *s_wifi_btn;
-static lv_obj_t *s_wifi_btn_ico;
-static lv_obj_t *s_wifi_btn_lab;
 static lv_obj_t *s_wifi_cur_card;
 static lv_obj_t *s_wifi_sec_label;
+static lv_obj_t *s_wifi_scan_btn;
+static lv_obj_t *s_wifi_list;
+static lv_obj_t *s_wifi_sheet;
+static lv_obj_t *s_wifi_setup;
 static lv_obj_t *s_wifi_kb;
 static uint8_t s_wifi_scan_ticks;
+static char s_wifi_setup_ssid[DECK_SSID_LEN];
+static char s_wifi_sheet_ssid[DECK_SSID_LEN];
 
 /* Sleep Sub-Screen widgets */
 static lv_obj_t *s_sleep_hero_val;
@@ -101,18 +101,6 @@ static const char *rssi_label(int8_t rssi)
         return "Good";
     }
     return "Fair";
-}
-
-static const char *find_ap_signal(const deck_settings_wifi_t *w)
-{
-    uint8_t i;
-
-    for (i = 0; i < w->ap_count; i++) {
-        if (strncmp(w->aps[i].ssid, w->ssid, DECK_SSID_LEN) == 0) {
-            return rssi_label(w->aps[i].rssi);
-        }
-    }
-    return "Strong";
 }
 
 static lv_obj_t *make_sub_col(lv_obj_t *root)
@@ -385,164 +373,74 @@ static void apply_wifi_dot(deck_wifi_state_t state)
     }
 }
 
-static void apply_wifi_status_labels(deck_wifi_state_t state)
+static void apply_wifi_status_labels(const deck_settings_wifi_t *w)
 {
-    const char *state_txt = "SELECTED NETWORK";
-    const char *btn_txt = "Connect";
-    const lv_image_dsc_t *ico = &ui_ico_wifi;
+    const char *state_txt = "NOT CONNECTED";
+    const char *ssid_txt = "Choose a network";
 
-    switch (state) {
+    switch (w->state) {
     case DECK_WIFI_STATE_CONNECTED:
         state_txt = "CONNECTED TO";
-        btn_txt = "Connected";
-        ico = &ui_ico_check;
+        ssid_txt = w->ssid;
         break;
     case DECK_WIFI_STATE_CONNECTING:
         state_txt = "CONNECTING...";
-        btn_txt = "Connecting...";
+        ssid_txt = w->ssid;
         break;
     case DECK_WIFI_STATE_AUTH_FAIL:
         state_txt = "INCORRECT PASSWORD";
-        btn_txt = "Try Again";
+        ssid_txt = w->ssid;
         break;
     case DECK_WIFI_STATE_FAIL:
         state_txt = "CONNECTION FAILED";
-        btn_txt = "Try Again";
+        ssid_txt = w->ssid;
         break;
     default:
+        if (w->ssid[0] != '\0') {
+            ssid_txt = w->ssid;
+        }
         break;
     }
     if (s_wifi_cur_state != NULL) {
         lv_label_set_text(s_wifi_cur_state, state_txt);
     }
-    if (s_wifi_btn_lab != NULL) {
-        lv_label_set_text(s_wifi_btn_lab, btn_txt);
-    }
-    if (s_wifi_btn_ico != NULL) {
-        lv_image_set_src(s_wifi_btn_ico, ico);
+    if (s_wifi_cur_ssid != NULL) {
+        lv_label_set_text(s_wifi_cur_ssid, ssid_txt);
     }
 }
 
-static void update_wifi_btn_state(deck_wifi_state_t state)
+static void close_wifi_setup(void)
 {
-    const char *pw;
-    bool en;
-
-    if (s_wifi_btn == NULL) {
-        return;
+    if (s_wifi_setup != NULL) {
+        lv_obj_delete(s_wifi_setup);
+        s_wifi_setup = NULL;
     }
-    if (state == DECK_WIFI_STATE_CONNECTING) {
-        lv_obj_set_style_opa(s_wifi_btn, (lv_opa_t)120, 0);
-        return;
-    }
-    pw = s_wifi_pass_ta != NULL ? lv_textarea_get_text(s_wifi_pass_ta) : "";
-    en = (state == DECK_WIFI_STATE_CONNECTED) || (pw != NULL && pw[0] != '\0');
-    lv_obj_set_style_opa(s_wifi_btn, en ? LV_OPA_COVER : (lv_opa_t)89, 0);
+    s_wifi_setup_ssid[0] = '\0';
 }
 
-static void sync_wifi_dropdown(const deck_settings_wifi_t *w)
+static void hide_wifi_sheet(void)
 {
-    char opts[DECK_WIFI_AP_MAX * (DECK_SSID_LEN + 2)];
-    const char *cur_opts;
-    size_t pos = 0;
-    uint8_t i;
-    uint32_t sel = 0;
-
-    if (s_wifi_dd == NULL || w->ap_count == 0) {
-        return;
-    }
-    opts[0] = '\0';
-    for (i = 0; i < w->ap_count; i++) {
-        int r = snprintf(opts + pos, sizeof(opts) - pos, "%s%s",
-                         i > 0 ? "\n" : "", w->aps[i].ssid);
-        if (r > 0 && pos + (size_t)r < sizeof(opts)) {
-            pos += (size_t)r;
-        }
-        if (strncmp(w->aps[i].ssid, w->ssid, DECK_SSID_LEN) == 0) {
-            sel = i;
-        }
-    }
-    cur_opts = lv_dropdown_get_options(s_wifi_dd);
-    if (cur_opts == NULL || strcmp(cur_opts, opts) != 0) {
-        lv_dropdown_set_options(s_wifi_dd, opts);
-    }
-    if (lv_dropdown_get_selected(s_wifi_dd) != sel) {
-        lv_dropdown_set_selected(s_wifi_dd, sel);
-    }
-}
-
-static void on_wifi_dd_open(lv_event_t *e)
-{
-    lv_obj_t *dd = lv_event_get_target_obj(e);
-    lv_obj_t *list = lv_dropdown_get_list(dd);
-
     hide_wifi_keyboard();
-    if (list == NULL) {
-        return;
+    if (s_wifi_sheet != NULL) {
+        lv_obj_set_hidden(s_wifi_sheet, true);
     }
-    lv_obj_set_scrollable(list, false);
-    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_set_style_bg_color(list, ui_col(COL_CARD), 0);
-    lv_obj_set_style_bg_opa(list, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(list, 1, 0);
-    lv_obj_set_style_border_color(list, ui_col(COL_LINE), 0);
-    lv_obj_set_style_radius(list, 14, 0);
-    lv_obj_set_style_pad_all(list, 12, 0);
-    lv_obj_set_style_text_line_space(list, 12, 0);
-    lv_obj_set_style_text_font(list, &ui_font_dm_14, 0);
-    lv_obj_set_style_text_color(list, ui_col(COL_INK), 0);
-    lv_obj_set_style_bg_color(list, ui_col(COL_LIME), LV_PART_SELECTED | LV_STATE_CHECKED);
-    lv_obj_set_style_text_color(list, ui_col(COL_LIME_INK), LV_PART_SELECTED | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(list, ui_col(0x2A3318), LV_PART_SELECTED | LV_STATE_PRESSED);
-    lv_obj_set_style_text_color(list, ui_col(COL_INK), LV_PART_SELECTED | LV_STATE_PRESSED);
+    s_wifi_sheet_ssid[0] = '\0';
 }
 
-static void on_wifi_dd_changed(lv_event_t *e)
+static void do_connect_wifi(const char *pass)
 {
-    lv_obj_t *dd = lv_event_get_target_obj(e);
-    uint32_t idx = lv_dropdown_get_selected(dd);
-    deck_act_arg_t arg = { .u8 = (uint8_t)idx };
-
-    (void)deck_action(s_id_settings, DECK_ACT_SELECT_WIFI, &arg);
-    if (s_wifi_pass_ta != NULL) {
-        lv_textarea_set_text(s_wifi_pass_ta, "");
-    }
-    poll_wifi();
-}
-
-static void on_pass_changed(lv_event_t *e)
-{
-    deck_obj_t set;
-
-    (void)e;
-    if (deck_get_obj(s_id_settings, &set)) {
-        update_wifi_btn_state(set.attr.settings.wifi.state);
-    }
-}
-
-static void do_connect_wifi(void)
-{
-    deck_obj_t set;
-    const char *pw;
     deck_act_arg_t arg = {0};
 
-    if (!deck_get_obj(s_id_settings, &set)) {
-        return;
+    if (s_wifi_sheet_ssid[0] != '\0') {
+        arg.s = s_wifi_sheet_ssid;
+        (void)deck_action(s_id_settings, DECK_ACT_SELECT_WIFI, &arg);
     }
-    if (set.attr.settings.wifi.state == DECK_WIFI_STATE_CONNECTING) {
-        return;
-    }
-    pw = s_wifi_pass_ta != NULL ? lv_textarea_get_text(s_wifi_pass_ta) : "";
-    if (set.attr.settings.wifi.state != DECK_WIFI_STATE_CONNECTED &&
-        (pw == NULL || pw[0] == '\0')) {
-        return;
-    }
-    arg.s = pw;
+    arg.s = (pass != NULL) ? pass : "";
     (void)deck_action(s_id_settings, DECK_ACT_CONNECT_WIFI, &arg);
+    hide_wifi_sheet();
     poll_wifi();
 }
 
-/* Collapse the header rows while typing so the password field stays above the keyboard. */
 static void set_wifi_typing(bool typing)
 {
     if (s_wifi_cur_card != NULL) {
@@ -550,6 +448,12 @@ static void set_wifi_typing(bool typing)
     }
     if (s_wifi_sec_label != NULL) {
         lv_obj_set_hidden(s_wifi_sec_label, typing);
+    }
+    if (s_wifi_scan_btn != NULL) {
+        lv_obj_set_hidden(s_wifi_scan_btn, typing);
+    }
+    if (s_wifi_list != NULL) {
+        lv_obj_set_hidden(s_wifi_list, typing);
     }
     if (s_wifi_pass_ta != NULL) {
         lv_obj_set_style_border_color(s_wifi_pass_ta,
@@ -575,9 +479,6 @@ static void show_wifi_keyboard(void)
     if (s_wifi_kb == NULL || s_wifi_pass_ta == NULL) {
         return;
     }
-    if (s_wifi_dd != NULL && lv_dropdown_is_open(s_wifi_dd)) {
-        lv_dropdown_close(s_wifi_dd);
-    }
     lv_keyboard_set_textarea(s_wifi_kb, s_wifi_pass_ta);
     lv_obj_add_state(s_wifi_pass_ta, LV_STATE_FOCUSED);
     lv_obj_set_hidden(s_wifi_kb, false);
@@ -590,17 +491,34 @@ static void on_pass_click(lv_event_t *e)
     show_wifi_keyboard();
 }
 
+static void on_sheet_cancel(lv_event_t *e)
+{
+    (void)e;
+    hide_wifi_sheet();
+}
+
+static void on_sheet_connect(lv_event_t *e)
+{
+    const char *pw;
+
+    (void)e;
+    pw = s_wifi_pass_ta != NULL ? lv_textarea_get_text(s_wifi_pass_ta) : "";
+    if (pw == NULL || pw[0] == '\0') {
+        return;
+    }
+    do_connect_wifi(pw);
+}
+
 static void on_kb_ready(lv_event_t *e)
 {
     (void)e;
-    hide_wifi_keyboard();
-    do_connect_wifi();
+    on_sheet_connect(e);
 }
 
 static void on_kb_cancel(lv_event_t *e)
 {
     (void)e;
-    hide_wifi_keyboard();
+    hide_wifi_sheet();
 }
 
 static void make_wifi_keyboard(void)
@@ -614,16 +532,25 @@ static void make_wifi_keyboard(void)
     lv_obj_set_hidden(s_wifi_kb, true);
 }
 
-static void on_connect_wifi(lv_event_t *e)
+static void show_wifi_sheet(const char *ssid)
 {
-    (void)e;
-    hide_wifi_keyboard();
-    do_connect_wifi();
+    char lab[48];
+
+    strncpy(s_wifi_sheet_ssid, ssid, sizeof(s_wifi_sheet_ssid) - 1);
+    s_wifi_sheet_ssid[sizeof(s_wifi_sheet_ssid) - 1] = '\0';
+    if (s_wifi_sheet == NULL || s_wifi_pass_ta == NULL) {
+        return;
+    }
+    snprintf(lab, sizeof(lab), "Password for %s", ssid);
+    lv_label_set_text(lv_obj_get_child(s_wifi_sheet, 0), lab);
+    lv_textarea_set_text(s_wifi_pass_ta, "");
+    lv_obj_set_hidden(s_wifi_sheet, false);
+    show_wifi_keyboard();
 }
 
 static void make_wifi_current_card(lv_obj_t *col)
 {
-    lv_obj_t *cur = make_hero_card(col, 72);
+    lv_obj_t *cur = make_hero_card(col, 64);
     lv_obj_t *txt;
 
     s_wifi_cur_card = cur;
@@ -644,79 +571,296 @@ static void make_wifi_current_card(lv_obj_t *col)
     lv_obj_set_style_bg_opa(s_wifi_cur_dot, LV_OPA_COVER, 0);
 }
 
-static void make_wifi_select_card(lv_obj_t *col)
+static void paint_scan_btn(void)
 {
-    lv_obj_t *sel = lv_obj_create(col);
-    lv_obj_t *row;
-    lv_obj_t *txt;
+    lv_obj_t *lab;
+    bool busy = (s_wifi_scan_ticks > 0);
 
-    ui_strip(sel);
-    ui_style_card(sel);
-    lv_obj_set_width(sel, lv_pct(100));
-    lv_obj_set_height(sel, 64);
-    lv_obj_set_style_radius(sel, 17, 0);
-
-    row = lv_obj_create(sel);
-    ui_strip(row);
-    lv_obj_set_size(row, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_pad_hor(row, 14, 0);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 11, 0);
-
-    ui_icon(row, &ui_ico_wifi, 22, COL_LIME);
-
-    txt = lv_obj_create(row);
-    ui_strip(txt);
-    lv_obj_set_flex_grow(txt, 1);
-    lv_obj_set_height(txt, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(txt, 4, 0);
-    s_wifi_sel_ssid = ui_label(txt, "Desk Network", &ui_font_sg_16, COL_INK);
-    s_wifi_sel_sig = ui_label(txt, "Strong signal - Secured", &ui_font_dm_11, COL_MUTED);
-
-    ui_icon(row, &ui_ico_chevron, 20, COL_MUTED);
-
-    s_wifi_dd = lv_dropdown_create(sel);
-    ui_strip(s_wifi_dd);
-    ui_clickable(s_wifi_dd);
-    lv_obj_set_floating(s_wifi_dd, true);
-    lv_obj_set_size(s_wifi_dd, lv_pct(100), lv_pct(100));
-    lv_dropdown_set_text_static(s_wifi_dd, "");
-    lv_dropdown_set_symbol(s_wifi_dd, NULL);
-    lv_obj_add_event_cb(s_wifi_dd, on_wifi_dd_open, LV_EVENT_READY, NULL);
-    lv_obj_add_event_cb(s_wifi_dd, on_wifi_dd_changed, LV_EVENT_VALUE_CHANGED, NULL);
+    if (s_wifi_scan_btn == NULL) {
+        return;
+    }
+    lab = lv_obj_get_child(s_wifi_scan_btn, 0);
+    if (lab != NULL) {
+        lv_label_set_text(lab, busy ? "Scanning..." : "Scan");
+        lv_obj_set_style_text_color(lab, ui_col(busy ? COL_MUTED : COL_INK), 0);
+    }
+    if (busy) {
+        lv_obj_add_state(s_wifi_scan_btn, LV_STATE_DISABLED);
+        lv_obj_set_clickable(s_wifi_scan_btn, false);
+    } else {
+        lv_obj_remove_state(s_wifi_scan_btn, LV_STATE_DISABLED);
+        lv_obj_set_clickable(s_wifi_scan_btn, true);
+    }
 }
 
-static void make_wifi_form(lv_obj_t *col)
+static void on_wifi_scan(lv_event_t *e)
 {
-    ui_label(col, "PASSWORD", &ui_font_dm_11, COL_MUTED);
+    (void)e;
+    if (s_wifi_scan_ticks > 0) {
+        return;
+    }
+    hide_wifi_sheet();
+    close_wifi_setup();
+    (void)deck_action(s_id_settings, DECK_ACT_SCAN_WIFI, NULL);
+    s_wifi_scan_ticks = 10;
+    s_seq = 0;
+    paint_scan_btn();
+    poll_wifi();
+}
 
-    s_wifi_pass_ta = lv_textarea_create(col);
+static void join_wifi_ap(uint8_t idx)
+{
+    deck_obj_t set;
+    deck_act_arg_t arg = {0};
+    const deck_wifi_ap_t *ap;
+
+    if (!deck_get_obj(s_id_settings, &set) || idx >= set.attr.settings.wifi.ap_count) {
+        return;
+    }
+    ap = &set.attr.settings.wifi.aps[idx];
+    if (deck_wifi_login_known(ap->ssid) || ap->open) {
+        arg.s = ap->ssid;
+        (void)deck_action(s_id_settings, DECK_ACT_SELECT_WIFI, &arg);
+        do_connect_wifi("");
+        return;
+    }
+    show_wifi_sheet(ap->ssid);
+}
+
+static void on_wifi_ap_click(lv_event_t *e)
+{
+    uint8_t idx = (uint8_t)((uintptr_t)lv_event_get_user_data(e) - 1u);
+
+    join_wifi_ap(idx);
+}
+
+static void on_wifi_setup_scrim(lv_event_t *e)
+{
+    (void)e;
+    close_wifi_setup();
+}
+
+static void on_wifi_setup_close(lv_event_t *e)
+{
+    lv_event_stop_bubbling(e);
+    close_wifi_setup();
+}
+
+static void on_wifi_forget(lv_event_t *e)
+{
+    deck_act_arg_t arg = {0};
+
+    lv_event_stop_bubbling(e);
+    arg.s = s_wifi_setup_ssid;
+    (void)deck_action(s_id_settings, DECK_ACT_FORGET_WIFI, &arg);
+    close_wifi_setup();
+    s_seq = 0;
+    poll_wifi();
+}
+
+static void open_wifi_setup(const char *ssid)
+{
+    lv_obj_t *scrim;
+    lv_obj_t *card;
+    lv_obj_t *close_btn;
+    lv_obj_t *ico_box;
+    lv_obj_t *forget;
+    deck_obj_t set;
+    bool can_forget;
+
+    close_wifi_setup();
+    strncpy(s_wifi_setup_ssid, ssid, sizeof(s_wifi_setup_ssid) - 1);
+    s_wifi_setup_ssid[sizeof(s_wifi_setup_ssid) - 1] = '\0';
+    can_forget = deck_wifi_login_known(ssid);
+    if (deck_get_obj(s_id_settings, &set) &&
+            set.attr.settings.wifi.state == DECK_WIFI_STATE_CONNECTED &&
+            strncmp(set.attr.settings.wifi.ssid, ssid, DECK_SSID_LEN) == 0) {
+        can_forget = true;
+    }
+
+    scrim = lv_obj_create(lv_layer_top());
+    ui_strip(scrim);
+    ui_clickable(scrim);
+    lv_obj_set_size(scrim, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(scrim, ui_col(0x11120F), 0);
+    lv_obj_set_style_bg_opa(scrim, (lv_opa_t)184, 0);
+    lv_obj_add_event_cb(scrim, on_wifi_setup_scrim, LV_EVENT_CLICKED, NULL);
+    s_wifi_setup = scrim;
+
+    card = lv_obj_create(scrim);
+    ui_strip(card);
+    ui_clickable(card);
+    lv_obj_set_width(card, lv_pct(100));
+    lv_obj_set_style_max_width(card, 340, 0);
+    lv_obj_set_height(card, LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_all(card, 16, 0);
+    lv_obj_set_style_pad_top(card, 20, 0);
+    lv_obj_set_style_bg_color(card, ui_col(COL_CARD), 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(card, 1, 0);
+    lv_obj_set_style_border_color(card, ui_col(COL_LINE), 0);
+    lv_obj_set_style_radius(card, 22, 0);
+    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+            LV_FLEX_ALIGN_CENTER);
+    lv_obj_center(card);
+
+    close_btn = lv_button_create(card);
+    ui_strip(close_btn);
+    ui_clickable(close_btn);
+    lv_obj_set_size(close_btn, 32, 32);
+    lv_obj_set_style_radius(close_btn, 10, 0);
+    lv_obj_set_style_bg_color(close_btn, ui_col(COL_CARD), 0);
+    lv_obj_set_style_bg_opa(close_btn, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(close_btn, 1, 0);
+    lv_obj_set_style_border_color(close_btn, ui_col(COL_LINE), 0);
+    lv_obj_align(close_btn, LV_ALIGN_TOP_RIGHT, 0, 0);
+    lv_obj_center(ui_label(close_btn, "x", &ui_font_dm_14, COL_MUTED));
+    lv_obj_add_event_cb(close_btn, on_wifi_setup_close, LV_EVENT_CLICKED, NULL);
+
+    ico_box = lv_obj_create(card);
+    ui_strip(ico_box);
+    lv_obj_set_size(ico_box, 46, 46);
+    lv_obj_set_style_radius(ico_box, 15, 0);
+    lv_obj_set_style_bg_color(ico_box, ui_col(COL_ICON_BG), 0);
+    lv_obj_set_style_bg_opa(ico_box, LV_OPA_COVER, 0);
+    ui_icon(ico_box, &ui_ico_wifi, 22, COL_LIME);
+    lv_obj_center(lv_obj_get_child(ico_box, 0));
+
+    ui_label(card, ssid, &ui_font_sg_16, COL_INK);
+    ui_label(card, "Network setup", &ui_font_dm_11, COL_MUTED);
+
+    if (can_forget) {
+        forget = lv_button_create(card);
+        ui_strip(forget);
+        ui_clickable(forget);
+        lv_obj_set_width(forget, lv_pct(100));
+        lv_obj_set_height(forget, 48);
+        lv_obj_set_style_pad_top(forget, 12, 0);
+        lv_obj_set_style_border_width(forget, 1, 0);
+        lv_obj_set_style_border_side(forget, LV_BORDER_SIDE_TOP, 0);
+        lv_obj_set_style_border_color(forget, ui_col(COL_LINE), 0);
+        lv_obj_set_style_bg_opa(forget, LV_OPA_TRANSP, 0);
+        lv_obj_center(ui_label(forget, "Forget", &ui_font_dm_14, COL_MUTED));
+        lv_obj_add_event_cb(forget, on_wifi_forget, LV_EVENT_SHORT_CLICKED, NULL);
+    }
+}
+
+static void on_wifi_ap_long(lv_event_t *e)
+{
+    uint8_t idx = (uint8_t)((uintptr_t)lv_event_get_user_data(e) - 1u);
+    deck_obj_t set;
+
+    if (!deck_get_obj(s_id_settings, &set) || idx >= set.attr.settings.wifi.ap_count) {
+        return;
+    }
+    hide_wifi_sheet();
+    open_wifi_setup(set.attr.settings.wifi.aps[idx].ssid);
+}
+
+static void paint_wifi_list(const deck_settings_wifi_t *w)
+{
+    uint8_t i;
+
+    if (s_wifi_list == NULL) {
+        return;
+    }
+    lv_obj_clean(s_wifi_list);
+    for (i = 0; i < w->ap_count; i++) {
+        lv_obj_t *row = lv_button_create(s_wifi_list);
+        lv_obj_t *txt;
+        char meta[40];
+        bool saved = deck_wifi_login_known(w->aps[i].ssid);
+        bool current = (w->state == DECK_WIFI_STATE_CONNECTED &&
+                strncmp(w->aps[i].ssid, w->ssid, DECK_SSID_LEN) == 0);
+        const char *kind = saved ? "Saved" : (w->aps[i].open ? "Open" : "Secured");
+
+        ui_strip(row);
+        ui_clickable(row);
+        ui_style_card(row);
+        lv_obj_set_width(row, lv_pct(100));
+        lv_obj_set_height(row, 52);
+        lv_obj_set_style_radius(row, 17, 0);
+        lv_obj_set_style_pad_hor(row, 12, 0);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(row, 11, 0);
+        if (current) {
+            lv_obj_set_style_border_color(row, lv_color_hex(0x3E4627), 0);
+            lv_obj_set_style_bg_color(row, lv_color_hex(0x22261D), 0);
+        }
+        ui_icon(row, &ui_ico_wifi, 22, COL_LIME);
+        txt = lv_obj_create(row);
+        ui_strip(txt);
+        lv_obj_set_flex_grow(txt, 1);
+        lv_obj_set_height(txt, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(txt, 3, 0);
+        ui_label(txt, w->aps[i].ssid, &ui_font_sg_16, COL_INK);
+        snprintf(meta, sizeof(meta), "%s signal - %s", rssi_label(w->aps[i].rssi), kind);
+        ui_label(txt, meta, &ui_font_dm_11, COL_MUTED);
+        ui_icon(row, saved || w->aps[i].open ? &ui_ico_check : &ui_ico_chevron, 18, COL_MUTED);
+        lv_obj_add_event_cb(row, on_wifi_ap_click, LV_EVENT_SHORT_CLICKED,
+                            (void *)(uintptr_t)(i + 1u));
+        lv_obj_add_event_cb(row, on_wifi_ap_long, LV_EVENT_LONG_PRESSED,
+                            (void *)(uintptr_t)(i + 1u));
+    }
+}
+
+static void make_wifi_sheet(lv_obj_t *col)
+{
+    lv_obj_t *actions;
+    lv_obj_t *cancel;
+    lv_obj_t *connect;
+    lv_obj_t *lab;
+
+    s_wifi_sheet = lv_obj_create(col);
+    ui_strip(s_wifi_sheet);
+    lv_obj_set_width(s_wifi_sheet, lv_pct(100));
+    lv_obj_set_height(s_wifi_sheet, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(s_wifi_sheet, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(s_wifi_sheet, 9, 0);
+
+    lab = ui_label(s_wifi_sheet, "Password", &ui_font_dm_11, COL_MUTED);
+    lv_obj_set_style_text_font(lab, &ui_font_dm_11, 0);
+
+    s_wifi_pass_ta = lv_textarea_create(s_wifi_sheet);
     lv_obj_set_width(s_wifi_pass_ta, lv_pct(100));
     lv_textarea_set_one_line(s_wifi_pass_ta, true);
     lv_textarea_set_password_mode(s_wifi_pass_ta, true);
     lv_textarea_set_placeholder_text(s_wifi_pass_ta, "Enter network password");
     lv_textarea_set_password_bullet(s_wifi_pass_ta, "•");
     ui_style_textarea(s_wifi_pass_ta);
-    lv_obj_add_event_cb(s_wifi_pass_ta, on_pass_changed, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(s_wifi_pass_ta, on_pass_click, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(s_wifi_pass_ta, on_pass_click, LV_EVENT_FOCUSED, NULL);
 
-    s_wifi_btn = lv_button_create(col);
-    ui_strip(s_wifi_btn);
-    ui_clickable(s_wifi_btn);
-    lv_obj_set_width(s_wifi_btn, lv_pct(100));
-    lv_obj_set_height(s_wifi_btn, 44);
-    lv_obj_set_style_radius(s_wifi_btn, 15, 0);
-    lv_obj_set_style_bg_color(s_wifi_btn, ui_col(COL_LIME), 0);
-    lv_obj_set_style_bg_opa(s_wifi_btn, LV_OPA_COVER, 0);
-    lv_obj_set_flex_flow(s_wifi_btn, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(s_wifi_btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(s_wifi_btn, 8, 0);
-    s_wifi_btn_ico = ui_icon(s_wifi_btn, &ui_ico_check, 20, COL_LIME_INK);
-    s_wifi_btn_lab = ui_label(s_wifi_btn, "Connected", &ui_font_dm_14, COL_LIME_INK);
-    lv_obj_add_event_cb(s_wifi_btn, on_connect_wifi, LV_EVENT_SHORT_CLICKED, NULL);
+    actions = lv_obj_create(s_wifi_sheet);
+    ui_strip(actions);
+    lv_obj_set_width(actions, lv_pct(100));
+    lv_obj_set_height(actions, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(actions, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(actions, 8, 0);
+
+    cancel = lv_button_create(actions);
+    ui_strip(cancel);
+    ui_clickable(cancel);
+    lv_obj_set_flex_grow(cancel, 1);
+    lv_obj_set_height(cancel, 44);
+    ui_style_outline_button(cancel);
+    lv_obj_center(ui_label(cancel, "Cancel", &ui_font_dm_14, COL_INK));
+    lv_obj_add_event_cb(cancel, on_sheet_cancel, LV_EVENT_SHORT_CLICKED, NULL);
+
+    connect = lv_button_create(actions);
+    ui_strip(connect);
+    ui_clickable(connect);
+    lv_obj_set_flex_grow(connect, 1);
+    lv_obj_set_height(connect, 44);
+    ui_style_primary_button(connect);
+    lv_obj_center(ui_label(connect, "Connect", &ui_font_dm_14, COL_LIME_INK));
+    lv_obj_add_event_cb(connect, on_sheet_connect, LV_EVENT_SHORT_CLICKED, NULL);
+
+    lv_obj_set_hidden(s_wifi_sheet, true);
 }
 
 static void enter_wifi(lv_obj_t *root)
@@ -727,47 +871,63 @@ static void enter_wifi(lv_obj_t *root)
     (void)deck_action(s_id_settings, DECK_ACT_SCAN_WIFI, NULL);
     ui_title_bar_back(root, "CONNECTIVITY", "Wi-Fi", on_back_settings);
     col = make_sub_col(root);
+    lv_obj_set_style_pad_row(col, 7, 0);
 
     make_wifi_current_card(col);
-    s_wifi_sec_label = ui_label(col, "AVAILABLE NETWORKS", &ui_font_dm_11, COL_MUTED);
-    make_wifi_select_card(col);
-    make_wifi_form(col);
+    s_wifi_sec_label = ui_label(col, "IN RANGE", &ui_font_dm_11, COL_MUTED);
+
+    s_wifi_scan_btn = lv_button_create(col);
+    ui_strip(s_wifi_scan_btn);
+    ui_clickable(s_wifi_scan_btn);
+    lv_obj_set_width(s_wifi_scan_btn, lv_pct(100));
+    lv_obj_set_height(s_wifi_scan_btn, 36);
+    ui_style_outline_button(s_wifi_scan_btn);
+    lv_obj_center(ui_label(s_wifi_scan_btn, "Scan", &ui_font_dm_14, COL_INK));
+    lv_obj_add_event_cb(s_wifi_scan_btn, on_wifi_scan, LV_EVENT_SHORT_CLICKED, NULL);
+
+    s_wifi_list = lv_obj_create(col);
+    ui_strip(s_wifi_list);
+    lv_obj_set_width(s_wifi_list, lv_pct(100));
+    lv_obj_set_flex_grow(s_wifi_list, 1);
+    lv_obj_set_flex_flow(s_wifi_list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(s_wifi_list, 6, 0);
+    lv_obj_set_scrollable(s_wifi_list, true);
+    lv_obj_set_scrollbar_mode(s_wifi_list, LV_SCROLLBAR_MODE_OFF);
+
+    make_wifi_sheet(col);
     make_wifi_keyboard();
 
     s_wifi_scan_ticks = 10;
     s_seq = 0;
+    paint_scan_btn();
     poll_wifi();
 }
 
 static void poll_wifi(void)
 {
     deck_obj_t set;
-    char sig_buf[40];
 
-    if (s_wifi_scan_ticks > 0 && (s_wifi_dd == NULL || !lv_dropdown_is_open(s_wifi_dd))) {
+    if (s_wifi_scan_ticks > 0) {
         s_wifi_scan_ticks--;
         (void)deck_action(s_id_settings, DECK_ACT_SCAN_WIFI, NULL);
+        s_seq = 0;
+        paint_scan_btn();
     }
-    if (s_wifi_cur_ssid == NULL || !deck_get_obj(s_id_settings, &set) || set.seq == s_seq) {
+    if (s_wifi_cur_ssid == NULL || !deck_get_obj(s_id_settings, &set)) {
+        return;
+    }
+    if (set.seq == s_seq && s_wifi_list != NULL && lv_obj_get_child_count(s_wifi_list) > 0) {
         return;
     }
     s_seq = set.seq;
-    apply_wifi_status_labels(set.attr.settings.wifi.state);
+    apply_wifi_status_labels(&set.attr.settings.wifi);
     apply_wifi_dot(set.attr.settings.wifi.state);
-    update_wifi_btn_state(set.attr.settings.wifi.state);
-    lv_label_set_text(s_wifi_cur_ssid, set.attr.settings.wifi.ssid);
-
-    if (s_wifi_sel_ssid != NULL) {
-        lv_label_set_text(s_wifi_sel_ssid, set.attr.settings.wifi.ssid);
-    }
-    sync_wifi_dropdown(&set.attr.settings.wifi);
-    snprintf(sig_buf, sizeof(sig_buf), "%s signal - Secured",
-             find_ap_signal(&set.attr.settings.wifi));
-    lv_label_set_text(s_wifi_sel_sig, sig_buf);
+    paint_wifi_list(&set.attr.settings.wifi);
 }
 
 static void exit_wifi(void)
 {
+    close_wifi_setup();
     if (s_wifi_kb != NULL) {
         lv_obj_delete(s_wifi_kb);
         s_wifi_kb = NULL;
@@ -777,13 +937,10 @@ static void exit_wifi(void)
     s_wifi_cur_state = NULL;
     s_wifi_cur_ssid = NULL;
     s_wifi_cur_dot = NULL;
-    s_wifi_dd = NULL;
-    s_wifi_sel_ssid = NULL;
-    s_wifi_sel_sig = NULL;
+    s_wifi_scan_btn = NULL;
+    s_wifi_list = NULL;
+    s_wifi_sheet = NULL;
     s_wifi_pass_ta = NULL;
-    s_wifi_btn = NULL;
-    s_wifi_btn_ico = NULL;
-    s_wifi_btn_lab = NULL;
     s_wifi_scan_ticks = 0;
 }
 

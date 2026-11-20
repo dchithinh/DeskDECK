@@ -685,8 +685,9 @@ static void map_pinned_to_item(const deck_obj_t *o, launcher_item_t *item)
 
 static void sync_launcher_items(void)
 {
-    deck_obj_t pinned[DECK_OBJ_MAX];
-    uint8_t p_count = deck_get_pinned(pinned, DECK_OBJ_MAX);
+    deck_id_t pinned_ids[DECK_OBJ_MAX];
+    deck_obj_t pinned_one;
+    uint8_t p_count = deck_get_pinned_ids(pinned_ids, DECK_OBJ_MAX);
     uint8_t p_idx;
 
     if (!s_items_init) {
@@ -716,7 +717,9 @@ static void sync_launcher_items(void)
         }
         /* Pinned items from database */
         for (p_idx = 0; p_idx < p_count && s_item_count < MAX_LAUNCHER_ITEMS - 1; p_idx++) {
-            map_pinned_to_item(&pinned[p_idx], &s_items[s_item_count++]);
+            if (deck_get_obj(pinned_ids[p_idx], &pinned_one)) {
+                map_pinned_to_item(&pinned_one, &s_items[s_item_count++]);
+            }
         }
         /* Add shortcut at the end */
         {
@@ -732,20 +735,23 @@ static void sync_launcher_items(void)
 
     /* Update existing items and insert newly added pinned objects */
     for (p_idx = 0; p_idx < p_count; p_idx++) {
-        deck_id_t pid = pinned[p_idx].id;
+        deck_id_t pid = pinned_ids[p_idx];
         bool found = false;
         uint8_t i;
 
+        if (!deck_get_obj(pid, &pinned_one)) {
+            continue;
+        }
         for (i = 0; i < s_item_count; i++) {
             if (s_items[i].removable && s_items[i].id == pid) {
                 found = true;
                 if (s_items[i].type == DECK_TYPE_CAMERA) {
-                    snprintf(s_items[i].label, sizeof(s_items[i].label), "%s", pinned[p_idx].name);
+                    snprintf(s_items[i].label, sizeof(s_items[i].label), "%s", pinned_one.name);
                 }
                 if (s_items[i].type == DECK_TYPE_LIGHT) {
-                    s_items[i].dot_on = pinned[p_idx].attr.light.on;
+                    s_items[i].dot_on = pinned_one.attr.light.on;
                 } else if (s_items[i].type == DECK_TYPE_FAN) {
-                    s_items[i].dot_on = pinned[p_idx].attr.fan.on;
+                    s_items[i].dot_on = pinned_one.attr.fan.on;
                 }
                 break;
             }
@@ -753,7 +759,7 @@ static void sync_launcher_items(void)
         if (!found && s_item_count < MAX_LAUNCHER_ITEMS) {
             uint8_t ins = s_item_count > 0 ? (s_item_count - 1) : 0;
             s_items[s_item_count] = s_items[ins];
-            map_pinned_to_item(&pinned[p_idx], &s_items[ins]);
+            map_pinned_to_item(&pinned_one, &s_items[ins]);
             s_item_count++;
         }
     }

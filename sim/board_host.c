@@ -13,6 +13,8 @@ static bool s_disp;
 static board_wifi_state_t s_sim_wifi_state = BOARD_WIFI_STATE_CONNECTED;
 static uint64_t s_sim_connect_start_ms;
 static char s_sim_last_pass[64];
+static char s_sim_last_ssid[BOARD_WIFI_SSID_LEN];
+static uint32_t s_sim_connect_count;
 
 static uint64_t sim_now_ms(void)
 {
@@ -85,9 +87,10 @@ bool board_wifi_init(void)
 uint8_t board_wifi_scan(board_wifi_ap_t *out, uint8_t max_ap)
 {
     static const board_wifi_ap_t defaults[] = {
-        { "Desk Network", -45 },
-        { "Home 5G", -52 },
-        { "Studio Guest", -68 },
+        { "Desk Network", -45, false },
+        { "Home 5G", -52, false },
+        { "Studio Guest", -68, false },
+        { "Cafe Open", -70, true },
     };
     uint8_t n = (uint8_t)(sizeof(defaults) / sizeof(defaults[0]));
     uint8_t i;
@@ -112,6 +115,9 @@ bool board_wifi_connect(const char *ssid, const char *pass)
     }
     s_sim_connect_start_ms = sim_now_ms();
     s_sim_wifi_state = BOARD_WIFI_STATE_CONNECTING;
+    s_sim_connect_count++;
+    strncpy(s_sim_last_ssid, ssid, sizeof(s_sim_last_ssid) - 1);
+    s_sim_last_ssid[sizeof(s_sim_last_ssid) - 1] = '\0';
     if (pass != NULL) {
         strncpy(s_sim_last_pass, pass, sizeof(s_sim_last_pass) - 1);
         s_sim_last_pass[sizeof(s_sim_last_pass) - 1] = '\0';
@@ -119,6 +125,26 @@ bool board_wifi_connect(const char *ssid, const char *pass)
         s_sim_last_pass[0] = '\0';
     }
     return true;
+}
+
+const char *board_wifi_last_pass_for_test(void)
+{
+    return s_sim_last_pass;
+}
+
+const char *board_wifi_last_ssid_for_test(void)
+{
+    return s_sim_last_ssid;
+}
+
+uint32_t board_wifi_connect_count_for_test(void)
+{
+    return s_sim_connect_count;
+}
+
+void board_wifi_disconnect(void)
+{
+    s_sim_wifi_state = BOARD_WIFI_STATE_DISCONNECTED;
 }
 
 static board_wifi_state_t sim_eval_connection(const char *pass)

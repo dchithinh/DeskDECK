@@ -108,4 +108,7 @@ void ui_style_outline_button(lv_obj_t *btn)
     lv_obj_set_style_border_width(btn, 1, 0);
     lv_obj_set_style_border_color(btn, ui_col(COL_LINE), 0);
     lv_obj_set_style_shadow_width(btn, 0, 0);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(0x22261D), LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(btn, lv_color_hex(0x3E4627), LV_STATE_PRESSED);
+    lv_obj_set_style_opa(btn, (lv_opa_t)180, LV_STATE_DISABLED);
 }

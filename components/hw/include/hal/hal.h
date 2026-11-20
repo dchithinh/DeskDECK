@@ -11,10 +11,18 @@ extern "C" {
 
 #define HW_WIFI_SSID_LEN 32
 #define HW_WIFI_AP_MAX 6
+#define HW_WIFI_SAVED_MAX 4
+#define HW_WIFI_PASS_LEN 64
+
+typedef struct {
+    char ssid[HW_WIFI_SSID_LEN];
+    char pass[HW_WIFI_PASS_LEN];
+} hw_wifi_login_t;
 
 typedef struct {
     char ssid[HW_WIFI_SSID_LEN];
     int8_t rssi;
+    bool open;
 } hw_wifi_ap_t;
 
 typedef enum {
@@ -54,6 +62,7 @@ bool hw_clock_set(time_t now);
 bool hw_display_ready(void);
 uint8_t hw_wifi_scan(hw_wifi_ap_t *out, uint8_t max_ap);
 bool hw_wifi_connect(const char *ssid, const char *pass);
+void hw_wifi_disconnect(void);
 hw_wifi_state_t hw_wifi_status(void);
 
 #define HW_STORAGE_MAGIC 0x4445434B /* 'DECK' */
@@ -75,7 +84,9 @@ typedef struct {
     char     wifi_ssid[HW_WIFI_SSID_LEN];
     char     wifi_pass[64];
     bool     wifi_autoconnect;
-    uint8_t  _pad[1];
+    uint8_t  wifi_saved_count;
+    hw_wifi_login_t wifi_saved[HW_WIFI_SAVED_MAX];
+    char     wifi_last_ssid[HW_WIFI_SSID_LEN];
     uint32_t crc32;
 } hw_persisted_settings_t;
 
