@@ -51,6 +51,10 @@ the gate request instead of presenting the doc as if it were pre-approved.
   style, and a caret that only appears in the focused field.
 - Mirror the same treatment in `figma/src/App.tsx` and `figma/src/index.css` so the
   mock and firmware cannot drift.
+- Product UI strings must stay in the glyphs our LVGL fonts actually draw. Do not
+  use middot (`·`), em dash, en dash, or other punctuation that paints as `[]`.
+  Use ASCII hyphen `-` (and `--` for empty weather/temps). This already bit Wi-Fi
+  meta and the weather subtitle.
 - A new screen, dialog, popup, or control must reuse the existing design language:
   `COL_CARD` surfaces, `COL_LINE` outlines, `COL_LIME` primary actions, muted body
   text, large rounded corners, and the existing button/field helpers. Do not ship a

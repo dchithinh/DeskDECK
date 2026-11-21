@@ -258,7 +258,6 @@ static void fill_defaults(deck_obj_t *o)
         deck_focus_defaults(&o->attr.focus);
         break;
     case DECK_TYPE_WEATHER:
-        o->attr.weather.temp_c = 23;
         break;
     case DECK_TYPE_SETTINGS:
         if (!hw_clock_get(&now)) {
@@ -1054,6 +1053,79 @@ bool deck_camera_set_config(deck_id_t id, const deck_camera_config_t *cfg)
     return true;
 }
 
+bool deck_weather_set_place(deck_id_t id, const char *place, float lat, float lon)
+{
+    deck_obj_t *object;
+    size_t len;
+
+    if (place == NULL || !(len = strlen(place)) || len >= DECK_WEATHER_PLACE_LEN ||
+        strchr(place, '"') != NULL || strchr(place, '\\') != NULL) {
+        return false;
+    }
+    if (lat < -90.0f || lat > 90.0f || lon < -180.0f || lon > 180.0f) {
+        return false;
+    }
+    db_lock();
+    object = find_id(id);
+    if (object == NULL || object->type != DECK_TYPE_WEATHER) {
+        db_unlock();
+        return false;
+    }
+    copy_str(object->attr.weather.place, sizeof(object->attr.weather.place), place);
+    object->attr.weather.lat = lat;
+    object->attr.weather.lon = lon;
+    object->attr.weather.live = false;
+    object->seq++;
+    bump();
+    db_unlock();
+    deck_sync_notify();
+    return true;
+}
+
+bool deck_weather_apply_snapshot(deck_id_t id, const deck_weather_attr_t *snap)
+{
+    deck_obj_t *object;
+    char place[DECK_WEATHER_PLACE_LEN];
+    float lat;
+    float lon;
+
+    if (snap == NULL) {
+        return false;
+    }
+    db_lock();
+    object = find_id(id);
+    if (object == NULL || object->type != DECK_TYPE_WEATHER) {
+        db_unlock();
+        return false;
+    }
+    copy_str(place, sizeof(place), object->attr.weather.place);
+    lat = object->attr.weather.lat;
+    lon = object->attr.weather.lon;
+    object->attr.weather = *snap;
+    copy_str(object->attr.weather.place, sizeof(object->attr.weather.place), place);
+    object->attr.weather.lat = lat;
+    object->attr.weather.lon = lon;
+    object->attr.weather.live = true;
+    object->seq++;
+    bump();
+    db_unlock();
+    return true;
+}
+
+void deck_weather_invalidate(deck_id_t id)
+{
+    deck_obj_t *object;
+
+    db_lock();
+    object = find_id(id);
+    if (object != NULL && object->type == DECK_TYPE_WEATHER && object->attr.weather.live) {
+        object->attr.weather.live = false;
+        object->seq++;
+        bump();
+    }
+    db_unlock();
+}
+
 bool deck_camera_set_name(deck_id_t id, const char *name)
 {
     deck_obj_t *object;
@@ -1130,7 +1202,7 @@ deck_id_t deck_create_ext(deck_type_t type, const char *name, const char *room, 
             bl = 80;
         }
     }
-    if (type == DECK_TYPE_CLIMATE || type == DECK_TYPE_WEATHER) {
+    if (type == DECK_TYPE_CLIMATE) {
         (void)hw_climate_read(&climate);
     }
 
@@ -1165,14 +1237,10 @@ deck_id_t deck_create_ext(deck_type_t type, const char *name, const char *room, 
     if (type == DECK_TYPE_SETTINGS) {
         o->attr.settings.display.backlight_pct = bl;
     }
-    if ((type == DECK_TYPE_CLIMATE || type == DECK_TYPE_WEATHER) && climate.available) {
+    if (type == DECK_TYPE_CLIMATE && climate.available) {
         int tc = (int)(climate.temperature_c + 0.5f);
-        if (type == DECK_TYPE_CLIMATE) {
-            o->attr.climate.temp_c = tc;
-            o->attr.climate.target_c = tc;
-        } else {
-            o->attr.weather.temp_c = tc;
-        }
+        o->attr.climate.temp_c = tc;
+        o->attr.climate.target_c = tc;
     }
     s_count++;
     bump();

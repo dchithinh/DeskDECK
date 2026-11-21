@@ -8,8 +8,10 @@ type IconName =
   | "camera"
   | "check"
   | "chevron"
+  | "cloud"
   | "close"
   | "clock"
+  | "droplet"
   | "fan"
   | "focus"
   | "home"
@@ -21,11 +23,15 @@ type IconName =
   | "pause"
   | "play"
   | "plus"
+  | "rain"
   | "settings"
+  | "snow"
   | "spark"
+  | "storm"
   | "sun"
   | "thermometer"
-  | "wifi";
+  | "wifi"
+  | "wind";
 
 function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   const paths: Record<IconName, React.ReactNode> = {
@@ -55,6 +61,12 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
     ),
     check: <path d="m5 12 4 4L19 6" />,
     chevron: <path d="m9 18 6-6-6-6" />,
+    cloud: (
+      <>
+        <path d="M7 18h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.4 2A3.5 3.5 0 0 0 7 18Z" />
+      </>
+    ),
+    droplet: <path d="M12 3s6 7 6 11a6 6 0 1 1-12 0c0-4 6-11 6-11Z" />,
     close: (
       <>
         <path d="M7 7l10 10" />
@@ -113,6 +125,12 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       </>
     ),
     play: <path d="m9 7 8 5-8 5Z" />,
+    rain: (
+      <>
+        <path d="M7 15h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.4 2A3.5 3.5 0 0 0 7 15Z" />
+        <path d="M8 18v2M12 17v3M16 18v2" />
+      </>
+    ),
     plus: (
       <>
         <path d="M12 5v14M5 12h14" />
@@ -124,10 +142,21 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
         <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z" />
       </>
     ),
+    snow: (
+      <>
+        <path d="M12 5v14M7 8l10 8M17 8 7 16" />
+      </>
+    ),
     spark: (
       <>
         <path d="m12 3 1.2 4.1L17 9l-3.8 1.9L12 15l-1.2-4.1L7 9l3.8-1.9L12 3Z" />
         <path d="m18 15 .7 2.3L21 18l-2.3.7L18 21l-.7-2.3L15 18l2.3-.7L18 15Z" />
+      </>
+    ),
+    storm: (
+      <>
+        <path d="M7 14h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.4 2A3.5 3.5 0 0 0 7 14Z" />
+        <path d="m11 14 2 4h-3l2 4" />
       </>
     ),
     sun: (
@@ -140,6 +169,13 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       <>
         <path d="M14 14.8V5a3 3 0 0 0-6 0v9.8a5 5 0 1 0 6 0Z" />
         <path d="M11 8v9" />
+      </>
+    ),
+    wind: (
+      <>
+        <path d="M4 9h11a3 3 0 1 0-3-3" />
+        <path d="M4 13h14a3 3 0 1 1-3 3" />
+        <path d="M4 17h8" />
       </>
     ),
     wifi: (
@@ -281,7 +317,6 @@ const supportedButtons = [
   { id: "light", label: "Light", description: "Toggle your desk light", icon: "bulb" },
   { id: "fan", label: "Fan", description: "Control room air flow", icon: "fan" },
   { id: "ac", label: "AC", description: "Set room temperature", icon: "thermometer" },
-  { id: "weather", label: "Weather", description: "View current conditions", icon: "sun" },
   { id: "radio", label: "Radio", description: "Open your desk radio", icon: "play" },
   { id: "scenes", label: "Scenes", description: "Run room automations", icon: "spark" },
 ] as const satisfies ReadonlyArray<{
@@ -290,6 +325,53 @@ const supportedButtons = [
   description: string;
   icon: IconName;
 }>;
+function weatherIconFor(code: number): IconName {
+  if (code === 0 || code === 1) return "sun";
+  if (code === 2 || code === 3) return "cloud";
+  if (code >= 71 && code <= 77) return "snow";
+  if (code >= 95) return "storm";
+  if (code >= 51) return "rain";
+  return "cloud";
+}
+
+function weatherKindFor(code: number): "sun" | "cloud" | "rain" | "storm" | "snow" {
+  return weatherIconFor(code) as "sun" | "cloud" | "rain" | "storm" | "snow";
+}
+
+const weatherKindLabel: Record<ReturnType<typeof weatherKindFor>, string> = {
+  sun: "Clear",
+  cloud: "Partly cloudy",
+  rain: "Rain",
+  storm: "Storm",
+  snow: "Snow",
+};
+
+const weatherWeekdayName: Record<(typeof weatherWeek)[number]["day"], string> = {
+  SAT: "Saturday",
+  SUN: "Sunday",
+  MON: "Monday",
+  TUE: "Tuesday",
+  WED: "Wednesday",
+  THU: "Thursday",
+  FRI: "Friday",
+};
+
+const weatherWeek = [
+  { day: "SAT", high: 32, low: 24, code: 2 },
+  { day: "SUN", high: 31, low: 23, code: 3 },
+  { day: "MON", high: 30, low: 22, code: 61 },
+  { day: "TUE", high: 29, low: 21, code: 80 },
+  { day: "WED", high: 28, low: 20, code: 95 },
+  { day: "THU", high: 27, low: 19, code: 0 },
+  { day: "FRI", high: 26, low: 18, code: 73 },
+] as const;
+
+const weatherGeoHits = [
+  { name: "Ho Chi Minh City", meta: "Vietnam" },
+  { name: "Hanoi", meta: "Vietnam" },
+  { name: "Da Nang", meta: "Vietnam" },
+] as const;
+
 type SupportedButtonId = (typeof supportedButtons)[number]["id"];
 type AddedButton = { instanceId: number; type: SupportedButtonId; active: boolean; label?: string };
 
@@ -330,8 +412,12 @@ export default function App() {
   const [cameraName, setCameraName] = useState("Office camera");
   const [viewCameraName, setViewCameraName] = useState("Camera");
   const [cameraTestStatus, setCameraTestStatus] = useState("");
+  const [weatherPlace, setWeatherPlace] = useState("Ho Chi Minh City");
+  const [weatherQuery, setWeatherQuery] = useState("");
+  const [weatherHits, setWeatherHits] = useState<(typeof weatherGeoHits)[number][]>([]);
+  const [weatherDayIndex, setWeatherDayIndex] = useState(0);
   const [deskKeyboardOpen, setDeskKeyboardOpen] = useState(false);
-  const [launcherOrder, setLauncherOrder] = useState(["focus", "music", "settings", "add"]);
+  const [launcherOrder, setLauncherOrder] = useState(["focus", "weather", "music", "settings", "add"]);
   const [editMode, setEditMode] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [draggingAppId, setDraggingAppId] = useState<string | null>(null);
@@ -388,6 +474,8 @@ export default function App() {
     setFocusFullMode(false);
     setDeskKeyboardOpen(false);
   };
+
+  const weatherLive = wifiConnected && weatherPlace.length > 0;
 
   const goHome = () => {
     setScreen("home");
@@ -645,7 +733,8 @@ export default function App() {
           setViewCameraName(instance.label || item.label);
           open("camera-view");
         }
-        if (item.id === "ac" || item.id === "weather") open("room");
+        if (item.id === "ac") open("room");
+        if (item.id === "weather") open("weather");
         if (item.id === "radio") open("music");
         if (item.id === "scenes") {
           setLights(true);
@@ -662,6 +751,14 @@ export default function App() {
       className: "lime",
       removable: false,
       onClick: () => open("focus"),
+    },
+    {
+      id: "weather",
+      label: "Weather",
+      icon: "sun" as IconName,
+      className: "gray",
+      removable: false,
+      onClick: () => open("weather"),
     },
     {
       id: "music",
@@ -752,10 +849,10 @@ export default function App() {
                   Done
                 </button>
               ) : (
-                <div className="weather">
-                  <Icon name="sun" size={17} />
-                  <b>23°</b>
-                </div>
+                <button className="weather" type="button" onClick={() => open("weather")}>
+                  <Icon name={weatherLive ? weatherIconFor(2) : "cloud"} size={17} />
+                  <b>{weatherLive ? "32°" : "--"}</b>
+                </button>
               )}
             </div>
 
@@ -828,6 +925,169 @@ export default function App() {
                 <b>{draggingLauncherItem.label}</b>
               </div>
             )}
+          </div>
+        )}
+
+        {screen === "weather" && (
+          <div
+            className="screen detail-screen weather-screen"
+            data-kind={
+              weatherLive ? weatherKindFor(weatherWeek[weatherDayIndex].code) : "cloud"
+            }
+          >
+            <div className="title-bar weather-chrome">
+              <button className="icon-button" onClick={goHome} aria-label="Go back">
+                <Icon name="back" />
+              </button>
+              <div className="title-spacer" />
+              <button
+                className="icon-button"
+                onClick={() => {
+                  setWeatherQuery("");
+                  setWeatherHits([]);
+                  open("weather-settings");
+                }}
+                aria-label="Weather settings"
+              >
+                <Icon name="settings" size={20} />
+              </button>
+            </div>
+            <div className="weather-hero">
+              <div className="weather-hero-top">
+                <div>
+                  <h2>{weatherPlace || "No city set"}</h2>
+                  <span>
+                    {weatherLive
+                      ? `${weatherWeekdayName[weatherWeek[weatherDayIndex].day]} - ${weatherKindLabel[weatherKindFor(weatherWeek[weatherDayIndex].code)]}`
+                      : "--"}
+                  </span>
+                </div>
+                <strong>
+                  {weatherLive ? `+${weatherWeek[weatherDayIndex].high}°` : "--"}
+                </strong>
+              </div>
+              <div className="weather-hero-mid">
+                <ul className="weather-stats">
+                  <li>
+                    <Icon name="droplet" size={16} />
+                    <span>{weatherLive ? "70%" : "--"}</span>
+                  </li>
+                  <li>
+                    <Icon name="wind" size={16} />
+                    <span>{weatherLive ? "12 km/h" : "--"}</span>
+                  </li>
+                  <li>
+                    <Icon name="thermometer" size={16} />
+                    <span>{weatherLive ? "Feels 34°" : "Feels --"}</span>
+                  </li>
+                </ul>
+                <div
+                  className="weather-art"
+                  data-kind={
+                    weatherLive ? weatherKindFor(weatherWeek[weatherDayIndex].code) : "cloud"
+                  }
+                  aria-hidden="true"
+                >
+                  <i className="weather-art-sun" />
+                  <i className="weather-art-cloud" />
+                  <i className="weather-art-cloud weather-art-cloud-2" />
+                </div>
+              </div>
+              {!weatherPlace && (
+                <button
+                  className="primary-setting-button"
+                  type="button"
+                  onClick={() => open("weather-settings")}
+                >
+                  Set city
+                </button>
+              )}
+            </div>
+            <div className="weather-days" aria-label="Seven-day forecast">
+              {weatherWeek.map((row, index) => (
+                <button
+                  className={`weather-day${index === weatherDayIndex ? " is-today" : ""}`}
+                  key={row.day}
+                  type="button"
+                  onClick={() => setWeatherDayIndex(index)}
+                >
+                  <Icon name={weatherLive ? weatherIconFor(row.code) : "cloud"} size={22} />
+                  <span>{row.day}</span>
+                  <b>{weatherLive ? `+${row.high}°` : "--"}</b>
+                  <small>{weatherLive ? `${row.low}°` : "--"}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {screen === "weather-settings" && (
+          <div className={`screen detail-screen${deskKeyboardOpen ? " wifi-typing" : ""}`}>
+            {titleBar("City", "Weather", () => {
+              setDeskKeyboardOpen(false);
+              open("weather");
+            })}
+            <div className="sub-settings wifi-body">
+              <div className="wifi-form">
+                <label htmlFor="weather-city">Search city</label>
+                <input
+                  id="weather-city"
+                  value={weatherQuery}
+                  placeholder="Ho Chi Minh City"
+                  onChange={(event) => {
+                    setWeatherQuery(event.target.value);
+                    setWeatherHits([]);
+                  }}
+                  onFocus={() => setDeskKeyboardOpen(true)}
+                  onPointerDown={() => setDeskKeyboardOpen(true)}
+                />
+              </div>
+              <button
+                className="primary-setting-button"
+                type="button"
+                disabled={!weatherQuery.trim()}
+                onClick={() => {
+                  setDeskKeyboardOpen(false);
+                  const q = weatherQuery.trim().toLowerCase();
+                  setWeatherHits(
+                    weatherGeoHits.filter((hit) => hit.name.toLowerCase().includes(q)),
+                  );
+                }}
+              >
+                Search
+              </button>
+              <span className="section-label">Matches</span>
+              <div className="wifi-list" aria-label="City matches">
+                {weatherHits.length === 0 ? (
+                  <div className="weather-empty">
+                    <small>{weatherQuery.trim() ? "No matches yet - search a city name." : "Type a city, then Search."}</small>
+                  </div>
+                ) : (
+                  weatherHits.map((hit) => (
+                    <button
+                      className="wifi-ap"
+                      key={hit.name}
+                      type="button"
+                      onClick={() => {
+                        setWeatherPlace(hit.name);
+                        setDeskKeyboardOpen(false);
+                        open("weather");
+                      }}
+                    >
+                      <span className="setting-symbol">
+                        <Icon name="sun" />
+                      </span>
+                      <span>
+                        <b>{hit.name}</b>
+                        <small>{hit.meta}</small>
+                      </span>
+                      <Icon name="chevron" size={18} />
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+            {deskKeyboardOpen && <DeskKeyboard onClose={() => setDeskKeyboardOpen(false)} />}
           </div>
         )}
 

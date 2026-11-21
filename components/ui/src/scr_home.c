@@ -1,9 +1,11 @@
 #include "ui_scr.h"
 
 #include "deck/deck.h"
+#include "hal/hal.h"
+#include "scr_camera.h"
 #include "ui_priv.h"
 #include "ui_theme.h"
-#include "scr_camera.h"
+#include "weather/weather.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,6 +30,7 @@ static uint32_t s_seq = 0;
 static lv_obj_t *s_root = NULL;
 static lv_obj_t *s_greet = NULL;
 static lv_obj_t *s_weather = NULL;
+static lv_obj_t *s_weather_ico = NULL;
 static lv_obj_t *s_carousel = NULL;
 static deck_id_t s_id_settings = 0;
 static deck_id_t s_id_weather = 0;
@@ -662,7 +665,7 @@ static void map_pinned_to_item(const deck_obj_t *o, launcher_item_t *item)
         break;
     case DECK_TYPE_WEATHER:
         item->ico = &ui_ico_sun;
-        item->event = EVENT_OPEN_ROOM;
+        item->event = EVENT_OPEN_WEATHER;
         break;
     case DECK_TYPE_PLAYER:
         item->ico = &ui_ico_play;
@@ -704,6 +707,13 @@ static void sync_launcher_items(void)
         {
             launcher_item_t *it = &s_items[s_item_count++];
             memset(it, 0, sizeof(*it));
+            snprintf(it->label, sizeof(it->label), "Weather");
+            it->ico = &ui_ico_sun;
+            it->event = EVENT_OPEN_WEATHER;
+        }
+        {
+            launcher_item_t *it = &s_items[s_item_count++];
+            memset(it, 0, sizeof(*it));
             snprintf(it->label, sizeof(it->label), "Music");
             it->ico = &ui_ico_music;
             it->event = EVENT_OPEN_MUSIC;
@@ -717,7 +727,8 @@ static void sync_launcher_items(void)
         }
         /* Pinned items from database */
         for (p_idx = 0; p_idx < p_count && s_item_count < MAX_LAUNCHER_ITEMS - 1; p_idx++) {
-            if (deck_get_obj(pinned_ids[p_idx], &pinned_one)) {
+            if (deck_get_obj(pinned_ids[p_idx], &pinned_one) &&
+                    pinned_one.type != DECK_TYPE_WEATHER) {
                 map_pinned_to_item(&pinned_one, &s_items[s_item_count++]);
             }
         }
@@ -742,6 +753,9 @@ static void sync_launcher_items(void)
         if (!deck_get_obj(pid, &pinned_one)) {
             continue;
         }
+        if (pinned_one.type == DECK_TYPE_WEATHER) {
+            continue;
+        }
         for (i = 0; i < s_item_count; i++) {
             if (s_items[i].removable && s_items[i].id == pid) {
                 found = true;
@@ -763,6 +777,12 @@ static void sync_launcher_items(void)
             s_item_count++;
         }
     }
+}
+
+static void on_weather_chip(lv_event_t *e)
+{
+    (void)e;
+    ui_sm_post(EVENT_OPEN_WEATHER);
 }
 
 /* --------------------------------------------------------------------------
@@ -816,8 +836,9 @@ static lv_obj_t *build_welcome_row(lv_obj_t *parent)
         lv_obj_center(lab);
         lv_obj_add_event_cb(done, on_done_click, LV_EVENT_SHORT_CLICKED, NULL);
         s_weather = NULL;
+        s_weather_ico = NULL;
     } else {
-        lv_obj_t *chip = lv_obj_create(row);
+        lv_obj_t *chip = lv_button_create(row);
 
         ui_strip(chip);
         ui_style_card(chip);
@@ -829,9 +850,16 @@ static lv_obj_t *build_welcome_row(lv_obj_t *parent)
         lv_obj_set_flex_align(chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_column(chip, 7, 0);
 
-        ui_icon(chip, &ui_ico_sun, 20, COL_LIME);
-        snprintf(buf, sizeof(buf), "%d°", has_wx ? wx.attr.weather.temp_c : 0);
+        s_weather_ico = ui_icon(chip, &ui_ico_sun, 20, COL_LIME);
+        if (has_wx && wx.attr.weather.live) {
+            snprintf(buf, sizeof(buf), "+%d°", (int)wx.attr.weather.temp_c);
+        } else {
+            snprintf(buf, sizeof(buf), "--");
+        }
         s_weather = ui_label(chip, buf, &ui_font_sg_16, COL_INK);
+        lv_obj_set_style_text_letter_space(s_weather, 1, 0);
+        ui_clickable(chip);
+        lv_obj_add_event_cb(chip, on_weather_chip, LV_EVENT_SHORT_CLICKED, NULL);
     }
     return row;
 }
@@ -915,6 +943,8 @@ static void poll_home(void)
     }
     s_seq = seq;
 
+    weather_on_wifi_state((deck_wifi_state_t)hw_wifi_status());
+
     if (s_greet != NULL && deck_get_obj(s_id_settings, &set)) {
         char greet[DECK_GREET_LEN];
         size_t i;
@@ -932,7 +962,11 @@ static void poll_home(void)
     }
 
     if (s_weather != NULL && deck_get_obj(s_id_weather, &wx)) {
-        snprintf(buf, sizeof(buf), "%d°", wx.attr.weather.temp_c);
+        if (wx.attr.weather.live) {
+            snprintf(buf, sizeof(buf), "+%d°", (int)wx.attr.weather.temp_c);
+        } else {
+            snprintf(buf, sizeof(buf), "--");
+        }
         lv_label_set_text(s_weather, buf);
     }
 }

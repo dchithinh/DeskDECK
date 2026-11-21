@@ -1,0 +1,277 @@
+#include "board/board.h"
+#include "deck/deck.h"
+#include "hal/hal.h"
+#include "ui/ui.h"
+#include "ui_priv.h"
+#include "ui_sm.h"
+#include "weather/weather.h"
+
+#include "lvgl.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TEST_HOR 480
+#define TEST_VER 480
+
+static uint8_t s_draw_buf[TEST_HOR * TEST_VER * 4];
+
+static const char k_forecast[] =
+    "{"
+    "\"current\":{"
+    "\"temperature_2m\":32.4,"
+    "\"apparent_temperature\":34.1,"
+    "\"relative_humidity_2m\":70,"
+    "\"wind_speed_10m\":12.3,"
+    "\"weather_code\":2"
+    "},"
+    "\"daily\":{"
+    "\"time\":[\"2026-11-20\",\"2026-11-21\",\"2026-11-22\","
+    "\"2026-11-23\",\"2026-11-24\",\"2026-11-25\",\"2026-11-26\"],"
+    "\"temperature_2m_max\":[32.0,31.0,30.0,29.0,28.0,27.0,26.0],"
+    "\"temperature_2m_min\":[24.0,23.0,22.0,21.0,20.0,19.0,18.0],"
+    "\"weather_code\":[2,3,61,80,95,0,1]"
+    "}"
+    "}";
+
+static void require_true(int condition, const char *message)
+{
+    if (!condition) {
+        fprintf(stderr, "[FAIL] %s\n", message);
+        exit(1);
+    }
+}
+
+static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
+{
+    (void)area;
+    (void)px_map;
+    lv_display_flush_ready(disp);
+}
+
+static void pump(void)
+{
+    unsigned i;
+
+    for (i = 0; i < 12; i++) {
+        (void)lv_timer_handler();
+    }
+    lv_obj_update_layout(lv_screen_active());
+    lv_obj_update_layout(lv_layer_top());
+}
+
+static bool is_hidden(const lv_obj_t *obj)
+{
+    while (obj != NULL) {
+        if (lv_obj_is_hidden(obj)) {
+            return true;
+        }
+        obj = lv_obj_get_parent(obj);
+    }
+    return false;
+}
+
+static lv_obj_t *find_label(lv_obj_t *obj, const char *text)
+{
+    uint32_t i;
+
+    if (is_hidden(obj)) {
+        return NULL;
+    }
+    if (lv_obj_get_class(obj) == &lv_label_class &&
+            strcmp(lv_label_get_text(obj), text) == 0) {
+        return obj;
+    }
+    for (i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *found = find_label(lv_obj_get_child(obj, i), text);
+        if (found != NULL) {
+            return found;
+        }
+    }
+    return NULL;
+}
+
+static lv_obj_t *find_class(lv_obj_t *obj, const lv_obj_class_t *cls)
+{
+    uint32_t i;
+
+    if (lv_obj_get_class(obj) == cls) {
+        return obj;
+    }
+    for (i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *found = find_class(lv_obj_get_child(obj, i), cls);
+        if (found != NULL) {
+            return found;
+        }
+    }
+    return NULL;
+}
+
+static bool labels_use_unsupported_glyphs(lv_obj_t *obj)
+{
+    uint32_t i;
+    const char *text;
+
+    if (lv_obj_get_class(obj) == &lv_label_class) {
+        text = lv_label_get_text(obj);
+        if (text != NULL && (strstr(text, "\xC2\xB7") != NULL ||
+                             strstr(text, "\xE2\x80\x94") != NULL ||
+                             strstr(text, "\xE2\x80\x93") != NULL)) {
+            return true;
+        }
+    }
+    for (i = 0; i < lv_obj_get_child_count(obj); i++) {
+        if (labels_use_unsupported_glyphs(lv_obj_get_child(obj, i))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static lv_obj_t *button_with_label(lv_obj_t *scope, const char *text)
+{
+    lv_obj_t *label = find_label(scope, text);
+    lv_obj_t *cur;
+
+    require_true(label != NULL, text);
+    cur = label;
+    while (cur != NULL) {
+        if (lv_obj_get_class(cur) == &lv_button_class) {
+            return cur;
+        }
+        cur = lv_obj_get_parent(cur);
+    }
+    return NULL;
+}
+
+int main(void)
+{
+    lv_display_t *disp;
+    lv_obj_t *chip;
+    deck_id_t wid;
+
+    lv_init();
+    disp = lv_display_create(TEST_HOR, TEST_VER);
+    require_true(disp != NULL, "headless display is created");
+    lv_display_set_color_format(disp, LV_COLOR_FORMAT_XRGB8888);
+    lv_display_set_buffers(disp, s_draw_buf, NULL, sizeof(s_draw_buf),
+                           LV_DISPLAY_RENDER_MODE_FULL);
+    lv_display_set_flush_cb(disp, flush_cb);
+
+    (void)remove("deskdeck_sim.json");
+    (void)remove("deskdeck_sim.cfg");
+    require_true(board_init(), "board init");
+    require_true(board_display_start(), "display starts");
+    require_true(hw_init(), "hw init");
+    deck_init();
+    ui_init();
+    pump();
+
+    require_true(find_label(lv_screen_active(), "--") != NULL, "home chip shows -- until live");
+    require_true(find_label(lv_screen_active(), "23°") == NULL, "home chip is not a fake 23°");
+    require_true(find_label(ui_content(), "Weather") != NULL, "weather is a default home tile");
+
+    ui_sm_post(EVENT_OPEN_ADD);
+    pump();
+    require_true(find_label(ui_content(), "View current conditions") == NULL,
+                 "weather is not in the add list");
+    ui_sm_post(EVENT_OPEN_HOME);
+    pump();
+
+    wid = deck_create(DECK_TYPE_WEATHER, "Weather");
+    require_true(wid != DECK_ID_NONE, "weather object exists");
+    require_true(deck_weather_set_place(wid, "Ho Chi Minh City", 10.823f, 106.6297f),
+                 "place is set");
+    require_true(weather_apply_forecast_json(wid, k_forecast), "fixture snapshot applies");
+    ui_sm_post(EVENT_TICK);
+    pump();
+
+    require_true(find_label(lv_screen_active(), "+32°") != NULL, "live chip shows +32°");
+    chip = button_with_label(lv_screen_active(), "+32°");
+    require_true(chip != NULL, "chip is tappable");
+    lv_obj_send_event(chip, LV_EVENT_SHORT_CLICKED, NULL);
+    pump();
+
+    require_true(ui_sm_state() == STATE_WEATHER, "chip tap opens weather");
+    require_true(find_label(ui_content(), "Ho Chi Minh City") != NULL, "city is on the weather screen");
+    require_true(find_label(ui_content(), "+32°") != NULL, "current temp is on the weather screen");
+    require_true(find_label(ui_content(), "FRI") != NULL, "seven-day row includes Friday");
+    require_true(find_label(ui_content(), "Friday - Partly cloudy") != NULL,
+                 "weekday uses ASCII hyphen, not middot");
+    require_true(!labels_use_unsupported_glyphs(lv_screen_active()),
+                 "weather screen has no middot or dash glyphs");
+
+    ui_sm_post(EVENT_OPEN_HOME);
+    pump();
+    {
+        uint32_t req = weather_forecast_request_seq();
+
+        ui_sm_post(EVENT_OPEN_WEATHER);
+        pump();
+        require_true(ui_sm_state() == STATE_WEATHER, "weather tile reopens weather");
+        require_true(find_label(ui_content(), "+32°") != NULL,
+                     "reopening weather shows the live snapshot without waiting on a fetch");
+        require_true(lv_obj_get_style_opa(ui_content(), 0) == LV_OPA_COVER,
+                     "live weather opens fully visible, not faded in");
+        require_true(weather_forecast_request_seq() == req,
+                     "reopening live weather does not queue another fetch");
+    }
+
+    deck_weather_invalidate(wid);
+    ui_sm_post(EVENT_OPEN_HOME);
+    pump();
+    ui_sm_post(EVENT_OPEN_WEATHER);
+    pump();
+    require_true(weather_forecast_pending(),
+                 "reopening weather with a city but no snapshot queues a fetch");
+
+    ui_sm_post(EVENT_OPEN_WEATHER_SETTINGS);
+    pump();
+    require_true(ui_sm_state() == STATE_WEATHER_SETTINGS, "weather settings open");
+    {
+        lv_obj_t *field = find_class(ui_content(), &lv_textarea_class);
+        lv_obj_t *kb = find_class(lv_layer_top(), &lv_keyboard_class);
+
+        if (kb == NULL) {
+            kb = find_class(lv_screen_active(), &lv_keyboard_class);
+        }
+        require_true(field != NULL, "city field is present");
+        require_true(kb != NULL, "city keyboard exists");
+        lv_obj_send_event(field, LV_EVENT_FOCUSED, NULL);
+        pump();
+        require_true(!lv_obj_is_hidden(kb), "city keyboard is visible for typing");
+
+        lv_textarea_set_text(field, "ho chi minh");
+        {
+            lv_obj_t *search = button_with_label(ui_content(), "Search");
+            lv_area_t search_area;
+            lv_area_t kb_area;
+
+            require_true(search != NULL, "Search button exists");
+            lv_obj_update_layout(lv_screen_active());
+            lv_obj_update_layout(lv_layer_top());
+            lv_obj_get_coords(search, &search_area);
+            lv_obj_get_coords(kb, &kb_area);
+            require_true(search_area.y2 < kb_area.y1,
+                         "Search sits above the keyboard overlay");
+            lv_obj_send_event(search, LV_EVENT_SHORT_CLICKED, NULL);
+        }
+        pump();
+        require_true(lv_obj_is_hidden(kb), "Search dismisses the keyboard so matches are tappable");
+        require_true(button_with_label(ui_content(), "Ho Chi Minh City") != NULL,
+                     "Ho Chi Minh matches Ho Chi Minh City");
+        require_true(find_label(ui_content(), "Hanoi") == NULL,
+                     "unrelated cities are not listed");
+
+        lv_obj_send_event(button_with_label(ui_content(), "Ho Chi Minh City"),
+                          LV_EVENT_SHORT_CLICKED, NULL);
+        pump();
+        require_true(ui_sm_state() == STATE_WEATHER, "picking a match opens weather");
+        require_true(find_label(ui_content(), "Ho Chi Minh City") != NULL,
+                     "picked city is on the weather screen");
+    }
+
+    printf("Weather UI tests passed\n");
+    return 0;
+}

@@ -66,6 +66,12 @@ static const sm_trans_t s_trans[] = {
     { STATE_INFO, EVENT_OPEN_SETTINGS, NULL, action_nop, STATE_SETTINGS },
     { STATE_ADD, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
     { STATE_CAMERA, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
+    { STATE_HOME, EVENT_OPEN_WEATHER, NULL, action_nop, STATE_WEATHER },
+    { STATE_ADD, EVENT_OPEN_WEATHER, NULL, action_nop, STATE_WEATHER },
+    { STATE_WEATHER, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
+    { STATE_WEATHER, EVENT_OPEN_WEATHER_SETTINGS, NULL, action_nop, STATE_WEATHER_SETTINGS },
+    { STATE_WEATHER_SETTINGS, EVENT_OPEN_WEATHER, NULL, action_nop, STATE_WEATHER },
+    { STATE_WEATHER_SETTINGS, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
 };
 
 static void run_exit(sm_state_t state)
@@ -91,7 +97,9 @@ static void run_entry(sm_state_t state)
     lv_obj_set_style_transform_scale(root, 256, 0);
     lv_obj_set_style_opa(root, LV_OPA_COVER, 0);
     ops->on_entry(root);
-    ui_anim_in(root, state != STATE_HOME);
+    if (state != STATE_WEATHER) {
+        ui_anim_in(root, state != STATE_HOME);
+    }
 }
 
 static void run_do(sm_state_t state)

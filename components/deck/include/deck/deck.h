@@ -143,8 +143,27 @@ typedef struct {
     deck_focus_history_t history;
 } deck_focus_attr_t;
 
+#define DECK_WEATHER_PLACE_LEN 48
+#define DECK_WEATHER_DAYS 7
+
 typedef struct {
-    int temp_c;
+    uint32_t date_key;
+    int8_t high_c;
+    int8_t low_c;
+    uint16_t code;
+} deck_weather_day_t;
+
+typedef struct {
+    char place[DECK_WEATHER_PLACE_LEN];
+    float lat;
+    float lon;
+    bool live;
+    int16_t temp_c;
+    int16_t feels_c;
+    uint8_t humidity;
+    uint8_t wind_kmh;
+    uint16_t code;
+    deck_weather_day_t days[DECK_WEATHER_DAYS];
 } deck_weather_attr_t;
 
 typedef struct {
@@ -261,6 +280,9 @@ void deck_wifi_boot_reconnect(void);
 bool deck_camera_config_validate(const deck_camera_config_t *cfg);
 bool deck_camera_set_config(deck_id_t id, const deck_camera_config_t *cfg);
 bool deck_camera_set_name(deck_id_t id, const char *name);
+bool deck_weather_set_place(deck_id_t id, const char *place, float lat, float lon);
+bool deck_weather_apply_snapshot(deck_id_t id, const deck_weather_attr_t *snap);
+void deck_weather_invalidate(deck_id_t id);
 
 uint32_t deck_seq(void);
 bool deck_get_obj(deck_id_t id, deck_obj_t *out);

@@ -29,7 +29,8 @@ idf_component_register(
         "src/scr_settings.c"
         "src/scr_add.c"
         "src/scr_camera.c"
+        "src/scr_weather.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "src"
-    REQUIRES board hw deck camera lvgl
+    REQUIRES board hw deck camera weather lvgl
 )

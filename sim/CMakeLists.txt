@@ -39,6 +39,12 @@ string(REPLACE "#define LV_FONT_MONTSERRAT_48 0" "#define LV_FONT_MONTSERRAT_48 
        LV_CONF "${LV_CONF}")
 string(REPLACE "#define LV_USE_SDL 0" "#define LV_USE_SDL 1" LV_CONF "${LV_CONF}")
 string(REPLACE "#define LV_USE_TJPGD 0" "#define LV_USE_TJPGD 1" LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_GRADIENT_MAX_STOPS 2" "#define LV_GRADIENT_MAX_STOPS 8"
+       LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_USE_DRAW_SW_COMPLEX_GRADIENTS 0"
+       "#define LV_USE_DRAW_SW_COMPLEX_GRADIENTS 1" LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB565"
+       "#define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_XRGB8888" LV_CONF "${LV_CONF}")
 string(REPLACE "#define LV_USE_FS_MEMFS 0" "#define LV_USE_FS_MEMFS 1" LV_CONF "${LV_CONF}")
 string(REPLACE "#define LV_FS_MEMFS_LETTER 0" "#define LV_FS_MEMFS_LETTER 65" LV_CONF "${LV_CONF}")
 string(REPLACE "#define LV_SDL_ACCELERATED 1" "#define LV_SDL_ACCELERATED 0"
@@ -79,6 +85,7 @@ add_executable(deskdeck_sim
     ${DESKDECK_ROOT}/components/deck/src/deck_sync.c
     ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
     ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
+    ${DESKDECK_ROOT}/components/weather/src/weather.c
     ${DESKDECK_ROOT}/components/ui/src/ui.c
     ${DESKDECK_ROOT}/components/ui/src/ui_theme.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_dm_11.c
@@ -108,6 +115,7 @@ add_executable(deskdeck_sim
     ${DESKDECK_ROOT}/components/ui/src/scr_settings.c
     ${DESKDECK_ROOT}/components/ui/src/scr_add.c
     ${DESKDECK_ROOT}/components/ui/src/scr_camera.c
+    ${DESKDECK_ROOT}/components/ui/src/scr_weather.c
     ${DESKDECK_ROOT}/components/camera/src/camera_client.c
 )
 
@@ -118,6 +126,7 @@ target_include_directories(deskdeck_sim PRIVATE
     ${DESKDECK_ROOT}/components/hw/include
     ${DESKDECK_ROOT}/components/hw/src
     ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/weather/include
     ${DESKDECK_ROOT}/components/camera/include
     ${DESKDECK_ROOT}/components/ui/include
     ${DESKDECK_ROOT}/components/ui/src
@@ -125,6 +134,7 @@ target_include_directories(deskdeck_sim PRIVATE
 
 target_compile_definitions(deskdeck_sim PRIVATE
     UI_SIM=1
+    WEATHER_LIVE_HTTP=1
     SDL_MAIN_HANDLED=1
 )
 
@@ -137,8 +147,10 @@ elseif(TARGET SDL2::SDL2)
 endif()
 
 if(MINGW)
-    target_link_libraries(deskdeck_sim PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
+    target_link_libraries(deskdeck_sim PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid winhttp)
     target_link_options(deskdeck_sim PRIVATE -mwindows)
+elseif(WIN32)
+    target_link_libraries(deskdeck_sim PRIVATE winhttp)
 endif()
 
 add_executable(test_pipeline
@@ -178,6 +190,29 @@ add_executable(test_wifi_backend
     ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
     ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
 )
+add_executable(test_weather_backend
+    test_weather_backend.c
+    board_host.c
+    hw_host.c
+    ${DESKDECK_ROOT}/components/hw/src/hal_storage_json.c
+    ${DESKDECK_ROOT}/components/deck/src/deck.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_focus.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_sync.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
+)
+add_executable(test_weather_fetch
+    test_weather_fetch.c
+    board_host.c
+    hw_host.c
+    ${DESKDECK_ROOT}/components/hw/src/hal_storage_json.c
+    ${DESKDECK_ROOT}/components/deck/src/deck.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_focus.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_sync.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
+    ${DESKDECK_ROOT}/components/weather/src/weather.c
+)
 add_executable(test_time_sync
     test_time_sync.c
     ${DESKDECK_ROOT}/components/board/src/board_time_sync_policy.c
@@ -187,6 +222,7 @@ add_executable(test_camera_decode
     ${DESKDECK_ROOT}/components/camera/src/camera_decode.c
 )
 target_include_directories(test_camera_decode PRIVATE
+    ${DESKDECK_ROOT}/components/weather/include
     ${DESKDECK_ROOT}/components/camera/include
 )
 target_compile_options(test_camera_decode PRIVATE -UNDEBUG)
@@ -195,6 +231,7 @@ add_executable(test_camera_stream
     ${DESKDECK_ROOT}/components/camera/src/camera_stream.c
 )
 target_include_directories(test_camera_stream PRIVATE
+    ${DESKDECK_ROOT}/components/weather/include
     ${DESKDECK_ROOT}/components/camera/include
 )
 target_compile_options(test_camera_stream PRIVATE -UNDEBUG)
@@ -207,6 +244,10 @@ target_compile_options(test_camera_backend PRIVATE -UNDEBUG)
 target_compile_definitions(test_camera_backend PRIVATE UI_SIM=1)
 target_compile_options(test_wifi_backend PRIVATE -UNDEBUG)
 target_compile_definitions(test_wifi_backend PRIVATE UI_SIM=1)
+target_compile_options(test_weather_backend PRIVATE -UNDEBUG)
+target_compile_definitions(test_weather_backend PRIVATE UI_SIM=1)
+target_compile_options(test_weather_fetch PRIVATE -UNDEBUG)
+target_compile_definitions(test_weather_fetch PRIVATE UI_SIM=1)
 target_include_directories(test_focus_backend PRIVATE
     ${DESKDECK_ROOT}/components/deck/include
     ${DESKDECK_ROOT}/components/deck/src
@@ -226,6 +267,23 @@ target_include_directories(test_wifi_backend PRIVATE
     ${DESKDECK_ROOT}/components/hw/src
     ${DESKDECK_ROOT}/components/deck/include
     ${DESKDECK_ROOT}/components/deck/src
+)
+target_include_directories(test_weather_backend PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/deck/src
+)
+target_include_directories(test_weather_fetch PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/deck/src
+    ${DESKDECK_ROOT}/components/weather/include
 )
 target_include_directories(test_pipeline PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -279,6 +337,10 @@ add_executable(test_wifi_ui
     test_wifi_ui.c
     ${DESKDECK_SIM_SOURCES}
 )
+add_executable(test_weather_ui
+    test_weather_ui.c
+    ${DESKDECK_SIM_SOURCES}
+)
 add_executable(test_display_sleep
     test_display_sleep.c
     ${DESKDECK_SIM_SOURCES}
@@ -289,6 +351,7 @@ target_include_directories(test_display_sleep PRIVATE
     ${DESKDECK_ROOT}/components/hw/include
     ${DESKDECK_ROOT}/components/hw/src
     ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/weather/include
     ${DESKDECK_ROOT}/components/camera/include
     ${DESKDECK_ROOT}/components/ui/include
     ${DESKDECK_ROOT}/components/ui/src
@@ -302,6 +365,7 @@ target_include_directories(test_focus_layout PRIVATE
     ${DESKDECK_ROOT}/components/hw/include
     ${DESKDECK_ROOT}/components/hw/src
     ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/weather/include
     ${DESKDECK_ROOT}/components/camera/include
     ${DESKDECK_ROOT}/components/ui/include
     ${DESKDECK_ROOT}/components/ui/src
@@ -317,6 +381,7 @@ target_include_directories(test_camera_ui PRIVATE
     ${DESKDECK_ROOT}/components/hw/include
     ${DESKDECK_ROOT}/components/hw/src
     ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/weather/include
     ${DESKDECK_ROOT}/components/camera/include
     ${DESKDECK_ROOT}/components/ui/include
     ${DESKDECK_ROOT}/components/ui/src
@@ -333,6 +398,7 @@ target_include_directories(test_wifi_ui PRIVATE
     ${DESKDECK_ROOT}/components/hw/include
     ${DESKDECK_ROOT}/components/hw/src
     ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/weather/include
     ${DESKDECK_ROOT}/components/camera/include
     ${DESKDECK_ROOT}/components/ui/include
     ${DESKDECK_ROOT}/components/ui/src
@@ -343,10 +409,28 @@ target_compile_definitions(test_wifi_ui PRIVATE
 )
 target_compile_options(test_wifi_ui PRIVATE -UNDEBUG)
 target_link_libraries(test_wifi_ui PRIVATE lvgl::lvgl)
+target_include_directories(test_weather_ui PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/weather/include
+    ${DESKDECK_ROOT}/components/camera/include
+    ${DESKDECK_ROOT}/components/ui/include
+    ${DESKDECK_ROOT}/components/ui/src
+)
+target_compile_definitions(test_weather_ui PRIVATE
+    UI_SIM=1
+    SDL_MAIN_HANDLED=1
+)
+target_compile_options(test_weather_ui PRIVATE -UNDEBUG)
+target_link_libraries(test_weather_ui PRIVATE lvgl::lvgl)
 if(MINGW)
     target_link_libraries(test_pipeline PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_wifi_backend PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_display_sleep PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_camera_ui PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_wifi_ui PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
+    target_link_libraries(test_weather_ui PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
 endif()

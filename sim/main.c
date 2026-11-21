@@ -2,6 +2,7 @@
 #include "deck/deck.h"
 #include "hal/hal.h"
 #include "ui/ui.h"
+#include "weather/weather.h"
 
 #include "lvgl.h"
 #include <stdio.h>
@@ -33,6 +34,7 @@ int main(int argc, char **argv)
     (void)board_display_start();
     hw_init();
     deck_init();
+    weather_init();
     ui_init();
 
     while (lv_sdl_window_get_window(disp) != NULL) {

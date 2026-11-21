@@ -19,7 +19,6 @@ static const supported_btn_t s_buttons[] = {
     { "Light",   "Toggle your desk light",   &ui_ico_bulb,        DECK_TYPE_LIGHT },
     { "Fan",     "Control room air flow",    &ui_ico_fan,         DECK_TYPE_FAN },
     { "AC",      "Set room temperature",     &ui_ico_thermometer, DECK_TYPE_CLIMATE },
-    { "Weather", "View current conditions",  &ui_ico_sun,         DECK_TYPE_WEATHER },
     { "Radio",   "Open your desk radio",     &ui_ico_play,        DECK_TYPE_PLAYER },
     { "Scenes",  "Run room automations",     &ui_ico_spark,       DECK_TYPE_LIGHT },
     { "Camera",  "View a Pi camera stream",  &ui_ico_camera,      DECK_TYPE_CAMERA },

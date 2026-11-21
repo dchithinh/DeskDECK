@@ -10,6 +10,7 @@ void scr_music_reg(void);
 void scr_settings_reg(void);
 void scr_add_reg(void);
 void scr_camera_reg(void);
+void scr_weather_reg(void);
 
 static ui_scr_ops_t s_ops[STATE_COUNT];
 
@@ -31,6 +32,7 @@ void ui_scr_reg_all(void)
     scr_settings_reg();
     scr_add_reg();
     scr_camera_reg();
+    scr_weather_reg();
 }
 
 const ui_scr_ops_t *ui_scr_ops(sm_state_t state)

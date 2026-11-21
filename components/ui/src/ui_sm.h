@@ -17,6 +17,8 @@ typedef enum {
     STATE_ADD,
     STATE_CAMERA,
     STATE_CAMERA_SETUP,
+    STATE_WEATHER,
+    STATE_WEATHER_SETTINGS,
     STATE_COUNT,
     STATE_NONE = 0xFF
 } sm_state_t;
@@ -36,6 +38,8 @@ typedef enum {
     EVENT_OPEN_ADD,
     EVENT_OPEN_CAMERA,
     EVENT_OPEN_CAMERA_SETUP,
+    EVENT_OPEN_WEATHER,
+    EVENT_OPEN_WEATHER_SETTINGS,
     EVENT_TICK,
     EVENT_NONE
 } sm_event_t;

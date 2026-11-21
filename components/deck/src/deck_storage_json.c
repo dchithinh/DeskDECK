@@ -64,6 +64,23 @@ static bool read_bool_lim(const char *json, const char *lim, const char *key, bo
     return false;
 }
 
+static bool read_float_lim(const char *json, const char *lim, const char *key, float *val)
+{
+    const char *pos = find_key_val(json, lim, key);
+    char *end = NULL;
+    float n;
+
+    if (pos == NULL) {
+        return false;
+    }
+    n = strtof(pos, &end);
+    if (end == pos) {
+        return false;
+    }
+    *val = n;
+    return true;
+}
+
 static bool read_str_lim(const char *json, const char *lim, const char *key, char *out, size_t cap)
 {
     const char *pos = find_key_val(json, lim, key);
@@ -142,7 +159,8 @@ static int ser_focus_attr(char *b, size_t c, const deck_focus_attr_t *a)
 
 static int ser_weather_attr(char *b, size_t c, const deck_weather_attr_t *a)
 {
-    return snprintf(b, c, "\"temp_c\": %d", a->temp_c);
+    return snprintf(b, c, "\"place\":\"%s\",\"lat\":%.6f,\"lon\":%.6f",
+                    a->place, (double)a->lat, (double)a->lon);
 }
 
 static int ser_camera_attr(char *b, size_t c, const deck_camera_attr_t *a)
@@ -383,9 +401,10 @@ static void parse_focus_attr(const char *json, const char *lim, deck_focus_attr_
 
 static void parse_weather_attr(const char *json, const char *lim, deck_weather_attr_t *a)
 {
-    int ival;
-
-    if (read_int_lim(json, lim, "temp_c", &ival)) a->temp_c = ival;
+    (void)read_str_lim(json, lim, "place", a->place, sizeof(a->place));
+    (void)read_float_lim(json, lim, "lat", &a->lat);
+    (void)read_float_lim(json, lim, "lon", &a->lon);
+    a->live = false;
 }
 
 static void parse_camera_attr(const char *json, const char *lim, deck_camera_attr_t *a)
