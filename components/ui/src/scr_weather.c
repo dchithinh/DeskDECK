@@ -596,7 +596,7 @@ static void paint_orb(weather_kind_t kind, bool is_day)
     bool clear = (kind == WEATHER_KIND_SUN);
     int32_t orb = 78;
     int32_t orb_x = 180 - 40 - orb;
-    int32_t orb_y = 10;
+    int32_t orb_y = 2;
     uint8_t wash = 96;
 
     if (s_orb == NULL || s_sun == NULL) {
@@ -824,15 +824,15 @@ static void enter_weather(lv_obj_t *root)
     s_orb = lv_obj_create(art);
     ui_strip(s_orb);
     lv_obj_set_size(s_orb, 78, 78);
-    lv_obj_set_pos(s_orb, 62, 10);
+    lv_obj_set_pos(s_orb, 62, 2);
     lv_obj_set_style_radius(s_orb, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_overflow_visible(s_orb, true);
     s_sun = lv_image_create(s_orb);
     lv_obj_set_clickable(s_sun, false);
     lv_obj_set_size(s_sun, 78, 78);
     lv_image_set_inner_align(s_sun, LV_IMAGE_ALIGN_STRETCH);
-    s_cloud_a = make_cloud(art, 30, 80, 118, 48, 0xDFE3D6);
-    s_cloud_b = make_cloud(art, 74, 104, 86, 36, 0xC5CBB8);
+    s_cloud_a = make_cloud(art, 30, 72, 118, 48, 0xDFE3D6);
+    s_cloud_b = make_cloud(art, 74, 96, 86, 36, 0xC5CBB8);
     lv_obj_move_foreground(s_cloud_b);
 
     days = lv_obj_create(root);

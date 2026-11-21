@@ -158,6 +158,24 @@ static void count_orb_opaque(const lv_image_dsc_t *dsc, int *opaque, int *left, 
     }
 }
 
+static lv_obj_t *find_sized(lv_obj_t *obj, int32_t w, int32_t h, bool skip_image)
+{
+    uint32_t i;
+
+    if ((!skip_image || lv_obj_get_class(obj) != &lv_image_class) &&
+            lv_obj_get_width(obj) == w && lv_obj_get_height(obj) == h) {
+        return obj;
+    }
+    for (i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *found = find_sized(lv_obj_get_child(obj, i), w, h, skip_image);
+
+        if (found != NULL) {
+            return found;
+        }
+    }
+    return NULL;
+}
+
 static lv_obj_t *find_class(lv_obj_t *obj, const lv_obj_class_t *cls)
 {
     uint32_t i;
@@ -268,6 +286,18 @@ int main(void)
 
         require_true(lv_obj_get_style_pad_top(head, 0) == 12,
                      "city and temp sit 12px lower");
+    }
+    {
+        lv_obj_t *orb = find_sized(ui_content(), 78, 78, true);
+        lv_obj_t *cloud_a = find_sized(ui_content(), 154, 102, true);
+        lv_obj_t *cloud_b = find_sized(ui_content(), 122, 90, true);
+
+        require_true(orb != NULL, "weather orb exists");
+        require_true(cloud_a != NULL, "rear cloud exists");
+        require_true(cloud_b != NULL, "front cloud exists");
+        require_true(lv_obj_get_y(orb) == 2, "sun and moon sit 8px higher");
+        require_true(lv_obj_get_y(cloud_a) == 44, "rear cloud sits 8px higher");
+        require_true(lv_obj_get_y(cloud_b) == 68, "front cloud sits 8px higher");
     }
     require_true(find_label(ui_content(), "FRI") != NULL, "seven-day row includes Friday");
     require_true(find_label(ui_content(), "Friday - Partly cloudy") != NULL,

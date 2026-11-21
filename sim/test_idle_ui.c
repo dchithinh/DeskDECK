@@ -69,6 +69,24 @@ static lv_obj_t *find_wash(lv_obj_t *obj)
     return NULL;
 }
 
+static lv_obj_t *find_sized(lv_obj_t *obj, int32_t w, int32_t h)
+{
+    uint32_t i;
+
+    if (lv_obj_get_class(obj) != &lv_image_class &&
+            lv_obj_get_width(obj) == w && lv_obj_get_height(obj) == h) {
+        return obj;
+    }
+    for (i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *found = find_sized(lv_obj_get_child(obj, i), w, h);
+
+        if (found != NULL) {
+            return found;
+        }
+    }
+    return NULL;
+}
+
 static lv_obj_t *find_label(lv_obj_t *obj, const char *text)
 {
     uint32_t i;
@@ -131,6 +149,18 @@ int main(void)
 
         require_true(wash != NULL, "idle has a full-panel glow");
         require_true(lv_obj_get_x(wash) <= 0, "glow covers the left of the panel");
+    }
+    {
+        lv_obj_t *orb = find_sized(content, 78, 78);
+        lv_obj_t *cloud_a = find_sized(content, 154, 102);
+        lv_obj_t *cloud_b = find_sized(content, 122, 90);
+
+        require_true(orb != NULL, "idle orb exists");
+        require_true(cloud_a != NULL, "idle rear cloud exists");
+        require_true(cloud_b != NULL, "idle front cloud exists");
+        require_true(lv_obj_get_y(orb) == 2, "idle sun and moon sit 8px higher");
+        require_true(lv_obj_get_y(cloud_a) == 44, "idle rear cloud sits 8px higher");
+        require_true(lv_obj_get_y(cloud_b) == 68, "idle front cloud sits 8px higher");
     }
     ui_sm_post(EVENT_OPEN_WEATHER_SETTINGS);
     pump();
