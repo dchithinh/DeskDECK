@@ -91,6 +91,7 @@ size_t hw_settings_to_json(const hw_persisted_settings_t *cfg, char *buf, size_t
                  "  \"version\": %u,\n"
                  "  \"backlight_pct\": %u,\n"
                  "  \"sleep_minutes\": %u,\n"
+                 "  \"idle_minutes\": %u,\n"
                  "  \"night_dim\": %s,\n"
                  "  \"wifi_ssid\": \"%s\",\n"
                  "  \"wifi_pass\": \"%s\",\n"
@@ -99,6 +100,7 @@ size_t hw_settings_to_json(const hw_persisted_settings_t *cfg, char *buf, size_t
                  (unsigned)cfg->version,
                  (unsigned)cfg->backlight_pct,
                  (unsigned)cfg->sleep_minutes,
+                 (unsigned)cfg->idle_minutes,
                  cfg->night_dim ? "true" : "false",
                  cfg->wifi_ssid,
                  cfg->wifi_pass,
@@ -132,6 +134,9 @@ bool hw_settings_from_json(const char *json, hw_persisted_settings_t *out)
     }
     if (json_read_int(json, "sleep_minutes", &ival) && ival >= 0 && ival <= 120) {
         out->sleep_minutes = (uint8_t)ival;
+    }
+    if (json_read_int(json, "idle_minutes", &ival) && ival >= 0 && ival <= 120) {
+        out->idle_minutes = (uint8_t)ival;
     }
     if (json_read_bool(json, "night_dim", &bval)) {
         out->night_dim = bval;

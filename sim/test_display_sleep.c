@@ -3,6 +3,7 @@
 #include "hal/hal.h"
 #include "ui/ui.h"
 #include "ui_sleep.h"
+#include "ui_sm.h"
 
 #include "lvgl.h"
 #include <assert.h>
@@ -61,6 +62,8 @@ int main(void)
     lv_indev_set_display(touch, display);
     lv_indev_set_read_cb(touch, read_touch);
 
+    (void)remove("deskdeck_sim.json");
+    (void)remove("deskdeck_sim.cfg");
     board_init();
     assert(board_display_start());
     hw_init();
@@ -173,6 +176,77 @@ int main(void)
         advance(120000);
         assert(hw_backlight_get() == 0);
     }
+
+    s_pressed = true;
+    lv_indev_read(touch);
+    s_pressed = false;
+    lv_indev_read(touch);
+    arg.u8 = 2;
+    assert(deck_action(sid, DECK_ACT_SET_IDLE, &arg));
+    arg.u8 = 10;
+    assert(deck_action(sid, DECK_ACT_SET_SLEEP, &arg));
+    assert(deck_get_obj(sid, &settings));
+    advance(200);
+    advance(120000);
+    assert(ui_sm_state() == STATE_IDLE_WEATHER);
+    assert(hw_backlight_get() == settings.attr.settings.display.backlight_pct);
+    advance(600000);
+    assert(hw_backlight_get() == 0);
+
+    s_pressed = true;
+    lv_indev_read(touch);
+    s_pressed = false;
+    lv_indev_read(touch);
+    assert(hw_backlight_get() == settings.attr.settings.display.backlight_pct);
+    assert(ui_sm_state() == STATE_IDLE_WEATHER);
+    advance(200);
+    assert(hw_backlight_get() == settings.attr.settings.display.backlight_pct);
+    assert(ui_sm_state() == STATE_IDLE_WEATHER);
+    advance(599000);
+    assert(hw_backlight_get() == settings.attr.settings.display.backlight_pct);
+    assert(ui_sm_state() == STATE_IDLE_WEATHER);
+    advance(1000);
+    assert(hw_backlight_get() == 0);
+    assert(ui_sm_state() == STATE_IDLE_WEATHER);
+
+    s_pressed = true;
+    lv_indev_read(touch);
+    s_pressed = false;
+    lv_indev_read(touch);
+    assert(hw_backlight_get() == settings.attr.settings.display.backlight_pct);
+    assert(ui_sm_state() == STATE_IDLE_WEATHER);
+    s_pressed = true;
+    lv_indev_read(touch);
+    s_pressed = false;
+    lv_indev_read(touch);
+    advance(200);
+    assert(ui_sm_state() == STATE_HOME);
+
+    arg.u8 = 0;
+    assert(deck_action(sid, DECK_ACT_SET_SLEEP, &arg));
+    advance(200);
+    advance(120000);
+    assert(ui_sm_state() == STATE_IDLE_WEATHER);
+    assert(hw_backlight_get() == settings.attr.settings.display.backlight_pct);
+    advance(600000);
+    assert(hw_backlight_get() == settings.attr.settings.display.backlight_pct);
+    assert(ui_sm_state() == STATE_IDLE_WEATHER);
+
+    s_pressed = true;
+    lv_indev_read(touch);
+    s_pressed = false;
+    lv_indev_read(touch);
+    advance(200);
+    assert(deck_get_obj(fid, &focus));
+    focus.attr.focus.timer.run = true;
+    assert(deck_ingest(fid, &focus));
+    arg.u8 = 10;
+    assert(deck_action(sid, DECK_ACT_SET_SLEEP, &arg));
+    advance(200);
+    advance(120000);
+    assert(ui_sm_state() != STATE_IDLE_WEATHER);
+    assert(hw_backlight_get() == settings.attr.settings.display.backlight_pct);
+
     printf("Display sleep and wake passed\n");
     return 0;
 }

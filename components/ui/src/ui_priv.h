@@ -11,6 +11,7 @@
 lv_obj_t *ui_content(void);
 void ui_chrome_create(void);
 void ui_chrome_paint(void);
+void ui_chrome_set_idle(bool idle);
 
 lv_obj_t *ui_title_bar(lv_obj_t *parent, const char *eyebrow, const char *title);
 lv_obj_t *ui_title_bar_back(lv_obj_t *parent, const char *eyebrow, const char *title,

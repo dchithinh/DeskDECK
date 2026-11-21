@@ -38,6 +38,7 @@ bool deck_sync_is_persisted_act(deck_act_t act)
     case DECK_ACT_FOCUS_SET_AUTO_BREAK:
     case DECK_ACT_SET_BACKLIGHT:
     case DECK_ACT_SET_SLEEP:
+    case DECK_ACT_SET_IDLE:
     case DECK_ACT_TOGGLE_NIGHT_DIM:
     case DECK_ACT_FORGET_WIFI:
 #if DECK_STORAGE_FORMAT_JSON
@@ -137,6 +138,7 @@ static void pack_persisted_cfg(const deck_settings_attr_t *s, hw_persisted_setti
     out->version = HW_STORAGE_VERSION;
     out->backlight_pct = s->display.backlight_pct;
     out->sleep_minutes = s->sleep.min;
+    out->idle_minutes = s->idle.min;
     out->night_dim = s->sleep.night_dim;
     safe_copy_str(out->wifi_ssid, sizeof(out->wifi_ssid), s->wifi.ssid);
     out->wifi_autoconnect = true;
@@ -307,6 +309,7 @@ static void apply_restored_settings(const hw_persisted_settings_t *cfg,
         out_settings->display.backlight_pct = cfg->backlight_pct;
     }
     out_settings->sleep.min = cfg->sleep_minutes;
+    out_settings->idle.min = cfg->idle_minutes;
     out_settings->sleep.night_dim = cfg->night_dim;
     if (cfg->wifi_ssid[0] != '\0') {
         safe_copy_str(out_settings->wifi.ssid, sizeof(out_settings->wifi.ssid), cfg->wifi_ssid);
@@ -369,6 +372,7 @@ static bool orig_load_initial(deck_settings_attr_t *out_settings)
         out_settings->display.backlight_pct = cfg.backlight_pct;
     }
     out_settings->sleep.min = cfg.sleep_minutes;
+    out_settings->idle.min = cfg.idle_minutes;
     out_settings->sleep.night_dim = cfg.night_dim;
     if (cfg.wifi_ssid[0] != '\0') {
         safe_copy_str(out_settings->wifi.ssid, sizeof(out_settings->wifi.ssid), cfg.wifi_ssid);

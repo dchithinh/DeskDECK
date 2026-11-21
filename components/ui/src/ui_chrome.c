@@ -6,6 +6,7 @@
 #include <stdio.h>
 
 static lv_obj_t *s_content;
+static lv_obj_t *s_bar;
 static lv_obj_t *s_clock;
 static lv_obj_t *s_wifi;
 static lv_obj_t *s_batt;
@@ -32,6 +33,7 @@ void ui_chrome_create(void)
     lv_obj_set_overflow_visible(scr, true);
 
     bar = lv_obj_create(scr);
+    s_bar = bar;
     ui_strip(bar);
     lv_obj_set_size(bar, 480, 40);
     lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, 0);
@@ -85,6 +87,26 @@ void ui_chrome_create(void)
     lv_obj_set_style_clip_corner(s_content, false, 0);
     s_id_settings = deck_create(DECK_TYPE_SETTINGS, "Settings");
     s_seq = 0;
+}
+
+void ui_chrome_set_idle(bool idle)
+{
+    if (s_bar == NULL || s_content == NULL) {
+        return;
+    }
+    if (idle) {
+        lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_size(s_content, 480, 480);
+        lv_obj_align(s_content, LV_ALIGN_TOP_MID, 0, 0);
+        lv_obj_set_style_pad_top(s_content, 24, 0);
+        lv_obj_set_style_pad_bottom(s_content, 24, 0);
+    } else {
+        lv_obj_remove_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_size(s_content, 480, 440);
+        lv_obj_align(s_content, LV_ALIGN_TOP_MID, 0, 40);
+        lv_obj_set_style_pad_top(s_content, 8, 0);
+        lv_obj_set_style_pad_bottom(s_content, 18, 0);
+    }
 }
 
 void ui_chrome_paint(void)

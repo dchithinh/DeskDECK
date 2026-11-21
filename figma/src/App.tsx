@@ -372,11 +372,121 @@ const weatherGeoHits = [
   { name: "Da Nang", meta: "Vietnam" },
 ] as const;
 
+const timeoutOptions = [
+  ["2 min", "Best for saving power"],
+  ["5 min", "Short idle time"],
+  ["10 min", "Recommended"],
+  ["30 min", "Keep controls visible"],
+  ["Never", "Display always stays on"],
+] as const;
+
+const idleTimeoutOptions = [
+  ["2 min", "Quick glanceable weather"],
+  ["5 min", "Short unused time"],
+  ["10 min", "Recommended"],
+  ["30 min", "Stay on the last screen"],
+  ["Never", "Do not show idle weather"],
+] as const;
+
+function WeatherForecastView({
+  live,
+  place,
+  dayIndex,
+  onDayIndex,
+  showSetCity,
+  onSetCity,
+}: {
+  live: boolean;
+  place: string;
+  dayIndex: number;
+  onDayIndex: (index: number) => void;
+  showSetCity: boolean;
+  onSetCity: () => void;
+}) {
+  return (
+    <>
+      <div className="weather-hero">
+        <div className="weather-hero-top">
+          <div>
+            <h2>{place || "No city set"}</h2>
+            <span>
+              {live
+                ? `${weatherWeekdayName[weatherWeek[dayIndex].day]} - ${weatherKindLabel[weatherKindFor(weatherWeek[dayIndex].code)]}`
+                : "--"}
+            </span>
+          </div>
+          <strong>{live ? `+${weatherWeek[dayIndex].high}°` : "--"}</strong>
+        </div>
+        <div className="weather-hero-mid">
+          <ul className="weather-stats">
+            <li>
+              <Icon name="droplet" size={18} />
+              <span>{live ? "70%" : "--"}</span>
+            </li>
+            <li>
+              <Icon name="wind" size={18} />
+              <span>{live ? "12 km/h" : "--"}</span>
+            </li>
+            <li>
+              <Icon name="thermometer" size={18} />
+              <span>{live ? "Feels 34°" : "Feels --"}</span>
+            </li>
+          </ul>
+          <div
+            className="weather-art"
+            data-kind={live ? weatherKindFor(weatherWeek[dayIndex].code) : "cloud"}
+            aria-hidden="true"
+          >
+            <i className="weather-art-sun" />
+            <i className="weather-art-cloud" />
+            <i className="weather-art-cloud weather-art-cloud-2" />
+          </div>
+        </div>
+        {showSetCity && (
+          <button className="primary-setting-button" type="button" onClick={onSetCity}>
+            Set city
+          </button>
+        )}
+      </div>
+      <div className="weather-days" aria-label="Seven-day forecast">
+        {weatherWeek.map((row, index) => (
+          <button
+            className={`weather-day${index === dayIndex ? " is-today" : ""}`}
+            key={row.day}
+            type="button"
+            onClick={() => onDayIndex(index)}
+          >
+            <Icon name={live ? weatherIconFor(row.code) : "cloud"} size={22} />
+            <span>{row.day}</span>
+            <b>{live ? `+${row.high}°` : "--"}</b>
+            <small>{live ? `${row.low}°` : "--"}</small>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 type SupportedButtonId = (typeof supportedButtons)[number]["id"];
 type AddedButton = { instanceId: number; type: SupportedButtonId; active: boolean; label?: string };
 
+function screenFromHash(): string {
+  if (typeof window === "undefined") {
+    return "home";
+  }
+  const hash = window.location.hash.replace(/^#/, "");
+  if (
+    hash === "idle-weather" ||
+    hash === "sleep-settings" ||
+    hash === "idle-timeout"
+  ) {
+    return hash;
+  }
+  return "home";
+}
+
 export default function App() {
-  const [screen, setScreen] = useState("home");
+  const [screen, setScreen] = useState(screenFromHash);
   const [page, setPage] = useState(0);
   const [now, setNow] = useState(new Date());
   const [seconds, setSeconds] = useState(25 * 60);
@@ -406,6 +516,7 @@ export default function App() {
     fired: false,
   });
   const [sleepAfter, setSleepAfter] = useState("10 min");
+  const [idleAfter, setIdleAfter] = useState("Never");
   const [nightDim, setNightDim] = useState(true);
   const [addedButtons, setAddedButtons] = useState<AddedButton[]>([]);
   const [selectedButtonType, setSelectedButtonType] = useState<SupportedButtonId>("light");
@@ -467,6 +578,14 @@ export default function App() {
     const idleTimer = window.setTimeout(() => setFocusFullMode(true), 10_000);
     return () => window.clearTimeout(idleTimer);
   }, [running, screen, focusTab, focusFullMode, lastFocusInteraction]);
+
+  useEffect(() => {
+    const onHash = () => {
+      setScreen(screenFromHash());
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   const open = (next: string) => {
     setScreen(next);
@@ -795,7 +914,7 @@ export default function App() {
   );
   const draggingLauncherItem = orderedLauncherItems.find(({ id }) => id === draggingAppId);
 
-  const status = !focusFullMode && (
+  const status = !focusFullMode && screen !== "idle-weather" && (
     <header className="status-bar">
       <time>
         {pad(now.getHours())}:{pad(now.getMinutes())}
@@ -952,72 +1071,32 @@ export default function App() {
                 <Icon name="settings" size={20} />
               </button>
             </div>
-            <div className="weather-hero">
-              <div className="weather-hero-top">
-                <div>
-                  <h2>{weatherPlace || "No city set"}</h2>
-                  <span>
-                    {weatherLive
-                      ? `${weatherWeekdayName[weatherWeek[weatherDayIndex].day]} - ${weatherKindLabel[weatherKindFor(weatherWeek[weatherDayIndex].code)]}`
-                      : "--"}
-                  </span>
-                </div>
-                <strong>
-                  {weatherLive ? `+${weatherWeek[weatherDayIndex].high}°` : "--"}
-                </strong>
-              </div>
-              <div className="weather-hero-mid">
-                <ul className="weather-stats">
-                  <li>
-                    <Icon name="droplet" size={16} />
-                    <span>{weatherLive ? "70%" : "--"}</span>
-                  </li>
-                  <li>
-                    <Icon name="wind" size={16} />
-                    <span>{weatherLive ? "12 km/h" : "--"}</span>
-                  </li>
-                  <li>
-                    <Icon name="thermometer" size={16} />
-                    <span>{weatherLive ? "Feels 34°" : "Feels --"}</span>
-                  </li>
-                </ul>
-                <div
-                  className="weather-art"
-                  data-kind={
-                    weatherLive ? weatherKindFor(weatherWeek[weatherDayIndex].code) : "cloud"
-                  }
-                  aria-hidden="true"
-                >
-                  <i className="weather-art-sun" />
-                  <i className="weather-art-cloud" />
-                  <i className="weather-art-cloud weather-art-cloud-2" />
-                </div>
-              </div>
-              {!weatherPlace && (
-                <button
-                  className="primary-setting-button"
-                  type="button"
-                  onClick={() => open("weather-settings")}
-                >
-                  Set city
-                </button>
-              )}
-            </div>
-            <div className="weather-days" aria-label="Seven-day forecast">
-              {weatherWeek.map((row, index) => (
-                <button
-                  className={`weather-day${index === weatherDayIndex ? " is-today" : ""}`}
-                  key={row.day}
-                  type="button"
-                  onClick={() => setWeatherDayIndex(index)}
-                >
-                  <Icon name={weatherLive ? weatherIconFor(row.code) : "cloud"} size={22} />
-                  <span>{row.day}</span>
-                  <b>{weatherLive ? `+${row.high}°` : "--"}</b>
-                  <small>{weatherLive ? `${row.low}°` : "--"}</small>
-                </button>
-              ))}
-            </div>
+            <WeatherForecastView
+              live={weatherLive}
+              place={weatherPlace}
+              dayIndex={weatherDayIndex}
+              onDayIndex={setWeatherDayIndex}
+              showSetCity={!weatherPlace}
+              onSetCity={() => open("weather-settings")}
+            />
+          </div>
+        )}
+
+        {screen === "idle-weather" && (
+          <div
+            className="screen detail-screen weather-screen weather-idle"
+            data-kind={
+              weatherLive ? weatherKindFor(weatherWeek[weatherDayIndex].code) : "cloud"
+            }
+          >
+            <WeatherForecastView
+              live={weatherLive}
+              place={weatherPlace}
+              dayIndex={weatherDayIndex}
+              onDayIndex={setWeatherDayIndex}
+              showSetCity={false}
+              onSetCity={() => {}}
+            />
           </div>
         )}
 
@@ -1766,6 +1845,15 @@ export default function App() {
                 <strong>{sleepAfter}</strong>
                 <Icon name="chevron" size={22} />
               </button>
+              <span className="section-label">Idle after</span>
+              <button className="sleep-options" onClick={() => open("idle-timeout")}>
+                <span>
+                  <b>Idle timeout</b>
+                  <small>Show weather when unused</small>
+                </span>
+                <strong>{idleAfter}</strong>
+                <Icon name="chevron" size={22} />
+              </button>
               <button className="toggle-setting" onClick={() => setNightDim(!nightDim)}>
                 <span className="setting-symbol">
                   <Icon name="moon" />
@@ -1795,13 +1883,7 @@ export default function App() {
                 <p>Select how long DeskDeck waits before turning off the display.</p>
               </div>
               <div className="timeout-list">
-                {[
-                  ["2 min", "Best for saving power"],
-                  ["5 min", "Short idle time"],
-                  ["10 min", "Recommended"],
-                  ["30 min", "Keep controls visible"],
-                  ["Never", "Display always stays on"],
-                ].map(([option, description]) => (
+                {timeoutOptions.map(([option, description]) => (
                   <button
                     className={sleepAfter === option ? "selected" : ""}
                     key={option}
@@ -1815,6 +1897,36 @@ export default function App() {
                       <small>{description}</small>
                     </span>
                     <i>{sleepAfter === option && <Icon name="check" size={16} />}</i>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {screen === "idle-timeout" && (
+          <div className="screen detail-screen">
+            {titleBar("Idle timeout", "Sleep display", () => open("sleep-settings"))}
+            <div className="timeout-select">
+              <div className="timeout-intro">
+                <Icon name="clock" size={25} />
+                <p>Select how long DeskDeck waits with no touch before showing weather.</p>
+              </div>
+              <div className="timeout-list">
+                {idleTimeoutOptions.map(([option, description]) => (
+                  <button
+                    className={idleAfter === option ? "selected" : ""}
+                    key={option}
+                    onClick={() => {
+                      setIdleAfter(option);
+                      open("sleep-settings");
+                    }}
+                  >
+                    <span>
+                      <b>{option}</b>
+                      <small>{description}</small>
+                    </span>
+                    <i>{idleAfter === option && <Icon name="check" size={16} />}</i>
                   </button>
                 ))}
               </div>

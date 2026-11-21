@@ -1868,7 +1868,7 @@ input[type="range"]::-webkit-slider-thumb {
   border-color: var(--lime);
 }
 .sleep-hero {
-  min-height: 91px;
+  min-height: 72px;
 }
 .sleep-hero > span,
 .panel-identity > span {
@@ -1883,8 +1883,8 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .sleep-options {
   width: 100%;
-  min-height: 72px;
-  padding: 12px 15px;
+  min-height: 62px;
+  padding: 10px 15px;
   border: 1px solid var(--line);
   border-radius: 19px;
   display: flex;
@@ -2478,6 +2478,10 @@ input[type="range"]::-webkit-slider-thumb {
     radial-gradient(ellipse 70% 45% at 12% 88%, rgba(37, 39, 34, 0.95), transparent 60%),
     #1c1e1a;
 }
+.weather-screen.weather-idle {
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
 .weather-screen[data-kind="sun"] {
   --wx-glow: rgba(214, 246, 111, 0.28);
 }
@@ -2530,7 +2534,7 @@ input[type="range"]::-webkit-slider-thumb {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 132px 1fr;
+  grid-template-columns: 150px 1fr;
   align-items: center;
   gap: 8px;
 }
@@ -2547,7 +2551,7 @@ input[type="range"]::-webkit-slider-thumb {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 18px;
   font-weight: 600;
 }
 .weather-stats span {

@@ -16,6 +16,7 @@ const ICONS = {
     check: `<path d="m5 12 4 4L19 6"/>`,
     chevron: `<path d="m9 18 6-6-6-6"/>`,
     clock: `<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>`,
+    droplet: `<path d="M12 3s6 7 6 11a6 6 0 1 1-12 0c0-4 6-11 6-11Z"/>`,
     fan: `<circle cx="12" cy="12" r="2"/><path d="M12 10c-1-4 1-7 4-6 2 1 1 5-2 7M14 13c4 1 5 5 2 7-2 1-5-2-4-6M10 13c-3 3-7 2-7-1 0-3 4-4 7-1"/>`,
     focus: `<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/><circle cx="12" cy="12" r="3"/>`,
     home: `<path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10M9 20v-6h6v6"/>`,
@@ -31,6 +32,7 @@ const ICONS = {
     sun: `<circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>`,
     thermometer: `<path d="M14 14.8V5a3 3 0 0 0-6 0v9.8a5 5 0 1 0 6 0Z"/><path d="M11 8v9"/>`,
     wifi: `<path d="M5 9.5a11 11 0 0 1 14 0M8 13a6 6 0 0 1 8 0"/><circle cx="12" cy="17" r=".8" fill="white" stroke="none"/>`,
+    wind: `<path d="M4 9h11a3 3 0 1 0-3-3"/><path d="M4 13h14a3 3 0 1 1-3 3"/><path d="M4 17h8"/>`,
 };
 
 function svgFor(inner) {

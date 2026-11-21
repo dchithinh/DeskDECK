@@ -190,6 +190,17 @@ add_executable(test_wifi_backend
     ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
     ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
 )
+add_executable(test_idle_settings
+    test_idle_settings.c
+    board_host.c
+    hw_host.c
+    ${DESKDECK_ROOT}/components/hw/src/hal_storage_json.c
+    ${DESKDECK_ROOT}/components/deck/src/deck.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_focus.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_sync.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_hub.c
+    ${DESKDECK_ROOT}/components/deck/src/deck_storage_json.c
+)
 add_executable(test_weather_backend
     test_weather_backend.c
     board_host.c
@@ -268,6 +279,16 @@ target_include_directories(test_wifi_backend PRIVATE
     ${DESKDECK_ROOT}/components/deck/include
     ${DESKDECK_ROOT}/components/deck/src
 )
+target_include_directories(test_idle_settings PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/deck/src
+)
+target_compile_options(test_idle_settings PRIVATE -UNDEBUG)
+target_compile_definitions(test_idle_settings PRIVATE UI_SIM=1)
 target_include_directories(test_weather_backend PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${DESKDECK_ROOT}/components/board/include
@@ -339,6 +360,10 @@ add_executable(test_wifi_ui
 )
 add_executable(test_weather_ui
     test_weather_ui.c
+    ${DESKDECK_SIM_SOURCES}
+)
+add_executable(test_idle_ui
+    test_idle_ui.c
     ${DESKDECK_SIM_SOURCES}
 )
 add_executable(test_display_sleep
@@ -426,11 +451,30 @@ target_compile_definitions(test_weather_ui PRIVATE
 )
 target_compile_options(test_weather_ui PRIVATE -UNDEBUG)
 target_link_libraries(test_weather_ui PRIVATE lvgl::lvgl)
+target_include_directories(test_idle_ui PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/weather/include
+    ${DESKDECK_ROOT}/components/camera/include
+    ${DESKDECK_ROOT}/components/ui/include
+    ${DESKDECK_ROOT}/components/ui/src
+)
+target_compile_definitions(test_idle_ui PRIVATE
+    UI_SIM=1
+    SDL_MAIN_HANDLED=1
+)
+target_compile_options(test_idle_ui PRIVATE -UNDEBUG)
+target_link_libraries(test_idle_ui PRIVATE lvgl::lvgl)
 if(MINGW)
+    target_link_libraries(test_idle_settings PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_pipeline PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_wifi_backend PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_display_sleep PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_camera_ui PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_wifi_ui PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_weather_ui PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
+    target_link_libraries(test_idle_ui PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
 endif()

@@ -81,6 +81,7 @@ typedef struct {
     uint16_t version;
     uint8_t  backlight_pct;
     uint8_t  sleep_minutes;
+    uint8_t  idle_minutes;
     bool     night_dim;
     char     wifi_ssid[HW_WIFI_SSID_LEN];
     char     wifi_pass[64];

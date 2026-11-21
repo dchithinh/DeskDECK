@@ -3,6 +3,7 @@
 #include "deck/deck.h"
 #include "ui_priv.h"
 #include "ui_scr.h"
+#include "ui_sm.h"
 #include "ui_theme.h"
 #include "weather/weather.h"
 
@@ -302,6 +303,37 @@ static void raster_sun(int32_t d, uint32_t hi, uint32_t mid, uint32_t rim)
     s_orb_img.data = s_orb_px;
 }
 
+static void place_ambient(void)
+{
+    int32_t pad_x;
+    int32_t pad_y;
+
+    if (s_wash == NULL || s_wx_root == NULL) {
+        return;
+    }
+    pad_x = lv_obj_get_style_pad_left(s_wx_root, 0);
+    pad_y = lv_obj_get_style_pad_top(s_wx_root, 0);
+    lv_obj_set_size(s_wash, GLOW_SIZE, GLOW_SIZE);
+    lv_obj_set_pos(s_wash, -pad_x, -pad_y);
+}
+
+static void wash_orb_center(int32_t *cx, int32_t *cy)
+{
+    lv_area_t oa;
+    lv_area_t wa;
+
+    *cx = GLOW_SIZE / 2;
+    *cy = GLOW_SIZE / 2;
+    if (s_wash == NULL || s_orb == NULL || s_wx_root == NULL) {
+        return;
+    }
+    lv_obj_update_layout(s_wx_root);
+    lv_obj_get_coords(s_orb, &oa);
+    lv_obj_get_coords(s_wash, &wa);
+    *cx = ((oa.x1 + oa.x2) / 2) - wa.x1;
+    *cy = ((oa.y1 + oa.y2) / 2) - wa.y1;
+}
+
 #ifdef WX_GLOW_DITHER
 static const uint8_t k_bayer8[8][8] = {
     {  0, 32,  8, 40,  2, 34, 10, 42 },
@@ -338,8 +370,9 @@ static void *wx_glow_alloc(size_t n)
 
 static void paint_wash(uint32_t col, uint8_t peak)
 {
-    const int32_t cx = GLOW_SIZE / 2;
-    const uint32_t r_max = (uint32_t)cx;
+    int32_t cx;
+    int32_t cy;
+    uint32_t r_max;
     uint8_t lr = (uint8_t)((col >> 16) & 0xFFu);
     uint8_t lg = (uint8_t)((col >> 8) & 0xFFu);
     uint8_t lb = (uint8_t)(col & 0xFFu);
@@ -358,9 +391,12 @@ static void paint_wash(uint32_t col, uint8_t peak)
             return;
         }
     }
+    place_ambient();
+    wash_orb_center(&cx, &cy);
+    r_max = (uint32_t)(cx > 0 ? cx : GLOW_SIZE / 2);
     dst = (uint16_t *)s_glow_px;
     for (y = 0; y < GLOW_SIZE; y++) {
-        int32_t dy = y - cx;
+        int32_t dy = y - cy;
         uint32_t dy2 = (uint32_t)(dy * dy);
         int32_t x;
 
@@ -397,7 +433,6 @@ static void paint_wash(uint32_t col, uint8_t peak)
     s_glow_img.data = s_glow_px;
     lv_image_set_src(s_wash, &s_glow_img);
     lv_obj_set_style_image_recolor_opa(s_wash, LV_OPA_TRANSP, 0);
-    place_ambient();
 }
 #else
 static void paint_wash(uint32_t col, uint8_t peak)
@@ -406,6 +441,8 @@ static void paint_wash(uint32_t col, uint8_t peak)
     uint8_t fracs[LV_GRADIENT_MAX_STOPS];
     int n = LV_GRADIENT_MAX_STOPS;
     int i;
+    int32_t cx;
+    int32_t cy;
     uint8_t lr = (uint8_t)((col >> 16) & 0xFFu);
     uint8_t lg = (uint8_t)((col >> 8) & 0xFFu);
     uint8_t lb = (uint8_t)(col & 0xFFu);
@@ -429,25 +466,15 @@ static void paint_wash(uint32_t col, uint8_t peak)
         fracs[i] = (uint8_t)((i * 255) / (n - 1));
     }
     lv_grad_init_stops(&s_wash_grad, colors, NULL, fracs, n);
-    lv_grad_radial_init(&s_wash_grad, LV_GRAD_CENTER, LV_GRAD_CENTER, LV_GRAD_RIGHT, LV_GRAD_CENTER,
-                        LV_GRAD_EXTEND_PAD);
+    place_ambient();
+    wash_orb_center(&cx, &cy);
+    lv_grad_radial_init(&s_wash_grad, cx, cy, 0, cy, LV_GRAD_EXTEND_PAD);
     lv_obj_set_size(s_wash, GLOW_SIZE, GLOW_SIZE);
     lv_obj_set_style_bg_color(s_wash, ui_col(COL_BG), 0);
     lv_obj_set_style_bg_opa(s_wash, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_grad(s_wash, &s_wash_grad, 0);
-    place_ambient();
 }
 #endif
-
-static void place_ambient(void)
-{
-    if (s_wash == NULL || s_orb == NULL || s_wx_root == NULL) {
-        return;
-    }
-    lv_obj_set_size(s_wash, GLOW_SIZE, GLOW_SIZE);
-    lv_obj_update_layout(s_wx_root);
-    lv_obj_align_to(s_wash, s_orb, LV_ALIGN_CENTER, 0, 0);
-}
 
 static void paint_orb(weather_kind_t kind)
 {
@@ -582,8 +609,8 @@ static lv_obj_t *stat_row(lv_obj_t *parent, const lv_image_dsc_t *ico, lv_obj_t 
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 8, 0);
-    ui_icon(row, ico, 16, COL_MUTED);
-    lab = ui_label(row, "--", &ui_font_dm_14, COL_INK);
+    ui_icon(row, ico, 18, COL_MUTED);
+    lab = ui_label(row, "--", &ui_font_dm_18, COL_INK);
     *value = lab;
     return row;
 }
@@ -616,7 +643,12 @@ static void enter_weather(lv_obj_t *root)
     lv_obj_set_floating(s_wash, true);
     lv_obj_set_size(s_wash, GLOW_SIZE, GLOW_SIZE);
     lv_obj_move_background(s_wash);
-    ui_title_bar_action(root, "", "", on_back_home, &ui_ico_settings, on_open_settings);
+    if (ui_sm_state() == STATE_IDLE_WEATHER) {
+        ui_chrome_set_idle(true);
+    } else {
+        ui_chrome_set_idle(false);
+        ui_title_bar_action(root, "", "", on_back_home, &ui_ico_settings, on_open_settings);
+    }
 
     hero = lv_obj_create(root);
     ui_strip(hero);
@@ -655,11 +687,11 @@ static void enter_weather(lv_obj_t *root)
 
     left = lv_obj_create(mid);
     ui_strip(left);
-    lv_obj_set_size(left, 132, LV_SIZE_CONTENT);
+    lv_obj_set_size(left, 150, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(left, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(left, 14, 0);
-    stat_row(left, &ui_ico_wifi, &s_hum);
-    stat_row(left, &ui_ico_spark, &s_wind);
+    stat_row(left, &ui_ico_droplet, &s_hum);
+    stat_row(left, &ui_ico_wind, &s_wind);
     stat_row(left, &ui_ico_thermometer, &s_feels);
 
     art = lv_obj_create(mid);
@@ -719,7 +751,8 @@ static void enter_weather(lv_obj_t *root)
                                             o.attr.weather.live)) {
             weather_request_forecast();
         }
-        if (deck_get_obj(s_id, &o) && o.attr.weather.place[0] == '\0') {
+        if (ui_sm_state() != STATE_IDLE_WEATHER &&
+                deck_get_obj(s_id, &o) && o.attr.weather.place[0] == '\0') {
             lv_obj_t *btn = lv_button_create(hero);
             lv_obj_t *lab;
 
@@ -750,6 +783,7 @@ static void poll_weather(void)
 
 static void exit_weather(void)
 {
+    ui_chrome_set_idle(false);
     s_city = NULL;
     s_meta = NULL;
     s_temp = NULL;
@@ -954,6 +988,14 @@ void scr_weather_reg(void)
         .on_exit = exit_settings,
     };
 
+    static const ui_scr_ops_t idle = {
+        .state = STATE_IDLE_WEATHER,
+        .on_entry = enter_weather,
+        .on_do = poll_weather,
+        .on_exit = exit_weather,
+    };
+
     ui_scr_reg(&ops);
     ui_scr_reg(&setup);
+    ui_scr_reg(&idle);
 }

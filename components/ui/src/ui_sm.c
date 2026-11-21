@@ -18,6 +18,7 @@ typedef struct {
 
 static sm_state_t s_state = STATE_NONE;
 static sm_event_t s_pending = EVENT_NONE;
+static sm_state_t s_idle_prev = STATE_HOME;
 static bool s_async;
 
 static bool guard_DISPLAY_READY(void)
@@ -61,8 +62,11 @@ static const sm_trans_t s_trans[] = {
     { STATE_WIFI, EVENT_OPEN_SETTINGS, NULL, action_nop, STATE_SETTINGS },
     { STATE_SLEEP, EVENT_OPEN_SETTINGS, NULL, action_nop, STATE_SETTINGS },
     { STATE_SLEEP, EVENT_OPEN_SLEEP_TIMEOUT, NULL, action_nop, STATE_SLEEP_TIMEOUT },
+    { STATE_SLEEP, EVENT_OPEN_IDLE_TIMEOUT, NULL, action_nop, STATE_IDLE_TIMEOUT },
     { STATE_SLEEP_TIMEOUT, EVENT_OPEN_SLEEP, NULL, action_nop, STATE_SLEEP },
     { STATE_SLEEP_TIMEOUT, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
+    { STATE_IDLE_TIMEOUT, EVENT_OPEN_SLEEP, NULL, action_nop, STATE_SLEEP },
+    { STATE_IDLE_TIMEOUT, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
     { STATE_INFO, EVENT_OPEN_SETTINGS, NULL, action_nop, STATE_SETTINGS },
     { STATE_ADD, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
     { STATE_CAMERA, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
@@ -97,7 +101,7 @@ static void run_entry(sm_state_t state)
     lv_obj_set_style_transform_scale(root, 256, 0);
     lv_obj_set_style_opa(root, LV_OPA_COVER, 0);
     ops->on_entry(root);
-    if (state != STATE_WEATHER) {
+    if (state != STATE_WEATHER && state != STATE_IDLE_WEATHER) {
         ui_anim_in(root, state != STATE_HOME);
     }
 }
@@ -120,6 +124,30 @@ static void ui_sm_dispatch(sm_event_t event)
         return;
     }
     if (event == EVENT_NONE) {
+        return;
+    }
+    if (event == EVENT_OPEN_IDLE_WEATHER) {
+        if (s_state != STATE_IDLE_WEATHER) {
+            s_idle_prev = (s_state == STATE_NONE) ? STATE_HOME : s_state;
+            run_exit(s_state);
+            s_state = STATE_IDLE_WEATHER;
+            run_entry(s_state);
+            run_do(s_state);
+        }
+        return;
+    }
+    if (event == EVENT_IDLE_DISMISS) {
+        if (s_state == STATE_IDLE_WEATHER) {
+            sm_state_t to = s_idle_prev;
+
+            if (to == STATE_NONE || to == STATE_IDLE_WEATHER || to >= STATE_COUNT) {
+                to = STATE_HOME;
+            }
+            run_exit(s_state);
+            s_state = to;
+            run_entry(s_state);
+            run_do(s_state);
+        }
         return;
     }
 
@@ -158,6 +186,7 @@ void ui_sm_init(void)
 {
     s_state = STATE_NONE;
     s_pending = EVENT_NONE;
+    s_idle_prev = STATE_HOME;
     s_async = false;
 }
 

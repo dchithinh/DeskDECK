@@ -118,6 +118,7 @@ static bool act_ok(deck_type_t type, deck_act_t act)
                act == DECK_ACT_SCAN_WIFI || act == DECK_ACT_SELECT_WIFI ||
                act == DECK_ACT_CONNECT_WIFI || act == DECK_ACT_FORGET_WIFI ||
                act == DECK_ACT_SET_SLEEP ||
+               act == DECK_ACT_SET_IDLE ||
                act == DECK_ACT_TOGGLE_NIGHT_DIM;
     case DECK_TYPE_WEATHER:
         return false;
@@ -272,6 +273,7 @@ static void fill_defaults(deck_obj_t *o)
         (void)scan_wifi_aps(&o->attr.settings.wifi);
         o->attr.settings.battery.pct = 75;
         o->attr.settings.sleep.min = 10;
+        o->attr.settings.idle.min = 0;
         o->attr.settings.sleep.night_dim = true;
         break;
     default:
@@ -436,6 +438,15 @@ static bool act_settings_sleep_min(deck_settings_sleep_t *s, uint8_t min)
     return true;
 }
 
+static bool act_settings_idle_min(deck_settings_idle_t *s, uint8_t min)
+{
+    if (s->min == min) {
+        return false;
+    }
+    s->min = min;
+    return true;
+}
+
 static bool act_settings_toggle_night(deck_settings_sleep_t *s)
 {
     s->night_dim = !s->night_dim;
@@ -578,6 +589,8 @@ static bool act_settings(deck_settings_attr_t *a, deck_act_t act,
         return act_settings_forget(&a->wifi, arg->s);
     case DECK_ACT_SET_SLEEP:
         return act_settings_sleep_min(&a->sleep, arg->u8);
+    case DECK_ACT_SET_IDLE:
+        return act_settings_idle_min(&a->idle, arg->u8);
     case DECK_ACT_TOGGLE_NIGHT_DIM:
         return act_settings_toggle_night(&a->sleep);
     default:

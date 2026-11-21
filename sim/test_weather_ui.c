@@ -4,6 +4,7 @@
 #include "ui/ui.h"
 #include "ui_priv.h"
 #include "ui_sm.h"
+#include "ui_fonts.h"
 #include "weather/weather.h"
 
 #include "lvgl.h"
@@ -87,6 +88,24 @@ static lv_obj_t *find_label(lv_obj_t *obj, const char *text)
         lv_obj_t *found = find_label(lv_obj_get_child(obj, i), text);
         if (found != NULL) {
             return found;
+        }
+    }
+    return NULL;
+}
+
+static lv_obj_t *icon_beside_label(lv_obj_t *scope, const char *text)
+{
+    lv_obj_t *label = find_label(scope, text);
+    lv_obj_t *row;
+    uint32_t i;
+
+    require_true(label != NULL, text);
+    row = lv_obj_get_parent(label);
+    require_true(row != NULL, "stat label has a row");
+    for (i = 0; i < lv_obj_get_child_count(row); i++) {
+        lv_obj_t *child = lv_obj_get_child(row, i);
+        if (lv_obj_get_class(child) == &lv_image_class) {
+            return child;
         }
     }
     return NULL;
@@ -201,6 +220,33 @@ int main(void)
                  "weekday uses ASCII hyphen, not middot");
     require_true(!labels_use_unsupported_glyphs(lv_screen_active()),
                  "weather screen has no middot or dash glyphs");
+    {
+        lv_obj_t *hum_lab = find_label(ui_content(), "70%");
+        lv_obj_t *wind_lab = find_label(ui_content(), "12 km/h");
+        lv_obj_t *feels_lab = find_label(ui_content(), "Feels 34°");
+        lv_obj_t *hum = icon_beside_label(ui_content(), "70%");
+        lv_obj_t *wind = icon_beside_label(ui_content(), "12 km/h");
+        lv_obj_t *feels = icon_beside_label(ui_content(), "Feels 34°");
+
+        require_true(hum != NULL, "humidity has an icon");
+        require_true(wind != NULL, "wind has an icon");
+        require_true(feels != NULL, "feels has an icon");
+        require_true(lv_image_get_src(hum) == &ui_ico_droplet,
+                     "humidity uses the droplet icon");
+        require_true(lv_image_get_src(wind) == &ui_ico_wind,
+                     "wind uses the wind icon");
+        require_true(lv_obj_get_style_text_font(hum_lab, 0) == &ui_font_dm_18,
+                     "humidity uses 18px type");
+        require_true(lv_obj_get_style_text_font(wind_lab, 0) == &ui_font_dm_18,
+                     "wind uses 18px type");
+        require_true(lv_obj_get_style_text_font(feels_lab, 0) == &ui_font_dm_18,
+                     "feels uses 18px type");
+        require_true(lv_obj_get_width(hum) == 18, "humidity icon is 18px");
+        require_true(lv_obj_get_width(wind) == 18, "wind icon is 18px");
+        require_true(lv_obj_get_width(feels) == 18, "feels icon is 18px");
+        require_true(lv_obj_get_width(lv_obj_get_parent(lv_obj_get_parent(hum_lab))) == 150,
+                     "stats column is 150px");
+    }
 
     ui_sm_post(EVENT_OPEN_HOME);
     pump();

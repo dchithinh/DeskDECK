@@ -14,6 +14,7 @@ extern const lv_image_dsc_t ui_ico_camera;
 extern const lv_image_dsc_t ui_ico_check;
 extern const lv_image_dsc_t ui_ico_chevron;
 extern const lv_image_dsc_t ui_ico_clock;
+extern const lv_image_dsc_t ui_ico_droplet;
 extern const lv_image_dsc_t ui_ico_fan;
 extern const lv_image_dsc_t ui_ico_focus;
 extern const lv_image_dsc_t ui_ico_home;
@@ -29,6 +30,7 @@ extern const lv_image_dsc_t ui_ico_spark;
 extern const lv_image_dsc_t ui_ico_sun;
 extern const lv_image_dsc_t ui_ico_thermometer;
 extern const lv_image_dsc_t ui_ico_wifi;
+extern const lv_image_dsc_t ui_ico_wind;
 
 #ifdef __cplusplus
 }

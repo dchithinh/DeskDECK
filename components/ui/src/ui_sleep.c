@@ -3,6 +3,7 @@
 #include "deck/deck.h"
 #include "hal/hal.h"
 #include "lvgl.h"
+#include "ui_sm.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -14,6 +15,7 @@ static bool s_waking;
 static bool s_pressed;
 static bool s_was_inhibited;
 static uint32_t s_wake_locks;
+static uint32_t s_idle_shown_at;
 
 #define UI_SLEEP_LOCK_FOCUS 1u
 
@@ -41,6 +43,9 @@ static void wake_display(void)
     s_waking = false;
     lv_obj_add_flag(s_cover, LV_OBJ_FLAG_HIDDEN);
     s_last_touch = lv_tick_get();
+    if (ui_sm_state() == STATE_IDLE_WEATHER) {
+        s_idle_shown_at = s_last_touch;
+    }
 }
 
 static void on_pointer(lv_event_t *event)
@@ -63,6 +68,10 @@ static void on_pointer(lv_event_t *event)
             wake_display();
         } else {
             s_last_touch = lv_tick_get();
+            if (ui_sm_state() == STATE_IDLE_WEATHER) {
+                s_idle_shown_at = 0;
+                ui_sm_post(EVENT_IDLE_DISMISS);
+            }
         }
     }
 }
@@ -96,6 +105,7 @@ void ui_sleep_init(void)
     s_pressed = false;
     s_was_inhibited = false;
     s_wake_locks = 0;
+    s_idle_shown_at = 0;
     while ((indev = lv_indev_get_next(indev)) != NULL) {
         if (lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER) {
             lv_indev_add_event_cb(indev, on_pointer, LV_EVENT_PRESSED, NULL);
@@ -134,7 +144,12 @@ void ui_sleep_tick(void)
         s_was_inhibited = inhibited;
         s_last_touch = now;
     }
-    if (inhibited || settings.attr.settings.sleep.min == 0) {
+    if (inhibited) {
+        wake_display();
+        s_last_touch = now;
+        return;
+    }
+    if (settings.attr.settings.idle.min == 0 && settings.attr.settings.sleep.min == 0) {
         wake_display();
         s_last_touch = now;
         return;
@@ -142,7 +157,30 @@ void ui_sleep_tick(void)
     if (s_asleep || s_pressed) {
         return;
     }
-    if (lv_tick_elaps(s_last_touch) >= (uint32_t)settings.attr.settings.sleep.min * 60000u) {
+    if (ui_sm_state() == STATE_IDLE_WEATHER) {
+        if (settings.attr.settings.sleep.min == 0) {
+            return;
+        }
+        if (lv_tick_elaps(s_idle_shown_at) >=
+                (uint32_t)settings.attr.settings.sleep.min * 60000u) {
+            lv_obj_remove_flag(s_cover, LV_OBJ_FLAG_HIDDEN);
+            s_asleep = true;
+            hw_backlight_set(0);
+        }
+        return;
+    }
+    if (settings.attr.settings.idle.min != 0) {
+        if (lv_tick_elaps(s_last_touch) >=
+                (uint32_t)settings.attr.settings.idle.min * 60000u) {
+            if (s_idle_shown_at == 0) {
+                s_idle_shown_at = now;
+                ui_sm_post(EVENT_OPEN_IDLE_WEATHER);
+            }
+        }
+        return;
+    }
+    if (lv_tick_elaps(s_last_touch) >=
+            (uint32_t)settings.attr.settings.sleep.min * 60000u) {
         lv_obj_remove_flag(s_cover, LV_OBJ_FLAG_HIDDEN);
         s_asleep = true;
         hw_backlight_set(0);

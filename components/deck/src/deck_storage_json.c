@@ -228,6 +228,7 @@ static int ser_settings_section(char *b, size_t c, const hw_persisted_settings_t
     SAPP("  \"settings\": {\n"
          "    \"backlight_pct\": %u,\n"
          "    \"sleep_minutes\": %u,\n"
+         "    \"idle_minutes\": %u,\n"
          "    \"night_dim\": %s,\n"
          "    \"wifi_ssid\": \"%s\",\n"
          "    \"wifi_pass\": \"%s\",\n"
@@ -236,6 +237,7 @@ static int ser_settings_section(char *b, size_t c, const hw_persisted_settings_t
          "    \"wifi_saved\": [\n",
          (unsigned)cfg->backlight_pct,
          (unsigned)cfg->sleep_minutes,
+         (unsigned)cfg->idle_minutes,
          cfg->night_dim ? "true" : "false",
          cfg->wifi_ssid,
          cfg->wifi_pass,
@@ -551,6 +553,9 @@ static void parse_settings_obj(const char *json, hw_persisted_settings_t *out)
     }
     if (read_int_lim(scope, NULL, "sleep_minutes", &ival) && ival >= 0 && ival <= 120) {
         out->sleep_minutes = (uint8_t)ival;
+    }
+    if (read_int_lim(scope, NULL, "idle_minutes", &ival) && ival >= 0 && ival <= 120) {
+        out->idle_minutes = (uint8_t)ival;
     }
     if (read_bool_lim(scope, NULL, "night_dim", &bval)) out->night_dim = bval;
     (void)read_str_lim(scope, NULL, "wifi_ssid", out->wifi_ssid, sizeof(out->wifi_ssid));

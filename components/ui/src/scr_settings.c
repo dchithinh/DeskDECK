@@ -11,15 +11,16 @@
 typedef struct {
     const char *label;
     const char *desc;
+    const char *idle_desc;
     uint8_t min;
 } timeout_opt_t;
 
 static const timeout_opt_t s_timeout_options[5] = {
-    { "2 min", "Best for saving power", 2 },
-    { "5 min", "Short idle time", 5 },
-    { "10 min", "Recommended", 10 },
-    { "30 min", "Keep controls visible", 30 },
-    { "Never", "Display always stays on", 0 },
+    { "2 min", "Best for saving power", "Quick glanceable weather", 2 },
+    { "5 min", "Short idle time", "Short unused time", 5 },
+    { "10 min", "Recommended", "Recommended", 10 },
+    { "30 min", "Keep controls visible", "Stay on the last screen", 30 },
+    { "Never", "Display always stays on", "Do not show idle weather", 0 },
 };
 
 static deck_id_t s_id_settings;
@@ -53,6 +54,8 @@ static char s_wifi_sheet_ssid[DECK_SSID_LEN];
 /* Sleep Sub-Screen widgets */
 static lv_obj_t *s_sleep_hero_val;
 static lv_obj_t *s_sleep_opt_val;
+static lv_obj_t *s_idle_opt_val;
+static bool s_timeout_idle;
 static lv_obj_t *s_night_track;
 static lv_obj_t *s_night_knob;
 
@@ -969,6 +972,12 @@ static void on_open_timeout_scr(lv_event_t *e)
     ui_sm_post(EVENT_OPEN_SLEEP_TIMEOUT);
 }
 
+static void on_open_idle_timeout(lv_event_t *e)
+{
+    (void)e;
+    ui_sm_post(EVENT_OPEN_IDLE_TIMEOUT);
+}
+
 static lv_obj_t *make_sleep_timeout_row(lv_obj_t *col)
 {
     lv_obj_t *btn = lv_button_create(col);
@@ -978,7 +987,7 @@ static lv_obj_t *make_sleep_timeout_row(lv_obj_t *col)
     ui_clickable(btn);
     ui_style_card(btn);
     lv_obj_set_width(btn, lv_pct(100));
-    lv_obj_set_height(btn, 72);
+    lv_obj_set_height(btn, 62);
     lv_obj_set_style_radius(btn, 19, 0);
     lv_obj_set_style_pad_hor(btn, 15, 0);
     lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
@@ -996,6 +1005,37 @@ static lv_obj_t *make_sleep_timeout_row(lv_obj_t *col)
 
     s_sleep_opt_val = ui_label(btn, "10 min", &ui_font_sg_16, COL_LIME);
     lv_obj_set_style_margin_right(s_sleep_opt_val, 8, 0);
+    ui_icon(btn, &ui_ico_chevron, 20, COL_MUTED);
+    return btn;
+}
+
+static lv_obj_t *make_idle_timeout_row(lv_obj_t *col)
+{
+    lv_obj_t *btn = lv_button_create(col);
+    lv_obj_t *txt;
+
+    ui_strip(btn);
+    ui_clickable(btn);
+    ui_style_card(btn);
+    lv_obj_set_width(btn, lv_pct(100));
+    lv_obj_set_height(btn, 62);
+    lv_obj_set_style_radius(btn, 19, 0);
+    lv_obj_set_style_pad_hor(btn, 15, 0);
+    lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_add_event_cb(btn, on_open_idle_timeout, LV_EVENT_SHORT_CLICKED, NULL);
+
+    txt = lv_obj_create(btn);
+    ui_strip(txt);
+    lv_obj_set_flex_grow(txt, 1);
+    lv_obj_set_height(txt, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(txt, 4, 0);
+    ui_label(txt, "Idle timeout", &ui_font_sg_16, COL_INK);
+    ui_label(txt, "Show weather when unused", &ui_font_dm_11, COL_MUTED);
+
+    s_idle_opt_val = ui_label(btn, "Never", &ui_font_sg_16, COL_LIME);
+    lv_obj_set_style_margin_right(s_idle_opt_val, 8, 0);
     ui_icon(btn, &ui_ico_chevron, 20, COL_MUTED);
     return btn;
 }
@@ -1051,7 +1091,7 @@ static void enter_sleep(lv_obj_t *root)
     ui_title_bar_back(root, "POWER CONTROL", "Sleep display", on_back_settings);
     col = make_sub_col(root);
 
-    hero = make_hero_card(col, 82);
+    hero = make_hero_card(col, 72);
     (void)make_symbol_box(hero, &ui_ico_moon, 52, 17, 32);
     txt = lv_obj_create(hero);
     ui_strip(txt);
@@ -1064,6 +1104,8 @@ static void enter_sleep(lv_obj_t *root)
 
     ui_label(col, "SLEEP AFTER", &ui_font_dm_11, COL_MUTED);
     (void)make_sleep_timeout_row(col);
+    ui_label(col, "IDLE AFTER", &ui_font_dm_11, COL_MUTED);
+    (void)make_idle_timeout_row(col);
     make_night_toggle(col);
 
     note = lv_obj_create(col);
@@ -1099,6 +1141,14 @@ static void poll_sleep(void)
         }
         lv_label_set_text(s_sleep_opt_val, buf);
     }
+    if (s_idle_opt_val != NULL) {
+        if (set.attr.settings.idle.min == 0) {
+            snprintf(buf, sizeof(buf), "Never");
+        } else {
+            snprintf(buf, sizeof(buf), "%u min", set.attr.settings.idle.min);
+        }
+        lv_label_set_text(s_idle_opt_val, buf);
+    }
     paint_toggle_night(set.attr.settings.sleep.night_dim);
 }
 
@@ -1106,6 +1156,7 @@ static void exit_sleep(void)
 {
     s_sleep_hero_val = NULL;
     s_sleep_opt_val = NULL;
+    s_idle_opt_val = NULL;
     s_night_track = NULL;
     s_night_knob = NULL;
 }
@@ -1123,7 +1174,8 @@ static void on_timeout_select(lv_event_t *e)
     uint8_t min = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
     deck_act_arg_t arg = { .u8 = min };
 
-    (void)deck_action(s_id_settings, DECK_ACT_SET_SLEEP, &arg);
+    (void)deck_action(s_id_settings,
+                      s_timeout_idle ? DECK_ACT_SET_IDLE : DECK_ACT_SET_SLEEP, &arg);
     ui_sm_post(EVENT_OPEN_SLEEP);
 }
 
@@ -1133,7 +1185,10 @@ static void make_timeout_intro(lv_obj_t *col)
     lv_obj_t *p;
 
     ui_icon(intro, &ui_ico_clock, 24, COL_LIME);
-    p = ui_label(intro, "Select how long DeskDeck waits before turning off the display.",
+    p = ui_label(intro,
+                 s_timeout_idle
+                     ? "Select how long DeskDeck waits with no touch before showing weather."
+                     : "Select how long DeskDeck waits before turning off the display.",
                  &ui_font_dm_11, COL_MUTED);
     lv_label_set_long_mode(p, LV_LABEL_LONG_WRAP);
     lv_obj_set_flex_grow(p, 1);
@@ -1169,7 +1224,7 @@ static void make_timeout_row(lv_obj_t *card, size_t idx)
     lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(txt, 4, 0);
     ui_label(txt, opt->label, &ui_font_sg_16, COL_INK);
-    ui_label(txt, opt->desc, &ui_font_dm_11, COL_MUTED);
+    ui_label(txt, s_timeout_idle ? opt->idle_desc : opt->desc, &ui_font_dm_11, COL_MUTED);
 
     radio = lv_obj_create(row);
     ui_strip(radio);
@@ -1203,12 +1258,13 @@ static void make_timeout_list(lv_obj_t *col)
     }
 }
 
-static void enter_sleep_timeout(lv_obj_t *root)
+static void enter_timeout(lv_obj_t *root)
 {
     lv_obj_t *col;
 
     s_id_settings = deck_create(DECK_TYPE_SETTINGS, "Settings");
-    ui_title_bar_back(root, "SLEEP DISPLAY", "Screen timeout", on_back_sleep);
+    ui_title_bar_back(root, "SLEEP DISPLAY",
+                      s_timeout_idle ? "Idle timeout" : "Screen timeout", on_back_sleep);
     col = make_sub_col(root);
 
     make_timeout_intro(col);
@@ -1216,6 +1272,18 @@ static void enter_sleep_timeout(lv_obj_t *root)
 
     s_seq = 0;
     poll_sleep_timeout();
+}
+
+static void enter_sleep_timeout(lv_obj_t *root)
+{
+    s_timeout_idle = false;
+    enter_timeout(root);
+}
+
+static void enter_idle_timeout(lv_obj_t *root)
+{
+    s_timeout_idle = true;
+    enter_timeout(root);
 }
 
 static void paint_timeout_row(size_t idx, bool selected)
@@ -1251,7 +1319,9 @@ static void poll_sleep_timeout(void)
     }
     s_seq = set.seq;
     for (i = 0; i < 5; i++) {
-        paint_timeout_row(i, set.attr.settings.sleep.min == s_timeout_options[i].min);
+        paint_timeout_row(i, (s_timeout_idle ? set.attr.settings.idle.min
+                                             : set.attr.settings.sleep.min) ==
+                                 s_timeout_options[i].min);
     }
 }
 
@@ -1392,6 +1462,12 @@ void scr_settings_reg(void)
         .on_do = poll_sleep_timeout,
         .on_exit = exit_sleep_timeout,
     };
+    static const ui_scr_ops_t ops_idle_timeout = {
+        .state = STATE_IDLE_TIMEOUT,
+        .on_entry = enter_idle_timeout,
+        .on_do = poll_sleep_timeout,
+        .on_exit = exit_sleep_timeout,
+    };
     static const ui_scr_ops_t ops_info = {
         .state = STATE_INFO,
         .on_entry = enter_info,
@@ -1403,5 +1479,6 @@ void scr_settings_reg(void)
     ui_scr_reg(&ops_wifi);
     ui_scr_reg(&ops_sleep);
     ui_scr_reg(&ops_sleep_timeout);
+    ui_scr_reg(&ops_idle_timeout);
     ui_scr_reg(&ops_info);
 }
