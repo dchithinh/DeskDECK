@@ -9,6 +9,7 @@
 
 #include "esp_log.h"
 
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -217,6 +218,19 @@ static uint32_t isqrt_u32(uint32_t n)
     return x;
 }
 
+static void finish_orb_img(int32_t d)
+{
+    s_orb_img.header.magic = LV_IMAGE_HEADER_MAGIC;
+    s_orb_img.header.cf = LV_COLOR_FORMAT_ARGB8888;
+    s_orb_img.header.flags = 0;
+    s_orb_img.header.w = (uint32_t)d;
+    s_orb_img.header.h = (uint32_t)d;
+    s_orb_img.header.stride = (uint32_t)d * 4u;
+    s_orb_img.header.reserved_2 = 0;
+    s_orb_img.data_size = (uint32_t)d * (uint32_t)d * 4u;
+    s_orb_img.data = s_orb_px;
+}
+
 static void raster_sun(int32_t d, uint32_t hi, uint32_t mid, uint32_t rim)
 {
     int32_t r = d / 2;
@@ -292,15 +306,115 @@ static void raster_sun(int32_t d, uint32_t hi, uint32_t mid, uint32_t rim)
             p[3] = a;
         }
     }
-    s_orb_img.header.magic = LV_IMAGE_HEADER_MAGIC;
-    s_orb_img.header.cf = LV_COLOR_FORMAT_ARGB8888;
-    s_orb_img.header.flags = 0;
-    s_orb_img.header.w = (uint32_t)d;
-    s_orb_img.header.h = (uint32_t)d;
-    s_orb_img.header.stride = (uint32_t)d * 4u;
-    s_orb_img.header.reserved_2 = 0;
-    s_orb_img.data_size = (uint32_t)d * (uint32_t)d * 4u;
-    s_orb_img.data = s_orb_px;
+    finish_orb_img(d);
+}
+
+static float circle_cov(float dist, float radius, float aa)
+{
+    float t;
+
+    if (aa < 0.001f) {
+        return (dist <= radius) ? 1.0f : 0.0f;
+    }
+    t = ((radius - dist) / aa) + 0.5f;
+    if (t <= 0.0f) {
+        return 0.0f;
+    }
+    if (t >= 1.0f) {
+        return 1.0f;
+    }
+    return t;
+}
+
+static void raster_moon(int32_t d, uint32_t hi, uint32_t mid, uint32_t rim, uint8_t dim)
+{
+    int32_t x;
+    int32_t y;
+    float half;
+    float c40;
+    float s40;
+    int32_t gx;
+    int32_t gy;
+    int32_t grad_r;
+    uint8_t hr = (uint8_t)((hi >> 16) & 0xFFu);
+    uint8_t hg = (uint8_t)((hi >> 8) & 0xFFu);
+    uint8_t hb = (uint8_t)(hi & 0xFFu);
+    uint8_t mr = (uint8_t)((mid >> 16) & 0xFFu);
+    uint8_t mg = (uint8_t)((mid >> 8) & 0xFFu);
+    uint8_t mb = (uint8_t)(mid & 0xFFu);
+    uint8_t rr = (uint8_t)((rim >> 16) & 0xFFu);
+    uint8_t rg = (uint8_t)((rim >> 8) & 0xFFu);
+    uint8_t rb = (uint8_t)(rim & 0xFFu);
+
+    if (d < 8 || d > ORB_MAX) {
+        return;
+    }
+    half = (float)d * 0.5f;
+    c40 = cosf(0.6981317f);
+    s40 = sinf(0.6981317f);
+    gx = (d * 62) / 100;
+    gy = (d * 32) / 100;
+    grad_r = (d * 80) / 100;
+    if (grad_r < 1) {
+        grad_r = 1;
+    }
+    for (y = 0; y < d; y++) {
+        for (x = 0; x < d; x++) {
+            uint8_t *p = &s_orb_px[((y * d) + x) * 4];
+            float dx = ((float)x + 0.5f) - half;
+            float dy = ((float)y + 0.5f) - half;
+            float rx = (dx * c40) - (dy * s40);
+            float ry = (dx * s40) + (dy * c40);
+            float scale = 24.0f / (float)d;
+            float sx = ((-rx) + half) * scale;
+            float sy = (ry + half) * scale;
+            float odx = sx - 13.0f;
+            float ody = sy - 12.0f;
+            float cdx = sx - 6.4f;
+            float cdy = sy - 11.2f;
+            float aa = scale;
+            float cov = circle_cov(sqrtf((odx * odx) + (ody * ody)), 9.0f, aa) *
+                        (1.0f - circle_cov(sqrtf((cdx * cdx) + (cdy * cdy)), 8.7f, aa));
+            uint8_t a;
+            uint32_t t;
+            uint32_t gd;
+            uint8_t cr;
+            uint8_t cg;
+            uint8_t cb;
+
+            if (cov <= 0.0f) {
+                p[0] = 0;
+                p[1] = 0;
+                p[2] = 0;
+                p[3] = 0;
+                continue;
+            }
+            a = (uint8_t)((cov * 255.0f) + 0.5f);
+            gd = isqrt_u32((uint32_t)((x - gx) * (x - gx) + (y - gy) * (y - gy)));
+            t = (gd * 256u) / (uint32_t)grad_r;
+            if (t > 256u) {
+                t = 256u;
+            }
+            if (t < 140u) {
+                uint32_t u = (t * 256u) / 140u;
+
+                cr = mix_ch(hr, mr, u);
+                cg = mix_ch(hg, mg, u);
+                cb = mix_ch(hb, mb, u);
+            } else {
+                uint32_t u = ((t - 140u) * 256u) / (256u - 140u);
+
+                cr = mix_ch(mr, rr, u);
+                cg = mix_ch(mg, rg, u);
+                cb = mix_ch(mb, rb, u);
+            }
+            p[0] = cb;
+            p[1] = cg;
+            p[2] = cr;
+            p[3] = (uint8_t)(((uint16_t)a * (uint16_t)dim) / 255u);
+        }
+    }
+    finish_orb_img(d);
 }
 
 static void place_ambient(void)
@@ -476,9 +590,9 @@ static void paint_wash(uint32_t col, uint8_t peak)
 }
 #endif
 
-static void paint_orb(weather_kind_t kind)
+static void paint_orb(weather_kind_t kind, bool is_day)
 {
-    uint32_t col = weather_kind_orb_color(kind);
+    uint32_t col = weather_kind_orb_color_for(kind, is_day);
     bool clear = (kind == WEATHER_KIND_SUN);
     int32_t orb = 78;
     int32_t orb_x = 180 - 40 - orb;
@@ -496,7 +610,14 @@ static void paint_orb(weather_kind_t kind)
     }
     lv_obj_set_size(s_orb, orb, orb);
     lv_obj_set_pos(s_orb, orb_x, orb_y);
-    if (clear) {
+    if (!is_day) {
+        uint8_t dim = 255;
+
+        if (kind == WEATHER_KIND_RAIN || kind == WEATHER_KIND_STORM) {
+            dim = 140;
+        }
+        raster_moon(orb, 0xFFF8E6, 0xF2E4B0, 0xC8B46A, dim);
+    } else if (clear) {
         raster_sun(orb, 0xF7FFD6, COL_LIME, 0xC4E85A);
     } else if (kind == WEATHER_KIND_RAIN) {
         raster_sun(orb, 0xC5D4DE, 0x7A96AA, 0x4D6270);
@@ -574,7 +695,7 @@ static void paint_weather(void)
         }
         lv_label_set_text(s_feels, buf);
     }
-    paint_orb(kind);
+    paint_orb(kind, !live || o.attr.weather.is_day);
     for (i = 0; i < DECK_WEATHER_DAYS; i++) {
         if (s_day_name[i] != NULL) {
             if (live) {
@@ -663,6 +784,7 @@ static void enter_weather(lv_obj_t *root)
     lv_obj_set_height(top, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_top(top, 12, 0);
 
     left = lv_obj_create(top);
     ui_strip(left);

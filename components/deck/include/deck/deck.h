@@ -164,6 +164,7 @@ typedef struct {
     uint8_t humidity;
     uint8_t wind_kmh;
     uint16_t code;
+    bool is_day;
     deck_weather_day_t days[DECK_WEATHER_DAYS];
 } deck_weather_attr_t;
 

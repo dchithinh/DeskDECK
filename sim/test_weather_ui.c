@@ -111,6 +111,53 @@ static lv_obj_t *icon_beside_label(lv_obj_t *scope, const char *text)
     return NULL;
 }
 
+static const lv_image_dsc_t *find_orb_dsc(lv_obj_t *obj)
+{
+    uint32_t i;
+
+    if (lv_obj_get_class(obj) == &lv_image_class) {
+        const lv_image_dsc_t *dsc = lv_image_get_src(obj);
+
+        if (dsc != NULL && dsc->header.w == 78 && dsc->header.h == 78 &&
+                dsc->header.cf == LV_COLOR_FORMAT_ARGB8888 && dsc->data != NULL) {
+            return dsc;
+        }
+    }
+    for (i = 0; i < lv_obj_get_child_count(obj); i++) {
+        const lv_image_dsc_t *found = find_orb_dsc(lv_obj_get_child(obj, i));
+
+        if (found != NULL) {
+            return found;
+        }
+    }
+    return NULL;
+}
+
+static void count_orb_opaque(const lv_image_dsc_t *dsc, int *opaque, int *left, int *right)
+{
+    int32_t x;
+    int32_t y;
+
+    *opaque = 0;
+    *left = 0;
+    *right = 0;
+    for (y = 0; y < 78; y++) {
+        for (x = 0; x < 78; x++) {
+            const uint8_t *p = dsc->data + ((size_t)((y * 78) + x) * 4u);
+
+            if (p[3] < 128) {
+                continue;
+            }
+            (*opaque)++;
+            if (x < 39) {
+                (*left)++;
+            } else {
+                (*right)++;
+            }
+        }
+    }
+}
+
 static lv_obj_t *find_class(lv_obj_t *obj, const lv_obj_class_t *cls)
 {
     uint32_t i;
@@ -215,6 +262,13 @@ int main(void)
     require_true(ui_sm_state() == STATE_WEATHER, "chip tap opens weather");
     require_true(find_label(ui_content(), "Ho Chi Minh City") != NULL, "city is on the weather screen");
     require_true(find_label(ui_content(), "+32°") != NULL, "current temp is on the weather screen");
+    {
+        lv_obj_t *city = find_label(ui_content(), "Ho Chi Minh City");
+        lv_obj_t *head = lv_obj_get_parent(lv_obj_get_parent(city));
+
+        require_true(lv_obj_get_style_pad_top(head, 0) == 12,
+                     "city and temp sit 12px lower");
+    }
     require_true(find_label(ui_content(), "FRI") != NULL, "seven-day row includes Friday");
     require_true(find_label(ui_content(), "Friday - Partly cloudy") != NULL,
                  "weekday uses ASCII hyphen, not middot");
@@ -246,6 +300,84 @@ int main(void)
         require_true(lv_obj_get_width(feels) == 18, "feels icon is 18px");
         require_true(lv_obj_get_width(lv_obj_get_parent(lv_obj_get_parent(hum_lab))) == 150,
                      "stats column is 150px");
+    }
+    {
+        const lv_image_dsc_t *orb = find_orb_dsc(ui_content());
+        int day_n;
+        int day_l;
+        int day_r;
+        int night_n;
+        int night_l;
+        int night_r;
+        static const char k_night[] =
+            "{"
+            "\"current\":{"
+            "\"temperature_2m\":27.0,"
+            "\"apparent_temperature\":28.0,"
+            "\"relative_humidity_2m\":70,"
+            "\"wind_speed_10m\":8.0,"
+            "\"weather_code\":0,"
+            "\"is_day\":0"
+            "},"
+            "\"daily\":{"
+            "\"time\":[\"2026-11-20\",\"2026-11-21\",\"2026-11-22\","
+            "\"2026-11-23\",\"2026-11-24\",\"2026-11-25\",\"2026-11-26\"],"
+            "\"temperature_2m_max\":[32.0,31.0,30.0,29.0,28.0,27.0,26.0],"
+            "\"temperature_2m_min\":[24.0,23.0,22.0,21.0,20.0,19.0,18.0],"
+            "\"weather_code\":[0,3,61,80,95,0,1]"
+            "}"
+            "}";
+
+        require_true(orb != NULL, "day weather draws a 78px orb");
+        count_orb_opaque(orb, &day_n, &day_l, &day_r);
+        require_true(day_n > 3500, "day orb is a full disk");
+        require_true(weather_apply_forecast_json(wid, k_night), "night snapshot applies");
+        ui_sm_post(EVENT_TICK);
+        pump();
+        orb = find_orb_dsc(ui_content());
+        require_true(orb != NULL, "night weather still draws a 78px orb");
+        count_orb_opaque(orb, &night_n, &night_l, &night_r);
+        require_true(night_n > 1200 && night_n < day_n * 3 / 4,
+                     "night orb is a near-half crescent");
+        require_true(night_l > night_r, "crescent opening matches Figma (lit mass on the left)");
+        {
+            int32_t x;
+            int32_t y;
+            int cream = 0;
+
+            for (y = 0; y < 78; y++) {
+                for (x = 0; x < 78; x++) {
+                    const uint8_t *p = orb->data + ((size_t)((y * 78) + x) * 4u);
+
+                    if (p[3] < 200) {
+                        continue;
+                    }
+                    if (p[2] > p[0] && p[2] > 180 && p[0] < 210) {
+                        cream++;
+                    }
+                }
+            }
+            require_true(cream > 200, "night orb uses cream moon fill, not lime");
+        }
+        {
+            int32_t x;
+            int32_t y;
+            int fringe = 0;
+
+            for (y = 0; y < 78; y++) {
+                for (x = 0; x < 78; x++) {
+                    const uint8_t *p = orb->data + ((size_t)((y * 78) + x) * 4u);
+
+                    if (p[3] > 16 && p[3] < 240) {
+                        fringe++;
+                    }
+                }
+            }
+            require_true(fringe > 80, "moon rim uses partial alpha, not a stair-step edge");
+        }
+        require_true(weather_apply_forecast_json(wid, k_forecast), "day snapshot restored");
+        ui_sm_post(EVENT_TICK);
+        pump();
     }
 
     ui_sm_post(EVENT_OPEN_HOME);

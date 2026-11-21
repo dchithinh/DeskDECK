@@ -255,6 +255,19 @@ static bool parse_number_array(const char *json, const char *key, double *out, u
     return true;
 }
 
+int weather_format_forecast_url(char *buf, size_t cap, float lat, float lon)
+{
+    if (buf == NULL || cap == 0) {
+        return -1;
+    }
+    return snprintf(buf, cap,
+                    "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
+                    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,"
+                    "weather_code,wind_speed_10m,is_day&daily=weather_code,temperature_2m_max,"
+                    "temperature_2m_min&timezone=auto",
+                    (double)lat, (double)lon);
+}
+
 bool weather_parse_forecast(const char *json, deck_weather_attr_t *out)
 {
     const char *cur;
@@ -333,6 +346,15 @@ bool weather_parse_forecast(const char *json, deck_weather_attr_t *out)
     }
     out->wind_kmh = (uint8_t)(wind + 0.5);
     out->code = (uint16_t)(code + 0.5);
+    {
+        double day = 1.0;
+
+        if (read_number(current_buf, "is_day", &day)) {
+            out->is_day = (day != 0.0);
+        } else {
+            out->is_day = true;
+        }
+    }
     for (i = 0; i < DECK_WEATHER_DAYS; i++) {
         if (!parse_date_key(dates[i], &out->days[i].date_key)) {
             return false;
@@ -492,6 +514,26 @@ uint32_t weather_kind_orb_color(weather_kind_t kind)
     case WEATHER_KIND_CLOUD:
     default:
         return 0xD6F66F;
+    }
+}
+
+uint32_t weather_kind_orb_color_for(weather_kind_t kind, bool is_day)
+{
+    if (is_day) {
+        return weather_kind_orb_color(kind);
+    }
+    switch (kind) {
+    case WEATHER_KIND_RAIN:
+        return 0x6E96B0;
+    case WEATHER_KIND_STORM:
+        return 0x786CA8;
+    case WEATHER_KIND_SNOW:
+        return 0xD2E0E6;
+    case WEATHER_KIND_SUN:
+        return 0xF0E2A8;
+    case WEATHER_KIND_CLOUD:
+    default:
+        return 0xE8D896;
     }
 }
 
@@ -1015,12 +1057,11 @@ static void run_forecast(void)
         ESP_LOGW(TAG, "forecast skip: no place");
         return;
     }
-    snprintf(url, sizeof(url),
-             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
-             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,"
-             "weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,"
-             "temperature_2m_min&timezone=auto",
-             (double)obj.attr.weather.lat, (double)obj.attr.weather.lon);
+    if (weather_format_forecast_url(url, sizeof(url), obj.attr.weather.lat,
+                                   obj.attr.weather.lon) <= 0) {
+        ESP_LOGE(TAG, "forecast url failed");
+        return;
+    }
     body = weather_body_alloc();
     if (body == NULL) {
         ESP_LOGE(TAG, "forecast body alloc failed");

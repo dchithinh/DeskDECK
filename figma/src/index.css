@@ -2497,6 +2497,24 @@ input[type="range"]::-webkit-slider-thumb {
 .weather-screen[data-kind="snow"] {
   --wx-glow: rgba(210, 224, 230, 0.2);
 }
+.weather-screen[data-night="1"] {
+  --wx-glow: rgba(232, 216, 150, 0.2);
+}
+.weather-screen[data-night="1"][data-kind="sun"] {
+  --wx-glow: rgba(240, 226, 168, 0.32);
+}
+.weather-screen[data-night="1"][data-kind="cloud"] {
+  --wx-glow: rgba(232, 216, 150, 0.18);
+}
+.weather-screen[data-night="1"][data-kind="rain"] {
+  --wx-glow: rgba(110, 150, 176, 0.18);
+}
+.weather-screen[data-night="1"][data-kind="storm"] {
+  --wx-glow: rgba(120, 108, 168, 0.18);
+}
+.weather-screen[data-night="1"][data-kind="snow"] {
+  --wx-glow: rgba(210, 224, 230, 0.22);
+}
 .weather-hero {
   flex: 1;
   min-height: 0;
@@ -2508,6 +2526,7 @@ input[type="range"]::-webkit-slider-thumb {
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
+  padding-top: 12px;
 }
 .weather-hero-top h2 {
   max-width: 230px;
@@ -2564,7 +2583,7 @@ input[type="range"]::-webkit-slider-thumb {
 .weather-art-sun {
   position: absolute;
   z-index: 1;
-  top: 10px;
+  top: 2px;
   right: 40px;
   width: 78px;
   height: 78px;
@@ -2602,12 +2621,35 @@ input[type="range"]::-webkit-slider-thumb {
     radial-gradient(circle at 35% 30%, #ffffff, #d7e3e8 58%, #9bb0b8 100%);
   box-shadow: 0 0 26px rgba(210, 224, 230, 0.45);
 }
+.weather-art-moon {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  top: 2px;
+  right: 40px;
+  width: 78px;
+  height: 78px;
+  overflow: visible;
+  transform: rotate(-40deg) scaleX(-1);
+  filter: drop-shadow(0 0 16px rgba(240, 226, 160, 0.55));
+}
+.weather-art[data-night="1"] .weather-art-sun {
+  opacity: 0;
+}
+.weather-art[data-night="1"] .weather-art-moon {
+  display: block;
+}
+.weather-art[data-night="1"][data-kind="rain"] .weather-art-moon,
+.weather-art[data-night="1"][data-kind="storm"] .weather-art-moon {
+  opacity: 0.55;
+  filter: drop-shadow(0 0 12px rgba(200, 190, 140, 0.3));
+}
 .weather-art-cloud {
   position: absolute;
   z-index: 2;
   left: auto;
   right: 32px;
-  bottom: 22px;
+  bottom: 30px;
   width: 118px;
   height: 48px;
   border-radius: 40px;
@@ -2636,7 +2678,7 @@ input[type="range"]::-webkit-slider-thumb {
 .weather-art-cloud-2 {
   left: auto;
   right: 20px;
-  bottom: 10px;
+  bottom: 18px;
   z-index: 3;
   width: 86px;
   height: 36px;

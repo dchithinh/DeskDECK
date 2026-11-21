@@ -45,6 +45,7 @@ int main(void)
     assert(snap.humidity == 70);
     assert(snap.wind_kmh == 12);
     assert(snap.code == 2);
+    assert(snap.is_day);
     assert(snap.days[0].date_key == 20261120);
     assert(snap.days[0].high_c == 32);
     assert(snap.days[0].low_c == 24);
@@ -53,6 +54,31 @@ int main(void)
     assert(snap.days[6].code == 1);
     assert(!weather_parse_forecast("{", &snap));
     assert(!weather_parse_forecast("{\"current\":{}}", &snap));
+    {
+        static const char k_night[] =
+            "{"
+            "\"current\":{"
+            "\"temperature_2m\":27.0,"
+            "\"apparent_temperature\":28.0,"
+            "\"relative_humidity_2m\":70,"
+            "\"wind_speed_10m\":8.0,"
+            "\"weather_code\":0,"
+            "\"is_day\":0"
+            "},"
+            "\"daily\":{"
+            "\"time\":[\"2026-11-20\",\"2026-11-21\",\"2026-11-22\","
+            "\"2026-11-23\",\"2026-11-24\",\"2026-11-25\",\"2026-11-26\"],"
+            "\"temperature_2m_max\":[32.0,31.0,30.0,29.0,28.0,27.0,26.0],"
+            "\"temperature_2m_min\":[24.0,23.0,22.0,21.0,20.0,19.0,18.0],"
+            "\"weather_code\":[0,3,61,80,95,0,1]"
+            "}"
+            "}";
+
+        memset(&snap, 0, sizeof(snap));
+        assert(weather_parse_forecast(k_night, &snap));
+        assert(snap.code == 0);
+        assert(!snap.is_day);
+    }
 
     memset(hits, 0, sizeof(hits));
     assert(weather_parse_geocode(k_geocode, hits, WEATHER_GEOCODE_MAX, &n));
@@ -102,7 +128,14 @@ int main(void)
         assert(weather_parse_forecast(k_open_meteo_forecast, &snap));
         assert(snap.temp_c == 34);
         assert(snap.humidity == 46);
+        assert(snap.is_day);
         assert(snap.days[0].date_key == 20261121);
+    }
+    {
+        char url[384];
+
+        assert(weather_format_forecast_url(url, sizeof(url), 10.823f, 106.6297f) > 0);
+        assert(strstr(url, "is_day") != NULL);
     }
 
     weather_mock_set_geocode(k_geocode);

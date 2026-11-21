@@ -395,6 +395,7 @@ function WeatherForecastView({
   onDayIndex,
   showSetCity,
   onSetCity,
+  night,
 }: {
   live: boolean;
   place: string;
@@ -402,6 +403,7 @@ function WeatherForecastView({
   onDayIndex: (index: number) => void;
   showSetCity: boolean;
   onSetCity: () => void;
+  night: boolean;
 }) {
   return (
     <>
@@ -435,9 +437,35 @@ function WeatherForecastView({
           <div
             className="weather-art"
             data-kind={live ? weatherKindFor(weatherWeek[dayIndex].code) : "cloud"}
+            data-night={night ? "1" : "0"}
             aria-hidden="true"
           >
             <i className="weather-art-sun" />
+            <svg
+              className="weather-art-moon"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <radialGradient id="wx-moon-fill" cx="62%" cy="32%">
+                  <stop offset="0%" stopColor="#fff8e6" />
+                  <stop offset="55%" stopColor="#f2e4b0" />
+                  <stop offset="100%" stopColor="#c8b46a" />
+                </radialGradient>
+                <mask id="wx-moon-phase">
+                  <circle cx="13" cy="12" r="9" fill="#fff" />
+                  <circle cx="6.4" cy="11.2" r="8.7" fill="#000" />
+                </mask>
+              </defs>
+              <circle
+                cx="13"
+                cy="12"
+                r="9"
+                fill="url(#wx-moon-fill)"
+                mask="url(#wx-moon-phase)"
+              />
+            </svg>
             <i className="weather-art-cloud" />
             <i className="weather-art-cloud weather-art-cloud-2" />
           </div>
@@ -475,6 +503,9 @@ function screenFromHash(): string {
     return "home";
   }
   const hash = window.location.hash.replace(/^#/, "");
+  if (hash === "idle-weather-night") {
+    return "idle-weather";
+  }
   if (
     hash === "idle-weather" ||
     hash === "sleep-settings" ||
@@ -483,6 +514,13 @@ function screenFromHash(): string {
     return hash;
   }
   return "home";
+}
+
+function hashWantsNight(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  return window.location.hash.replace(/^#/, "") === "idle-weather-night";
 }
 
 export default function App() {
@@ -526,7 +564,8 @@ export default function App() {
   const [weatherPlace, setWeatherPlace] = useState("Ho Chi Minh City");
   const [weatherQuery, setWeatherQuery] = useState("");
   const [weatherHits, setWeatherHits] = useState<(typeof weatherGeoHits)[number][]>([]);
-  const [weatherDayIndex, setWeatherDayIndex] = useState(0);
+  const [weatherDayIndex, setWeatherDayIndex] = useState(hashWantsNight() ? 5 : 0);
+  const [weatherNight, setWeatherNight] = useState(hashWantsNight);
   const [deskKeyboardOpen, setDeskKeyboardOpen] = useState(false);
   const [launcherOrder, setLauncherOrder] = useState(["focus", "weather", "music", "settings", "add"]);
   const [editMode, setEditMode] = useState(false);
@@ -581,7 +620,12 @@ export default function App() {
 
   useEffect(() => {
     const onHash = () => {
+      const night = hashWantsNight();
       setScreen(screenFromHash());
+      setWeatherNight(night);
+      if (night) {
+        setWeatherDayIndex(5);
+      }
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -1053,6 +1097,7 @@ export default function App() {
             data-kind={
               weatherLive ? weatherKindFor(weatherWeek[weatherDayIndex].code) : "cloud"
             }
+            data-night={weatherNight ? "1" : "0"}
           >
             <div className="title-bar weather-chrome">
               <button className="icon-button" onClick={goHome} aria-label="Go back">
@@ -1078,6 +1123,7 @@ export default function App() {
               onDayIndex={setWeatherDayIndex}
               showSetCity={!weatherPlace}
               onSetCity={() => open("weather-settings")}
+              night={weatherNight}
             />
           </div>
         )}
@@ -1088,6 +1134,7 @@ export default function App() {
             data-kind={
               weatherLive ? weatherKindFor(weatherWeek[weatherDayIndex].code) : "cloud"
             }
+            data-night={weatherNight ? "1" : "0"}
           >
             <WeatherForecastView
               live={weatherLive}
@@ -1096,6 +1143,7 @@ export default function App() {
               onDayIndex={setWeatherDayIndex}
               showSetCity={false}
               onSetCity={() => {}}
+              night={weatherNight}
             />
           </div>
         )}
