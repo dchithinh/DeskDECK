@@ -347,6 +347,9 @@ static void build_timer_tab(lv_obj_t *parent)
     lv_obj_set_style_radius(start, 99, 0);
     lv_obj_set_style_bg_color(start, ui_col(COL_LIME), 0);
     lv_obj_set_style_bg_opa(start, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(start, lv_color_hex(0xC4E55C), LV_STATE_PRESSED);
+    lv_obj_set_style_opa(start, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_set_style_transform_scale(start, 246, LV_STATE_PRESSED);
     lv_obj_set_flex_flow(start, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(start, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(start, 8, 0);
@@ -373,7 +376,7 @@ static void build_full_overlay(void)
 
     o = lv_obj_create(lv_screen_active());
     ui_strip(o);
-    ui_clickable(o);
+    lv_obj_set_clickable(o, true);
     lv_obj_set_size(o, 480, 480);
     lv_obj_align(o, LV_ALIGN_TOP_MID, 0, 0);
     lv_obj_set_style_bg_color(o, ui_col(0x090A08), 0);

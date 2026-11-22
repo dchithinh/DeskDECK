@@ -609,6 +609,15 @@ int main(void)
             lv_area_t kb_area;
 
             require_true(search != NULL, "Search button exists");
+            lv_obj_add_state(search, LV_STATE_PRESSED);
+            require_true(lv_obj_get_style_transform_scale_x(search, LV_PART_MAIN) == 246,
+                         "Search shrinks slightly on press");
+            require_true(lv_color_eq(lv_obj_get_style_bg_color(search, 0),
+                                    lv_color_hex(0xC4E55C)),
+                         "Search uses the darker lime press fill");
+            require_true(lv_obj_get_style_opa(search, 0) == LV_OPA_COVER,
+                         "Search stays fully opaque on press");
+            lv_obj_remove_state(search, LV_STATE_PRESSED);
             lv_obj_update_layout(lv_screen_active());
             lv_obj_update_layout(lv_layer_top());
             lv_obj_get_coords(search, &search_area);

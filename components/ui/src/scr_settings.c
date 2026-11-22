@@ -683,7 +683,7 @@ static void open_wifi_setup(const char *ssid)
 
     scrim = lv_obj_create(lv_layer_top());
     ui_strip(scrim);
-    ui_clickable(scrim);
+    lv_obj_set_clickable(scrim, true);
     lv_obj_set_size(scrim, lv_pct(100), lv_pct(100));
     lv_obj_set_style_bg_color(scrim, ui_col(0x11120F), 0);
     lv_obj_set_style_bg_opa(scrim, (lv_opa_t)184, 0);
@@ -692,7 +692,7 @@ static void open_wifi_setup(const char *ssid)
 
     card = lv_obj_create(scrim);
     ui_strip(card);
-    ui_clickable(card);
+    lv_obj_set_clickable(card, true);
     lv_obj_set_width(card, lv_pct(100));
     lv_obj_set_style_max_width(card, 340, 0);
     lv_obj_set_height(card, LV_SIZE_CONTENT);

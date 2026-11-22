@@ -166,6 +166,12 @@ int main(void)
     require_true(desk != NULL, "Desk Network row");
     require_true(cafe != NULL, "Cafe Open row");
     require_true(home != NULL, "Home 5G row");
+    lv_obj_add_state(desk, LV_STATE_PRESSED);
+    require_true(lv_obj_get_style_transform_scale_x(desk, LV_PART_MAIN) == 241,
+                 "AP row shrinks on press like the Figma mock");
+    require_true(lv_obj_get_style_opa(desk, LV_PART_MAIN) == 220,
+                 "AP row dims on press");
+    lv_obj_remove_state(desk, LV_STATE_PRESSED);
 
     lv_obj_send_event(desk, LV_EVENT_LONG_PRESSED, NULL);
     pump();

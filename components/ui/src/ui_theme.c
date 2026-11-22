@@ -18,9 +18,14 @@ void ui_strip(lv_obj_t *obj)
 
 void ui_clickable(lv_obj_t *obj)
 {
-    if (obj != NULL) {
-        lv_obj_set_clickable(obj, true);
+    if (obj == NULL) {
+        return;
     }
+    lv_obj_set_clickable(obj, true);
+    lv_obj_set_style_transform_pivot_x(obj, LV_PCT(50), 0);
+    lv_obj_set_style_transform_pivot_y(obj, LV_PCT(50), 0);
+    lv_obj_set_style_transform_scale(obj, 241, LV_STATE_PRESSED);
+    lv_obj_set_style_opa(obj, (lv_opa_t)220, LV_STATE_PRESSED);
 }
 
 void ui_style_card(lv_obj_t *obj)
@@ -56,6 +61,7 @@ void ui_style_keyboard(lv_obj_t *kb)
     lv_obj_set_style_text_color(kb, ui_col(COL_LIME), LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(kb, ui_col(COL_LIME), LV_PART_ITEMS | LV_STATE_PRESSED);
     lv_obj_set_style_text_color(kb, ui_col(COL_LIME_INK), LV_PART_ITEMS | LV_STATE_PRESSED);
+    lv_obj_set_style_transform_scale(kb, 246, LV_PART_ITEMS | LV_STATE_PRESSED);
 }
 
 void ui_style_textarea(lv_obj_t *ta)
@@ -95,6 +101,9 @@ void ui_style_primary_button(lv_obj_t *btn)
     lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(btn, 0, 0);
     lv_obj_set_style_shadow_width(btn, 0, 0);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(0xC4E55C), LV_STATE_PRESSED);
+    lv_obj_set_style_opa(btn, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_set_style_transform_scale(btn, 246, LV_STATE_PRESSED);
 }
 
 void ui_style_outline_button(lv_obj_t *btn)

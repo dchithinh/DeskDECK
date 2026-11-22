@@ -350,7 +350,7 @@ static lv_obj_t *build_camera_dialog(deck_id_t id)
 
     scrim = lv_obj_create(lv_layer_top());
     ui_strip(scrim);
-    ui_clickable(scrim);
+    lv_obj_set_clickable(scrim, true);
     lv_obj_set_size(scrim, lv_pct(100), lv_pct(100));
     lv_obj_set_style_bg_color(scrim, ui_col(0x11120F), 0);
     lv_obj_set_style_bg_opa(scrim, (lv_opa_t)184, 0);
@@ -376,7 +376,7 @@ static lv_obj_t *build_camera_dialog(deck_id_t id)
     lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
             LV_FLEX_ALIGN_CENTER);
     lv_obj_center(card);
-    ui_clickable(card);
+    lv_obj_set_clickable(card, true);
     ico_box = lv_obj_create(card);
     ui_strip(ico_box);
     lv_obj_set_size(ico_box, 46, 46);
@@ -559,10 +559,6 @@ static lv_obj_t *build_tile_icon(lv_obj_t *cell, const launcher_item_t *d, bool 
     lv_obj_set_style_bg_opa(icon, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(icon, 1, 0);
     lv_obj_set_style_border_color(icon, d->lime ? lv_color_hex(0x5F6C39) : ui_col(0x3A3D36), 0);
-
-    lv_obj_set_style_transform_pivot_x(icon, 54, 0);
-    lv_obj_set_style_transform_pivot_y(icon, 54, 0);
-    lv_obj_set_style_transform_scale(icon, 230, LV_STATE_PRESSED);
 
     sym = ui_icon(icon, d->ico, 50, ink);
     lv_obj_center(sym);
@@ -896,7 +892,7 @@ static void rebuild_launcher(void)
 
     s_carousel = lv_obj_create(s_root);
     ui_strip(s_carousel);
-    ui_clickable(s_carousel);
+    lv_obj_set_clickable(s_carousel, true);
     lv_obj_set_scrollable(s_carousel, true);
     lv_obj_set_scroll_one(s_carousel, true);
     lv_obj_set_overflow_visible(s_carousel, true);

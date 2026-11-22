@@ -59,6 +59,31 @@
   pointer-events: none;
   z-index: -1;
 }
+.panel button {
+  transform-origin: center;
+  transition:
+    transform 0.08s ease,
+    filter 0.08s ease,
+    background-color 0.08s ease;
+}
+.panel button:active:not(:disabled) {
+  transform: scale(0.94);
+  filter: brightness(0.86);
+}
+.panel .primary-setting-button:active:not(:disabled),
+.panel .start-button:active,
+.panel .player-main:active,
+.panel .focus-presets button.selected:active,
+.panel .add-confirm > button:active {
+  filter: none;
+  background: #c4e55c;
+}
+.panel .desk-keyboard-row > button:active {
+  filter: none;
+  transform: scale(0.96);
+  background: var(--lime);
+  color: #20231b;
+}
 
 .status-bar {
   position: absolute;
@@ -433,7 +458,7 @@ button.weather {
   }
 }
 .launcher-app:active {
-  transform: scale(0.9);
+  transform: scale(0.94);
 }
 .launcher-app > span {
   position: relative;

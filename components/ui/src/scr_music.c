@@ -132,6 +132,9 @@ static void enter_music(lv_obj_t *root)
     lv_obj_set_style_radius(main_btn, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(main_btn, ui_col(COL_LIME), 0);
     lv_obj_set_style_bg_opa(main_btn, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(main_btn, lv_color_hex(0xC4E55C), LV_STATE_PRESSED);
+    lv_obj_set_style_opa(main_btn, LV_OPA_COVER, LV_STATE_PRESSED);
+    lv_obj_set_style_transform_scale(main_btn, 246, LV_STATE_PRESSED);
     s_play = ui_icon(main_btn, &ui_ico_play, 31, COL_LIME_INK);
     lv_obj_center(s_play);
     lv_obj_add_event_cb(main_btn, on_play, LV_EVENT_SHORT_CLICKED, NULL);
