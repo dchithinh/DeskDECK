@@ -692,10 +692,16 @@ void weather_request_forecast(void)
 
 bool weather_should_fetch_forecast(bool pending, bool wifi_up, int64_t last_ms, int64_t now_ms)
 {
+    if (!wifi_up) {
+        return false;
+    }
+    if (last_ms > 0 && (now_ms - last_ms) < (30 * 1000)) {
+        return false;
+    }
     if (pending) {
         return true;
     }
-    if (!wifi_up || last_ms <= 0) {
+    if (last_ms <= 0) {
         return false;
     }
     return (now_ms - last_ms) >= (20 * 60 * 1000);
@@ -1073,6 +1079,7 @@ static void run_forecast(void)
         s_last_forecast_ms = weather_now_ms();
     } else {
         ESP_LOGW(TAG, "forecast failed");
+        s_last_forecast_ms = weather_now_ms();
     }
     weather_body_free(body);
 }

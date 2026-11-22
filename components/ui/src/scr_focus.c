@@ -1009,6 +1009,7 @@ static void poll_focus(void)
 
     if ((!f->timer.run || f->timer.phase != DECK_FOCUS_WORK) && s_full_mode) {
         s_full_mode = false;
+        s_seq = 0;
         if (s_full_overlay != NULL) {
             lv_obj_set_hidden(s_full_overlay, true);
         }
@@ -1019,28 +1020,50 @@ static void poll_focus(void)
         s_cur_tab == TAB_TIMER && !s_full_mode) {
         if (lv_tick_elaps(s_last_touch_ticks) > 10000) {
             s_full_mode = true;
+            s_seq = 0;
             if (s_full_overlay != NULL) {
                 lv_obj_set_hidden(s_full_overlay, false);
             }
         }
     }
 
-    paint_focus_stats(f);
+    if (!s_full_mode) {
+        paint_focus_stats(f);
+    }
     if (fo.seq == s_seq) {
         return;
     }
     s_seq = fo.seq;
 
     snprintf(buf, sizeof(buf), "%02u", f->timer.remain_s / 60);
-    lv_label_set_text(s_min, buf);
-    if (s_full_min != NULL) {
-        lv_label_set_text(s_full_min, buf);
+    if (s_full_mode) {
+        if (s_full_min != NULL) {
+            lv_label_set_text(s_full_min, buf);
+        }
+    } else {
+        lv_label_set_text(s_min, buf);
     }
 
     snprintf(buf, sizeof(buf), "%02u", f->timer.remain_s % 60);
-    lv_label_set_text(s_sec, buf);
-    if (s_full_sec != NULL) {
-        lv_label_set_text(s_full_sec, buf);
+    if (s_full_mode) {
+        if (s_full_sec != NULL) {
+            lv_label_set_text(s_full_sec, buf);
+        }
+    } else {
+        lv_label_set_text(s_sec, buf);
+    }
+
+    if (s_full_mode) {
+        if (s_full_bar != NULL && f->timer.len_s > 0) {
+            int w = ((f->timer.len_s - f->timer.remain_s) * 390) / f->timer.len_s;
+            lv_obj_set_width(s_full_bar, w);
+        }
+        if (s_full_meta != NULL) {
+            snprintf(buf, sizeof(buf), "FOCUS SESSION %u",
+                     (unsigned)f->history.cycle_position + 1);
+            lv_label_set_text(s_full_meta, buf);
+        }
+        return;
     }
 
     if (f->timer.len_s == 0) {
@@ -1049,11 +1072,6 @@ static void poll_focus(void)
         ang = (int32_t)((360u * f->timer.remain_s) / f->timer.len_s);
     }
     lv_arc_set_value(s_arc, ang);
-
-    if (s_full_bar != NULL && f->timer.len_s > 0) {
-        int w = ((f->timer.len_s - f->timer.remain_s) * 390) / f->timer.len_s;
-        lv_obj_set_width(s_full_bar, w);
-    }
 
     if (f->timer.phase != DECK_FOCUS_WORK) {
         st = f->timer.phase == DECK_FOCUS_LONG_BREAK ? "Long break" : "Short break";
@@ -1078,10 +1096,6 @@ static void poll_focus(void)
 
     snprintf(buf, sizeof(buf), "%u OF 4 TODAY", (unsigned)f->history.cycle_position + 1);
     lv_label_set_text(s_session_sub, buf);
-    if (s_full_meta != NULL) {
-        snprintf(buf, sizeof(buf), "FOCUS SESSION %u", (unsigned)f->history.cycle_position + 1);
-        lv_label_set_text(s_full_meta, buf);
-    }
 }
 
 static void exit_focus(void)

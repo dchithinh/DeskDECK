@@ -107,9 +107,14 @@ int main(void)
     assert(weather_query_matches("Ho Chi Minh City", "ho chi minh"));
     assert(weather_query_matches("Ho Chi Minh City", " HO CHI MINH "));
     assert(!weather_query_matches("Hanoi", "Ho Chi Minh"));
-    assert(weather_should_fetch_forecast(true, false, 0, 0));
+    assert(!weather_should_fetch_forecast(true, false, 0, 0));
     assert(!weather_should_fetch_forecast(false, false, 0, 1000));
     assert(!weather_should_fetch_forecast(false, true, 0, 1000));
+    assert(weather_should_fetch_forecast(true, true, 0, 0));
+    assert(!weather_should_fetch_forecast(true, true, 1000, 1200));
+    assert(weather_should_fetch_forecast(true, true, 1000, 1000 + 30000));
+    assert(!weather_should_fetch_forecast(false, true, 1000, 1000 + 30000));
+    assert(weather_should_fetch_forecast(false, true, 1000, 1000 + 20 * 60 * 1000));
     {
         static const char k_open_meteo_forecast[] =
             "{\"latitude\":10.79,\"longitude\":106.63,"
