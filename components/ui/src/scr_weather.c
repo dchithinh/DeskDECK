@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifndef UI_SIM
 #include "esp_heap_caps.h"
@@ -37,6 +38,8 @@ static lv_obj_t *s_sun;
 static uint32_t s_paint_seq;
 #define ORB_MAX 78
 #define GLOW_SIZE 480
+#define BOLT_W 22
+#define BOLT_H 38
 static LV_ATTRIBUTE_MEM_ALIGN uint8_t s_orb_px[ORB_MAX * ORB_MAX * 4];
 static lv_image_dsc_t s_orb_img;
 #ifdef WX_GLOW_DITHER
@@ -47,9 +50,15 @@ static lv_grad_dsc_t s_wash_grad;
 #endif
 static lv_obj_t *s_cloud_a;
 static lv_obj_t *s_cloud_b;
+static lv_obj_t *s_drop[3];
+static lv_obj_t *s_bolt;
+static LV_ATTRIBUTE_MEM_ALIGN uint8_t s_bolt_px[BOLT_W * BOLT_H * 4];
+static lv_image_dsc_t s_bolt_img;
+static lv_obj_t *s_day_card[DECK_WEATHER_DAYS];
 static lv_obj_t *s_day_high[DECK_WEATHER_DAYS];
 static lv_obj_t *s_day_low[DECK_WEATHER_DAYS];
 static lv_obj_t *s_day_name[DECK_WEATHER_DAYS];
+static lv_obj_t *s_day_ico[DECK_WEATHER_DAYS];
 static lv_obj_t *s_ta;
 static lv_obj_t *s_kb;
 static lv_obj_t *s_hits;
@@ -70,12 +79,8 @@ static void format_temp(char *buf, size_t cap, bool live, int16_t t)
     }
 }
 
-static void weekday_name(uint32_t key, bool full, char *buf, size_t cap)
+static int weekday_sun0(uint32_t key)
 {
-    static const char *full_n[] = {
-        "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
-    };
-    static const char *short_n[] = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
     static const int t[] = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 };
     int y = (int)(key / 10000u);
     int m = (int)((key / 100u) % 100u);
@@ -83,8 +88,7 @@ static void weekday_name(uint32_t key, bool full, char *buf, size_t cap)
     int w;
 
     if (y < 1900 || m < 1 || m > 12 || d < 1 || d > 31) {
-        snprintf(buf, cap, "--");
-        return;
+        return -1;
     }
     if (m < 3) {
         y -= 1;
@@ -92,6 +96,29 @@ static void weekday_name(uint32_t key, bool full, char *buf, size_t cap)
     w = (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7;
     if (w < 0) {
         w += 7;
+    }
+    return w;
+}
+
+static int monday_slot(int sun0)
+{
+    if (sun0 < 0) {
+        return -1;
+    }
+    return (sun0 + 6) % 7;
+}
+
+static void weekday_name(uint32_t key, bool full, char *buf, size_t cap)
+{
+    static const char *full_n[] = {
+        "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
+    };
+    static const char *short_n[] = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
+    int w = weekday_sun0(key);
+
+    if (w < 0) {
+        snprintf(buf, cap, "--");
+        return;
     }
     snprintf(buf, cap, "%s", full ? full_n[w] : short_n[w]);
 }
@@ -125,6 +152,9 @@ static void show_city_keyboard(void)
     ui_style_keyboard(s_kb);
     lv_obj_set_hidden(s_kb, false);
     lv_obj_move_foreground(s_kb);
+    if (s_hits != NULL) {
+        lv_obj_set_hidden(s_hits, true);
+    }
 }
 
 static void hide_city_keyboard(void)
@@ -134,6 +164,9 @@ static void hide_city_keyboard(void)
     }
     lv_keyboard_set_textarea(s_kb, NULL);
     lv_obj_set_hidden(s_kb, true);
+    if (s_hits != NULL) {
+        lv_obj_set_hidden(s_hits, false);
+    }
 }
 
 static void on_city_focus(lv_event_t *e)
@@ -146,12 +179,6 @@ static void on_city_kb_cancel(lv_event_t *e)
 {
     (void)e;
     hide_city_keyboard();
-}
-
-static void on_set_city(lv_event_t *e)
-{
-    (void)e;
-    ui_sm_post(EVENT_OPEN_WEATHER_SETTINGS);
 }
 
 static lv_obj_t *make_puff(lv_obj_t *parent, int32_t x, int32_t y, int32_t size, uint32_t col)
@@ -417,6 +444,83 @@ static void raster_moon(int32_t d, uint32_t hi, uint32_t mid, uint32_t rim, uint
     finish_orb_img(d);
 }
 
+static bool bolt_hit(int32_t x, int32_t y)
+{
+    static const int32_t vx[] = { 13, 4, 11, 8, 20, 13, 17 };
+    static const int32_t vy[] = { 1, 21, 21, 36, 16, 16, 1 };
+    const int n = 7;
+    int i;
+    int j;
+    bool inside = false;
+
+    for (i = 0, j = n - 1; i < n; j = i++) {
+        if (((vy[i] > y) != (vy[j] > y)) &&
+                (x < ((vx[j] - vx[i]) * (y - vy[i])) / (vy[j] - vy[i]) + vx[i])) {
+            inside = !inside;
+        }
+    }
+    return inside;
+}
+
+static void raster_bolt(void)
+{
+    int32_t x;
+    int32_t y;
+
+    for (y = 0; y < BOLT_H; y++) {
+        for (x = 0; x < BOLT_W; x++) {
+            uint8_t *p = &s_bolt_px[((y * BOLT_W) + x) * 4];
+
+            if (bolt_hit(x, y)) {
+                p[0] = 0x47;
+                p[1] = 0xD5;
+                p[2] = 0xF5;
+                p[3] = 255;
+            } else {
+                p[0] = 0;
+                p[1] = 0;
+                p[2] = 0;
+                p[3] = 0;
+            }
+        }
+    }
+    s_bolt_img.header.magic = LV_IMAGE_HEADER_MAGIC;
+    s_bolt_img.header.cf = LV_COLOR_FORMAT_ARGB8888;
+    s_bolt_img.header.flags = 0;
+    s_bolt_img.header.w = BOLT_W;
+    s_bolt_img.header.h = BOLT_H;
+    s_bolt_img.header.stride = (uint32_t)BOLT_W * 4u;
+    s_bolt_img.header.reserved_2 = 0;
+    s_bolt_img.data_size = (uint32_t)BOLT_W * (uint32_t)BOLT_H * 4u;
+    s_bolt_img.data = s_bolt_px;
+}
+
+static void tint_cloud(lv_obj_t *cloud, uint32_t col)
+{
+    uint32_t i;
+
+    if (cloud == NULL) {
+        return;
+    }
+    for (i = 0; i < lv_obj_get_child_count(cloud); i++) {
+        lv_obj_set_style_bg_color(lv_obj_get_child(cloud, i), lv_color_hex(col), 0);
+    }
+}
+
+static lv_obj_t *make_drop(lv_obj_t *parent, int32_t x, int32_t y)
+{
+    lv_obj_t *d = lv_obj_create(parent);
+
+    ui_strip(d);
+    lv_obj_set_size(d, 8, 8);
+    lv_obj_set_pos(d, x, y);
+    lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(d, lv_color_hex(0x9EB4C4), 0);
+    lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
+    lv_obj_set_hidden(d, true);
+    return d;
+}
+
 static void place_ambient(void)
 {
     int32_t pad_x;
@@ -590,46 +694,70 @@ static void paint_wash(uint32_t col, uint8_t peak)
 }
 #endif
 
-static void paint_orb(weather_kind_t kind, bool is_day)
+static void paint_orb(weather_kind_t kind, bool is_day, bool empty)
 {
     uint32_t col = weather_kind_orb_color_for(kind, is_day);
     bool clear = (kind == WEATHER_KIND_SUN);
+    bool wet = (kind == WEATHER_KIND_RAIN || kind == WEATHER_KIND_STORM);
     int32_t orb = 78;
     int32_t orb_x = 180 - 40 - orb;
     int32_t orb_y = 2;
     uint8_t wash = 96;
+    uint8_t i;
 
     if (s_orb == NULL || s_sun == NULL) {
         return;
     }
+    if (empty) {
+        lv_obj_set_hidden(s_orb, true);
+        if (s_cloud_a != NULL) {
+            lv_obj_set_hidden(s_cloud_a, true);
+        }
+        if (s_cloud_b != NULL) {
+            lv_obj_set_hidden(s_cloud_b, true);
+        }
+        for (i = 0; i < 3; i++) {
+            if (s_drop[i] != NULL) {
+                lv_obj_set_hidden(s_drop[i], true);
+            }
+        }
+        if (s_bolt != NULL) {
+            lv_obj_set_hidden(s_bolt, true);
+        }
+        if (s_wash != NULL) {
+            lv_obj_set_hidden(s_wash, true);
+        }
+        return;
+    }
+    if (s_wash != NULL) {
+        lv_obj_set_hidden(s_wash, false);
+    }
     if (clear) {
         wash = 128;
-    } else if (kind == WEATHER_KIND_RAIN || kind == WEATHER_KIND_STORM ||
-               kind == WEATHER_KIND_SNOW) {
+    } else if (wet || kind == WEATHER_KIND_SNOW) {
         wash = 84;
     }
     lv_obj_set_size(s_orb, orb, orb);
     lv_obj_set_pos(s_orb, orb_x, orb_y);
+    lv_obj_set_hidden(s_orb, wet && is_day);
     if (!is_day) {
         uint8_t dim = 255;
 
-        if (kind == WEATHER_KIND_RAIN || kind == WEATHER_KIND_STORM) {
+        if (wet) {
             dim = 140;
         }
         raster_moon(orb, 0xFFF8E6, 0xF2E4B0, 0xC8B46A, dim);
     } else if (clear) {
         raster_sun(orb, 0xF7FFD6, COL_LIME, 0xC4E85A);
-    } else if (kind == WEATHER_KIND_RAIN) {
-        raster_sun(orb, 0xC5D4DE, 0x7A96AA, 0x4D6270);
-    } else if (kind == WEATHER_KIND_STORM) {
-        raster_sun(orb, 0xB8B3C9, 0x6A6580, 0x3D3A4A);
     } else if (kind == WEATHER_KIND_SNOW) {
         raster_sun(orb, 0xFFFFFF, 0xD7E3E8, 0x9BB0B8);
-    } else {
+    } else if (!wet) {
         raster_sun(orb, 0xF4FFC4, COL_LIME, 0x9AAA4A);
     }
     lv_obj_set_size(s_sun, orb, orb);
-    lv_image_set_src(s_sun, &s_orb_img);
+    if (!wet || !is_day) {
+        lv_image_set_src(s_sun, &s_orb_img);
+    }
     lv_obj_set_style_bg_opa(s_orb, LV_OPA_TRANSP, 0);
     lv_obj_set_style_shadow_width(s_orb, 0, 0);
     if (s_wash != NULL) {
@@ -637,9 +765,30 @@ static void paint_orb(weather_kind_t kind, bool is_day)
     }
     if (s_cloud_a != NULL) {
         lv_obj_set_hidden(s_cloud_a, clear);
+        tint_cloud(s_cloud_a, kind == WEATHER_KIND_STORM ? 0xD0CCD8 :
+                   (kind == WEATHER_KIND_RAIN ? 0xE4E8EE : 0xDFE3D6));
     }
     if (s_cloud_b != NULL) {
         lv_obj_set_hidden(s_cloud_b, clear);
+        tint_cloud(s_cloud_b, kind == WEATHER_KIND_STORM ? 0xB4AFC0 :
+                   (kind == WEATHER_KIND_RAIN ? 0xCDD4DE : 0xC5CBB8));
+    }
+    for (i = 0; i < 3; i++) {
+        if (s_drop[i] != NULL) {
+            if (kind == WEATHER_KIND_STORM) {
+                static const int32_t dx[] = { 74, 92, 110 };
+
+                lv_obj_set_pos(s_drop[i], dx[i], i == 1 ? 134 : 132);
+            } else {
+                static const int32_t dx[] = { 72, 100, 128 };
+
+                lv_obj_set_pos(s_drop[i], dx[i], i == 1 ? 134 : 132);
+            }
+            lv_obj_set_hidden(s_drop[i], !wet || clear);
+        }
+    }
+    if (s_bolt != NULL) {
+        lv_obj_set_hidden(s_bolt, kind != WEATHER_KIND_STORM);
     }
 }
 
@@ -660,7 +809,9 @@ static void paint_weather(void)
         lv_label_set_text(s_city, o.attr.weather.place[0] != '\0' ? o.attr.weather.place : "No city set");
     }
     if (s_meta != NULL) {
-        if (!live) {
+        if (o.attr.weather.place[0] == '\0') {
+            lv_label_set_text(s_meta, "Open Settings to set a city");
+        } else if (!live) {
             lv_label_set_text(s_meta, "--");
         } else {
             weekday_name(o.attr.weather.days[0].date_key, true, buf, sizeof(buf));
@@ -695,27 +846,58 @@ static void paint_weather(void)
         }
         lv_label_set_text(s_feels, buf);
     }
-    paint_orb(kind, !live || o.attr.weather.is_day);
-    for (i = 0; i < DECK_WEATHER_DAYS; i++) {
-        if (s_day_name[i] != NULL) {
-            if (live) {
-                weekday_name(o.attr.weather.days[i].date_key, false, buf, sizeof(buf));
-            } else {
-                snprintf(buf, sizeof(buf), "--");
-            }
-            lv_label_set_text(s_day_name[i], buf);
+    paint_orb(kind, !live || o.attr.weather.is_day, o.attr.weather.place[0] == '\0');
+    {
+        static const char *const mon_sun[] = {
+            "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"
+        };
+        int today_slot = monday_slot(weekday_sun0(deck_focus_date_key(time(NULL))));
+        int8_t src[DECK_WEATHER_DAYS];
+
+        for (i = 0; i < DECK_WEATHER_DAYS; i++) {
+            src[i] = -1;
         }
-        if (s_day_high[i] != NULL) {
-            format_temp(buf, sizeof(buf), live, o.attr.weather.days[i].high_c);
-            lv_label_set_text(s_day_high[i], buf);
-        }
-        if (s_day_low[i] != NULL) {
-            if (live) {
-                snprintf(buf, sizeof(buf), "%d°", (int)o.attr.weather.days[i].low_c);
-            } else {
-                snprintf(buf, sizeof(buf), "--");
+        if (live) {
+            for (i = 0; i < DECK_WEATHER_DAYS; i++) {
+                int slot = monday_slot(weekday_sun0(o.attr.weather.days[i].date_key));
+
+                if (slot >= 0 && slot < DECK_WEATHER_DAYS && src[slot] < 0) {
+                    src[slot] = (int8_t)i;
+                }
             }
-            lv_label_set_text(s_day_low[i], buf);
+        }
+        for (i = 0; i < DECK_WEATHER_DAYS; i++) {
+            int di = src[i];
+            bool day_live = live && di >= 0;
+
+            if (s_day_name[i] != NULL) {
+                lv_label_set_text(s_day_name[i], mon_sun[i]);
+            }
+            if (s_day_ico[i] != NULL) {
+                lv_image_set_src(s_day_ico[i],
+                                 ui_weather_kind_icon(day_live ? weather_kind_from_code(
+                                                                     o.attr.weather.days[di].code)
+                                                               : WEATHER_KIND_CLOUD,
+                                                      day_live));
+            }
+            if (s_day_high[i] != NULL) {
+                format_temp(buf, sizeof(buf), day_live,
+                            day_live ? o.attr.weather.days[di].high_c : 0);
+                lv_label_set_text(s_day_high[i], buf);
+            }
+            if (s_day_low[i] != NULL) {
+                if (day_live) {
+                    snprintf(buf, sizeof(buf), "%d°", (int)o.attr.weather.days[di].low_c);
+                } else {
+                    snprintf(buf, sizeof(buf), "--");
+                }
+                lv_label_set_text(s_day_low[i], buf);
+            }
+            if (s_day_card[i] != NULL) {
+                lv_obj_set_style_border_color(s_day_card[i],
+                                              ui_col((int)i == today_slot ? COL_LIME : COL_LINE),
+                                              0);
+            }
         }
     }
 }
@@ -746,6 +928,7 @@ static void enter_weather(lv_obj_t *root)
     lv_obj_t *days;
     uint8_t i;
 
+    memset(s_day_card, 0, sizeof(s_day_card));
     memset(s_day_high, 0, sizeof(s_day_high));
     s_id = deck_create(DECK_TYPE_WEATHER, "Weather");
     s_wx_root = root;
@@ -834,6 +1017,17 @@ static void enter_weather(lv_obj_t *root)
     s_cloud_a = make_cloud(art, 30, 72, 118, 48, 0xDFE3D6);
     s_cloud_b = make_cloud(art, 74, 96, 86, 36, 0xC5CBB8);
     lv_obj_move_foreground(s_cloud_b);
+    s_drop[0] = make_drop(art, 72, 132);
+    s_drop[1] = make_drop(art, 100, 134);
+    s_drop[2] = make_drop(art, 128, 132);
+    raster_bolt();
+    s_bolt = lv_image_create(art);
+    lv_obj_set_clickable(s_bolt, false);
+    lv_obj_set_size(s_bolt, BOLT_W, BOLT_H);
+    lv_obj_set_pos(s_bolt, 130, 76);
+    lv_image_set_src(s_bolt, &s_bolt_img);
+    lv_image_set_inner_align(s_bolt, LV_IMAGE_ALIGN_STRETCH);
+    lv_obj_set_hidden(s_bolt, true);
 
     days = lv_obj_create(root);
     ui_strip(days);
@@ -843,7 +1037,6 @@ static void enter_weather(lv_obj_t *root)
     lv_obj_set_style_pad_column(days, 5, 0);
     for (i = 0; i < DECK_WEATHER_DAYS; i++) {
         lv_obj_t *card = lv_obj_create(days);
-        lv_obj_t *ico;
 
         ui_strip(card);
         ui_style_card(card);
@@ -854,12 +1047,9 @@ static void enter_weather(lv_obj_t *root)
         lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(card, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
-        if (i == 0) {
-            lv_obj_set_style_border_color(card, ui_col(COL_LIME), 0);
-        }
-        ico = ui_icon(card, &ui_ico_sun, 22, COL_INK);
-        (void)ico;
-        s_day_name[i] = ui_label(card, "--", &ui_font_dm_11, COL_MUTED);
+        s_day_card[i] = card;
+        s_day_ico[i] = ui_icon(card, &ui_ico_cloud, 22, COL_INK);
+        s_day_name[i] = ui_label(card, "MON", &ui_font_dm_11, COL_MUTED);
         s_day_high[i] = ui_label(card, "--", &ui_font_sg_12, COL_INK);
         lv_obj_set_style_text_letter_space(s_day_high[i], 1, 0);
         s_day_low[i] = ui_label(card, "--", &ui_font_dm_11, COL_MUTED);
@@ -872,20 +1062,6 @@ static void enter_weather(lv_obj_t *root)
                 weather_should_queue_on_view(o.attr.weather.place[0] != '\0',
                                             o.attr.weather.live)) {
             weather_request_forecast();
-        }
-        if (ui_sm_state() != STATE_IDLE_WEATHER &&
-                deck_get_obj(s_id, &o) && o.attr.weather.place[0] == '\0') {
-            lv_obj_t *btn = lv_button_create(hero);
-            lv_obj_t *lab;
-
-            ui_strip(btn);
-            ui_clickable(btn);
-            ui_style_primary_button(btn);
-            lv_obj_set_width(btn, lv_pct(100));
-            lv_obj_set_height(btn, 43);
-            lab = ui_label(btn, "Set city", &ui_font_dm_16, COL_LIME_INK);
-            lv_obj_center(lab);
-            lv_obj_add_event_cb(btn, on_set_city, LV_EVENT_SHORT_CLICKED, NULL);
         }
     }
     paint_weather();
@@ -924,9 +1100,15 @@ static void exit_weather(void)
     s_sun = NULL;
     s_cloud_a = NULL;
     s_cloud_b = NULL;
+    s_drop[0] = NULL;
+    s_drop[1] = NULL;
+    s_drop[2] = NULL;
+    s_bolt = NULL;
+    memset(s_day_card, 0, sizeof(s_day_card));
     memset(s_day_high, 0, sizeof(s_day_high));
     memset(s_day_low, 0, sizeof(s_day_low));
     memset(s_day_name, 0, sizeof(s_day_name));
+    memset(s_day_ico, 0, sizeof(s_day_ico));
 }
 
 static void on_pick_hit(lv_event_t *e)
@@ -1082,7 +1264,7 @@ static void enter_settings(lv_obj_t *root)
     lv_obj_set_clickable(s_kb, true);
     lv_obj_add_event_cb(s_kb, on_search, LV_EVENT_READY, NULL);
     lv_obj_add_event_cb(s_kb, on_city_kb_cancel, LV_EVENT_CANCEL, NULL);
-    show_city_keyboard();
+    hide_city_keyboard();
 }
 
 static void exit_settings(void)

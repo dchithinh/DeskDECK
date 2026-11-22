@@ -65,6 +65,26 @@ void ui_anim_in(lv_obj_t *obj, bool detail)
     lv_anim_start(&a);
 }
 
+const lv_image_dsc_t *ui_weather_kind_icon(weather_kind_t kind, bool live)
+{
+    if (!live) {
+        return &ui_ico_cloud;
+    }
+    switch (kind) {
+    case WEATHER_KIND_SUN:
+        return &ui_ico_sun;
+    case WEATHER_KIND_RAIN:
+        return &ui_ico_rain;
+    case WEATHER_KIND_STORM:
+        return &ui_ico_storm;
+    case WEATHER_KIND_SNOW:
+        return &ui_ico_snow;
+    case WEATHER_KIND_CLOUD:
+    default:
+        return &ui_ico_cloud;
+    }
+}
+
 lv_obj_t *ui_icon(lv_obj_t *parent, const lv_image_dsc_t *src, int32_t size, uint32_t col)
 {
     lv_obj_t *img = lv_image_create(parent);

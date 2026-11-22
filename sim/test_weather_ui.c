@@ -5,6 +5,7 @@
 #include "ui_priv.h"
 #include "ui_sm.h"
 #include "ui_fonts.h"
+#include "ui_theme.h"
 #include "weather/weather.h"
 
 #include "lvgl.h"
@@ -12,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define TEST_HOR 480
 #define TEST_VER 480
@@ -176,6 +178,24 @@ static lv_obj_t *find_sized(lv_obj_t *obj, int32_t w, int32_t h, bool skip_image
     return NULL;
 }
 
+static int count_sized(lv_obj_t *obj, int32_t w, int32_t h)
+{
+    uint32_t i;
+    int n = 0;
+
+    if (lv_obj_is_hidden(obj)) {
+        return 0;
+    }
+    if (lv_obj_get_class(obj) != &lv_image_class &&
+            lv_obj_get_width(obj) == w && lv_obj_get_height(obj) == h) {
+        n = 1;
+    }
+    for (i = 0; i < lv_obj_get_child_count(obj); i++) {
+        n += count_sized(lv_obj_get_child(obj, i), w, h);
+    }
+    return n;
+}
+
 static lv_obj_t *find_class(lv_obj_t *obj, const lv_obj_class_t *cls)
 {
     uint32_t i;
@@ -274,6 +294,13 @@ int main(void)
     require_true(find_label(lv_screen_active(), "+32°") != NULL, "live chip shows +32°");
     chip = button_with_label(lv_screen_active(), "+32°");
     require_true(chip != NULL, "chip is tappable");
+    {
+        lv_obj_t *chip_ico = icon_beside_label(lv_screen_active(), "+32°");
+
+        require_true(chip_ico != NULL, "home chip has a weather icon");
+        require_true(lv_image_get_src(chip_ico) == &ui_ico_cloud,
+                     "live chip uses cloud for partly cloudy, not sun");
+    }
     lv_obj_send_event(chip, LV_EVENT_SHORT_CLICKED, NULL);
     pump();
 
@@ -300,6 +327,61 @@ int main(void)
         require_true(lv_obj_get_y(cloud_b) == 68, "front cloud sits 8px higher");
     }
     require_true(find_label(ui_content(), "FRI") != NULL, "seven-day row includes Friday");
+    {
+        static const char *const names[] = {
+            "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"
+        };
+        lv_obj_t *fri = icon_beside_label(ui_content(), "FRI");
+        lv_obj_t *mon = icon_beside_label(ui_content(), "MON");
+        lv_obj_t *tue = icon_beside_label(ui_content(), "TUE");
+        lv_obj_t *mon_lab = find_label(ui_content(), "MON");
+        lv_obj_t *mon_card;
+        time_t now = time(NULL);
+        struct tm *local = localtime(&now);
+        static const char *const sun0[] = {
+            "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"
+        };
+        const char *today;
+        lv_obj_t *today_lab;
+        lv_obj_t *today_card;
+        uint32_t i;
+
+        require_true(fri != NULL && mon != NULL && tue != NULL, "day cards have icons");
+        require_true(lv_image_get_src(fri) == &ui_ico_cloud,
+                     "Friday uses the cloud icon");
+        require_true(lv_image_get_src(mon) == &ui_ico_rain,
+                     "Monday rain day uses the rain icon");
+        require_true(lv_image_get_src(tue) == &ui_ico_storm,
+                     "Tuesday storm day uses the storm icon");
+        require_true(mon_lab != NULL, "Monday label exists");
+        mon_card = lv_obj_get_parent(mon_lab);
+        require_true(find_label(mon_card, "+29°") != NULL,
+                     "Monday column uses Monday's forecast high, not today's leftmost high");
+        for (i = 1; i < 7; i++) {
+            lv_area_t a;
+            lv_area_t b;
+            lv_obj_t *left = find_label(ui_content(), names[i - 1]);
+            lv_obj_t *right = find_label(ui_content(), names[i]);
+
+            require_true(left != NULL && right != NULL, names[i]);
+            lv_obj_get_coords(left, &a);
+            lv_obj_get_coords(right, &b);
+            require_true(a.x1 < b.x1, "week strip is Monday through Sunday, left to right");
+        }
+        require_true(local != NULL && local->tm_wday >= 0 && local->tm_wday < 7,
+                     "local weekday is valid");
+        today = sun0[local->tm_wday];
+        today_lab = find_label(ui_content(), today);
+        require_true(today_lab != NULL, "today's weekday is in the strip");
+        today_card = lv_obj_get_parent(today_lab);
+        require_true(lv_color_eq(lv_obj_get_style_border_color(today_card, 0), ui_col(COL_LIME)),
+                     "today's weekday is highlighted");
+        if (local->tm_wday != 1) {
+            require_true(!lv_color_eq(lv_obj_get_style_border_color(mon_card, 0),
+                                      ui_col(COL_LIME)),
+                         "Monday is not highlighted unless it is today");
+        }
+    }
     require_true(find_label(ui_content(), "Friday - Partly cloudy") != NULL,
                  "weekday uses ASCII hyphen, not middot");
     require_true(!labels_use_unsupported_glyphs(lv_screen_active()),
@@ -409,6 +491,66 @@ int main(void)
         ui_sm_post(EVENT_TICK);
         pump();
     }
+    {
+        static const char k_rain[] =
+            "{"
+            "\"current\":{"
+            "\"temperature_2m\":30.0,"
+            "\"apparent_temperature\":32.0,"
+            "\"relative_humidity_2m\":80,"
+            "\"wind_speed_10m\":10.0,"
+            "\"weather_code\":61,"
+            "\"is_day\":1"
+            "},"
+            "\"daily\":{"
+            "\"time\":[\"2026-11-20\",\"2026-11-21\",\"2026-11-22\","
+            "\"2026-11-23\",\"2026-11-24\",\"2026-11-25\",\"2026-11-26\"],"
+            "\"temperature_2m_max\":[32.0,31.0,30.0,29.0,28.0,27.0,26.0],"
+            "\"temperature_2m_min\":[24.0,23.0,22.0,21.0,20.0,19.0,18.0],"
+            "\"weather_code\":[61,61,61,80,95,0,1]"
+            "}"
+            "}";
+        static const char k_storm[] =
+            "{"
+            "\"current\":{"
+            "\"temperature_2m\":28.0,"
+            "\"apparent_temperature\":30.0,"
+            "\"relative_humidity_2m\":85,"
+            "\"wind_speed_10m\":18.0,"
+            "\"weather_code\":95,"
+            "\"is_day\":1"
+            "},"
+            "\"daily\":{"
+            "\"time\":[\"2026-11-20\",\"2026-11-21\",\"2026-11-22\","
+            "\"2026-11-23\",\"2026-11-24\",\"2026-11-25\",\"2026-11-26\"],"
+            "\"temperature_2m_max\":[32.0,31.0,30.0,29.0,28.0,27.0,26.0],"
+            "\"temperature_2m_min\":[24.0,23.0,22.0,21.0,20.0,19.0,18.0],"
+            "\"weather_code\":[95,95,61,80,95,0,1]"
+            "}"
+            "}";
+        lv_obj_t *orb;
+        lv_obj_t *bolt;
+
+        require_true(weather_apply_forecast_json(wid, k_rain), "rain snapshot applies");
+        ui_sm_post(EVENT_TICK);
+        pump();
+        orb = find_sized(ui_content(), 78, 78, true);
+        require_true(orb != NULL && lv_obj_is_hidden(orb), "day rain hides the sun");
+        require_true(count_sized(ui_content(), 8, 8) >= 3, "rain draws three teardrops");
+        bolt = find_sized(ui_content(), 22, 38, false);
+        require_true(bolt == NULL || lv_obj_is_hidden(bolt), "rain has no lightning");
+        require_true(weather_apply_forecast_json(wid, k_storm), "storm snapshot applies");
+        ui_sm_post(EVENT_TICK);
+        pump();
+        orb = find_sized(ui_content(), 78, 78, true);
+        require_true(orb != NULL && lv_obj_is_hidden(orb), "day storm hides the sun");
+        require_true(count_sized(ui_content(), 8, 8) >= 3, "storm keeps raindrops");
+        bolt = find_sized(ui_content(), 22, 38, false);
+        require_true(bolt != NULL && !lv_obj_is_hidden(bolt), "storm shows lightning");
+        require_true(weather_apply_forecast_json(wid, k_forecast), "day snapshot restored after rain");
+        ui_sm_post(EVENT_TICK);
+        pump();
+    }
 
     ui_sm_post(EVENT_OPEN_HOME);
     pump();
@@ -446,9 +588,19 @@ int main(void)
         }
         require_true(field != NULL, "city field is present");
         require_true(kb != NULL, "city keyboard exists");
+        require_true(lv_obj_is_hidden(kb), "city keyboard starts hidden until the field is focused");
         lv_obj_send_event(field, LV_EVENT_FOCUSED, NULL);
         pump();
         require_true(!lv_obj_is_hidden(kb), "city keyboard is visible for typing");
+        require_true(!is_hidden(field), "city field stays visible while the keyboard is open");
+        {
+            lv_area_t field_area;
+            lv_area_t kb_area;
+
+            lv_obj_get_coords(field, &field_area);
+            lv_obj_get_coords(kb, &kb_area);
+            require_true(field_area.y2 < kb_area.y1, "city field sits above the keyboard overlay");
+        }
 
         lv_textarea_set_text(field, "ho chi minh");
         {

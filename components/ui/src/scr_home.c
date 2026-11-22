@@ -850,7 +850,13 @@ static lv_obj_t *build_welcome_row(lv_obj_t *parent)
         lv_obj_set_flex_align(chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_column(chip, 7, 0);
 
-        s_weather_ico = ui_icon(chip, &ui_ico_sun, 20, COL_LIME);
+        s_weather_ico = ui_icon(chip,
+                                ui_weather_kind_icon(has_wx && wx.attr.weather.live
+                                                         ? weather_kind_from_code(
+                                                               wx.attr.weather.code)
+                                                         : WEATHER_KIND_CLOUD,
+                                                     has_wx && wx.attr.weather.live),
+                                20, COL_LIME);
         if (has_wx && wx.attr.weather.live) {
             snprintf(buf, sizeof(buf), "+%d°", (int)wx.attr.weather.temp_c);
         } else {

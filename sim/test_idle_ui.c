@@ -142,13 +142,15 @@ int main(void)
     require_true(lv_obj_get_style_pad_top(content, 0) == 24, "idle has 24px top inset");
     require_true(lv_obj_get_style_pad_bottom(content, 0) == 24, "idle has 24px bottom inset");
     require_true(find_label(content, "No city set") != NULL, "idle shows city placeholder");
+    require_true(find_label(content, "Open Settings to set a city") != NULL,
+                 "idle points at Settings to set a city");
     require_true(find_label(content, "--") != NULL, "idle uses weather placeholders");
     require_true(find_label(content, "Set city") == NULL, "idle has no set city");
     {
         lv_obj_t *wash = find_wash(content);
 
-        require_true(wash != NULL, "idle has a full-panel glow");
-        require_true(lv_obj_get_x(wash) <= 0, "glow covers the left of the panel");
+        require_true(wash != NULL, "idle has a full-panel glow widget");
+        require_true(lv_obj_is_hidden(wash), "idle hides glow when no city is set");
     }
     {
         lv_obj_t *orb = find_sized(content, 78, 78);
@@ -158,9 +160,9 @@ int main(void)
         require_true(orb != NULL, "idle orb exists");
         require_true(cloud_a != NULL, "idle rear cloud exists");
         require_true(cloud_b != NULL, "idle front cloud exists");
-        require_true(lv_obj_get_y(orb) == 2, "idle sun and moon sit 8px higher");
-        require_true(lv_obj_get_y(cloud_a) == 44, "idle rear cloud sits 8px higher");
-        require_true(lv_obj_get_y(cloud_b) == 68, "idle front cloud sits 8px higher");
+        require_true(lv_obj_is_hidden(orb), "idle hides the sun when no city is set");
+        require_true(lv_obj_is_hidden(cloud_a), "idle hides rear cloud when no city is set");
+        require_true(lv_obj_is_hidden(cloud_b), "idle hides front cloud when no city is set");
     }
     ui_sm_post(EVENT_OPEN_WEATHER_SETTINGS);
     pump();
@@ -176,7 +178,15 @@ int main(void)
     require_true(lv_obj_get_height(content) == 440, "weather content is 440");
     require_true(lv_obj_get_style_pad_top(content, 0) == 8, "weather top pad restored");
     require_true(lv_obj_get_style_pad_bottom(content, 0) == 18, "weather bottom pad restored");
-    require_true(find_label(content, "Set city") != NULL, "user weather can set city");
+    require_true(find_label(content, "Set city") == NULL, "user weather has no Set city button");
+    require_true(find_label(content, "Open Settings to set a city") != NULL,
+                 "user weather points at Settings to set a city");
+    {
+        lv_obj_t *orb = find_sized(content, 78, 78);
+
+        require_true(orb != NULL && lv_obj_is_hidden(orb),
+                     "user weather hides the sun when no city is set");
+    }
 
     ui_sm_post(EVENT_OPEN_HOME);
     pump();

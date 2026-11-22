@@ -338,6 +338,20 @@ function weatherKindFor(code: number): "sun" | "cloud" | "rain" | "storm" | "sno
   return weatherIconFor(code) as "sun" | "cloud" | "rain" | "storm" | "snow";
 }
 
+function weatherScreenKind(
+  live: boolean,
+  place: string,
+  code: number,
+): "sun" | "cloud" | "rain" | "storm" | "snow" | "none" {
+  if (!place) {
+    return "none";
+  }
+  if (!live) {
+    return "cloud";
+  }
+  return weatherKindFor(code);
+}
+
 const weatherKindLabel: Record<ReturnType<typeof weatherKindFor>, string> = {
   sun: "Clear",
   cloud: "Partly cloudy",
@@ -357,14 +371,18 @@ const weatherWeekdayName: Record<(typeof weatherWeek)[number]["day"], string> = 
 };
 
 const weatherWeek = [
-  { day: "SAT", high: 32, low: 24, code: 2 },
-  { day: "SUN", high: 31, low: 23, code: 3 },
   { day: "MON", high: 30, low: 22, code: 61 },
   { day: "TUE", high: 29, low: 21, code: 80 },
   { day: "WED", high: 28, low: 20, code: 95 },
   { day: "THU", high: 27, low: 19, code: 0 },
   { day: "FRI", high: 26, low: 18, code: 73 },
+  { day: "SAT", high: 32, low: 24, code: 2 },
+  { day: "SUN", high: 31, low: 23, code: 3 },
 ] as const;
+
+function mondayFirstIndex(jsWeekday: number): number {
+  return (jsWeekday + 6) % 7;
+}
 
 const weatherGeoHits = [
   { name: "Ho Chi Minh City", meta: "Vietnam" },
@@ -393,16 +411,12 @@ function WeatherForecastView({
   place,
   dayIndex,
   onDayIndex,
-  showSetCity,
-  onSetCity,
   night,
 }: {
   live: boolean;
   place: string;
   dayIndex: number;
   onDayIndex: (index: number) => void;
-  showSetCity: boolean;
-  onSetCity: () => void;
   night: boolean;
 }) {
   return (
@@ -412,9 +426,11 @@ function WeatherForecastView({
           <div>
             <h2>{place || "No city set"}</h2>
             <span>
-              {live
-                ? `${weatherWeekdayName[weatherWeek[dayIndex].day]} - ${weatherKindLabel[weatherKindFor(weatherWeek[dayIndex].code)]}`
-                : "--"}
+              {place
+                ? live
+                  ? `${weatherWeekdayName[weatherWeek[dayIndex].day]} - ${weatherKindLabel[weatherKindFor(weatherWeek[dayIndex].code)]}`
+                  : "--"
+                : "Open Settings to set a city"}
             </span>
           </div>
           <strong>{live ? `+${weatherWeek[dayIndex].high}°` : "--"}</strong>
@@ -436,7 +452,7 @@ function WeatherForecastView({
           </ul>
           <div
             className="weather-art"
-            data-kind={live ? weatherKindFor(weatherWeek[dayIndex].code) : "cloud"}
+            data-kind={weatherScreenKind(live, place, weatherWeek[dayIndex].code)}
             data-night={night ? "1" : "0"}
             aria-hidden="true"
           >
@@ -468,18 +484,28 @@ function WeatherForecastView({
             </svg>
             <i className="weather-art-cloud" />
             <i className="weather-art-cloud weather-art-cloud-2" />
+            <span className="weather-art-rain">
+              <i />
+              <i />
+              <i />
+            </span>
+            <svg
+              className="weather-art-bolt"
+              viewBox="0 0 20 34"
+              aria-hidden="true"
+            >
+              <path
+                d="M12.2 1.2 3.4 18.8h6.4L7.2 32.6 17.8 14.2H11.6L15.4 1.2Z"
+                fill="#f5d547"
+              />
+            </svg>
           </div>
         </div>
-        {showSetCity && (
-          <button className="primary-setting-button" type="button" onClick={onSetCity}>
-            Set city
-          </button>
-        )}
       </div>
       <div className="weather-days" aria-label="Seven-day forecast">
         {weatherWeek.map((row, index) => (
           <button
-            className={`weather-day${index === dayIndex ? " is-today" : ""}`}
+            className={`weather-day${index === mondayFirstIndex(new Date().getDay()) ? " is-today" : ""}`}
             key={row.day}
             type="button"
             onClick={() => onDayIndex(index)}
@@ -507,6 +533,14 @@ function screenFromHash(): string {
     return "idle-weather";
   }
   if (
+    hash === "weather-rain" ||
+    hash === "weather-storm" ||
+    hash === "weather-empty" ||
+    hash === "weather"
+  ) {
+    return "weather";
+  }
+  if (
     hash === "idle-weather" ||
     hash === "sleep-settings" ||
     hash === "idle-timeout"
@@ -514,6 +548,27 @@ function screenFromHash(): string {
     return hash;
   }
   return "home";
+}
+
+function hashWantsRain(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  return window.location.hash.replace(/^#/, "") === "weather-rain";
+}
+
+function hashWantsStorm(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  return window.location.hash.replace(/^#/, "") === "weather-storm";
+}
+
+function hashWantsEmptyCity(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  return window.location.hash.replace(/^#/, "") === "weather-empty";
 }
 
 function hashWantsNight(): boolean {
@@ -561,10 +616,18 @@ export default function App() {
   const [cameraName, setCameraName] = useState("Office camera");
   const [viewCameraName, setViewCameraName] = useState("Camera");
   const [cameraTestStatus, setCameraTestStatus] = useState("");
-  const [weatherPlace, setWeatherPlace] = useState("Ho Chi Minh City");
+  const [weatherPlace, setWeatherPlace] = useState(
+    hashWantsEmptyCity() ? "" : "Ho Chi Minh City",
+  );
   const [weatherQuery, setWeatherQuery] = useState("");
   const [weatherHits, setWeatherHits] = useState<(typeof weatherGeoHits)[number][]>([]);
-  const [weatherDayIndex, setWeatherDayIndex] = useState(hashWantsNight() ? 5 : 0);
+  const [weatherDayIndex, setWeatherDayIndex] = useState(
+    hashWantsStorm()
+      ? 2
+      : hashWantsRain()
+        ? 0
+        : mondayFirstIndex(new Date().getDay()),
+  );
   const [weatherNight, setWeatherNight] = useState(hashWantsNight);
   const [deskKeyboardOpen, setDeskKeyboardOpen] = useState(false);
   const [launcherOrder, setLauncherOrder] = useState(["focus", "weather", "music", "settings", "add"]);
@@ -623,8 +686,15 @@ export default function App() {
       const night = hashWantsNight();
       setScreen(screenFromHash());
       setWeatherNight(night);
-      if (night) {
-        setWeatherDayIndex(5);
+      if (hashWantsStorm()) {
+        setWeatherDayIndex(2);
+      } else if (hashWantsRain()) {
+        setWeatherDayIndex(0);
+      } else {
+        setWeatherDayIndex(mondayFirstIndex(new Date().getDay()));
+      }
+      if (hashWantsEmptyCity()) {
+        setWeatherPlace("");
       }
     };
     window.addEventListener("hashchange", onHash);
@@ -1013,7 +1083,10 @@ export default function App() {
                 </button>
               ) : (
                 <button className="weather" type="button" onClick={() => open("weather")}>
-                  <Icon name={weatherLive ? weatherIconFor(2) : "cloud"} size={17} />
+                  <Icon
+                    name={weatherLive ? weatherIconFor(weatherWeek[0].code) : "cloud"}
+                    size={17}
+                  />
                   <b>{weatherLive ? "32°" : "--"}</b>
                 </button>
               )}
@@ -1094,9 +1167,11 @@ export default function App() {
         {screen === "weather" && (
           <div
             className="screen detail-screen weather-screen"
-            data-kind={
-              weatherLive ? weatherKindFor(weatherWeek[weatherDayIndex].code) : "cloud"
-            }
+            data-kind={weatherScreenKind(
+              weatherLive,
+              weatherPlace,
+              weatherWeek[weatherDayIndex].code,
+            )}
             data-night={weatherNight ? "1" : "0"}
           >
             <div className="title-bar weather-chrome">
@@ -1109,6 +1184,7 @@ export default function App() {
                 onClick={() => {
                   setWeatherQuery("");
                   setWeatherHits([]);
+                  setDeskKeyboardOpen(false);
                   open("weather-settings");
                 }}
                 aria-label="Weather settings"
@@ -1121,8 +1197,6 @@ export default function App() {
               place={weatherPlace}
               dayIndex={weatherDayIndex}
               onDayIndex={setWeatherDayIndex}
-              showSetCity={!weatherPlace}
-              onSetCity={() => open("weather-settings")}
               night={weatherNight}
             />
           </div>
@@ -1131,9 +1205,11 @@ export default function App() {
         {screen === "idle-weather" && (
           <div
             className="screen detail-screen weather-screen weather-idle"
-            data-kind={
-              weatherLive ? weatherKindFor(weatherWeek[weatherDayIndex].code) : "cloud"
-            }
+            data-kind={weatherScreenKind(
+              weatherLive,
+              weatherPlace,
+              weatherWeek[weatherDayIndex].code,
+            )}
             data-night={weatherNight ? "1" : "0"}
           >
             <WeatherForecastView
@@ -1141,48 +1217,46 @@ export default function App() {
               place={weatherPlace}
               dayIndex={weatherDayIndex}
               onDayIndex={setWeatherDayIndex}
-              showSetCity={false}
-              onSetCity={() => {}}
               night={weatherNight}
             />
           </div>
         )}
 
         {screen === "weather-settings" && (
-          <div className={`screen detail-screen${deskKeyboardOpen ? " wifi-typing" : ""}`}>
+          <div className={`screen detail-screen${deskKeyboardOpen ? " city-typing" : ""}`}>
             {titleBar("City", "Weather", () => {
               setDeskKeyboardOpen(false);
               open("weather");
             })}
-            <div className="sub-settings wifi-body">
-              <div className="wifi-form">
-                <label htmlFor="weather-city">Search city</label>
-                <input
-                  id="weather-city"
-                  value={weatherQuery}
-                  placeholder="Ho Chi Minh City"
-                  onChange={(event) => {
-                    setWeatherQuery(event.target.value);
-                    setWeatherHits([]);
-                  }}
-                  onFocus={() => setDeskKeyboardOpen(true)}
-                  onPointerDown={() => setDeskKeyboardOpen(true)}
-                />
-              </div>
-              <button
-                className="primary-setting-button"
-                type="button"
-                disabled={!weatherQuery.trim()}
-                onClick={() => {
-                  setDeskKeyboardOpen(false);
-                  const q = weatherQuery.trim().toLowerCase();
-                  setWeatherHits(
-                    weatherGeoHits.filter((hit) => hit.name.toLowerCase().includes(q)),
-                  );
+            <div className="wifi-form city-search-form">
+              <label htmlFor="weather-city">Search city</label>
+              <input
+                id="weather-city"
+                value={weatherQuery}
+                placeholder="Ho Chi Minh City"
+                onChange={(event) => {
+                  setWeatherQuery(event.target.value);
+                  setWeatherHits([]);
                 }}
-              >
-                Search
-              </button>
+                onFocus={() => setDeskKeyboardOpen(true)}
+                onPointerDown={() => setDeskKeyboardOpen(true)}
+              />
+            </div>
+            <button
+              className="primary-setting-button city-search-button"
+              type="button"
+              disabled={!weatherQuery.trim()}
+              onClick={() => {
+                setDeskKeyboardOpen(false);
+                const q = weatherQuery.trim().toLowerCase();
+                setWeatherHits(
+                  weatherGeoHits.filter((hit) => hit.name.toLowerCase().includes(q)),
+                );
+              }}
+            >
+              Search
+            </button>
+            <div className="sub-settings wifi-body">
               <span className="section-label">Matches</span>
               <div className="wifi-list" aria-label="City matches">
                 {weatherHits.length === 0 ? (
