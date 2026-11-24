@@ -903,6 +903,16 @@ button.weather {
 .timer-view .timer-face small {
   font-size: 14px;
 }
+.timer-view .timer-face .long-break-countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+.timer-view .timer-face .long-break-countdown span {
+  color: inherit;
+  font-size: inherit;
+}
 .timer-view .timer-face strong {
   font-size: 48px;
   margin: 4px 0;

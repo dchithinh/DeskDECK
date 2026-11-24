@@ -284,9 +284,9 @@ int main(void)
     require_true(ui_sm_state() == STATE_FOCUS, "focus screen opens");
 
     {
-        lv_obj_t *timer_min = find_label_with_font(lv_screen_active(), "25", &ui_font_sg_54);
-        lv_obj_t *timer_status = find_label_with_font(lv_screen_active(), "Focus session", &ui_font_dm_16);
-        lv_obj_t *timer_session = find_label_with_font(lv_screen_active(), "1 OF 4 TODAY", &ui_font_dm_16);
+        lv_obj_t *timer_min = find_label_with_font(lv_screen_active(), "25", &ui_font_sg_48);
+        lv_obj_t *timer_status = find_label_with_font(lv_screen_active(), "Ready to Focus", &ui_font_dm_14);
+        lv_obj_t *timer_session = find_label_with_font(lv_screen_active(), "LONG BREAK\nIN 4", &ui_font_dm_14);
         lv_obj_t *full_min = find_label_with_font(lv_screen_active(), "25", &ui_font_sg_174);
         lv_obj_t *full_sec = find_label_with_font(lv_screen_active(), "00", &ui_font_sg_68);
         lv_obj_t *full_overlay;
@@ -294,8 +294,8 @@ int main(void)
         lv_area_t orbit_area;
         lv_area_t start_area;
 
-        require_true(timer_min != NULL, "timer uses larger digits");
-        require_true(timer_status != NULL && timer_session != NULL, "timer uses larger supporting text");
+        require_true(timer_min != NULL, "timer digits match Figma 48px size");
+        require_true(timer_status != NULL && timer_session != NULL, "timer supporting text matches Figma 14px size");
         require_true(full_min != NULL && full_sec != NULL, "full mode uses crisp native digits");
         timer_arc = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(timer_min)));
         full_overlay = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(full_min)));
@@ -304,6 +304,31 @@ int main(void)
         assert_label_inside_parent(timer_min, "timer minutes");
         assert_label_inside_parent(timer_status, "timer status");
         assert_label_inside_parent(timer_session, "timer session");
+        {
+            lv_area_t face_area;
+            lv_area_t clock_area;
+            lv_area_t status_area;
+            lv_area_t countdown_area;
+            lv_obj_t *clock = lv_obj_get_parent(timer_min);
+            lv_obj_get_coords(lv_obj_get_parent(clock), &face_area);
+            lv_obj_get_coords(clock, &clock_area);
+            lv_obj_get_coords(timer_status, &status_area);
+            lv_obj_get_coords(timer_session, &countdown_area);
+            printf("[LAYOUT] Timer vertical status=%ld..%ld clock=%ld..%ld countdown=%ld..%ld\n",
+                   (long)status_area.y1, (long)status_area.y2,
+                   (long)clock_area.y1, (long)clock_area.y2,
+                   (long)countdown_area.y1, (long)countdown_area.y2);
+            printf("[LAYOUT] Timer face center=(%ld,%ld) clock center=(%ld,%ld) clock width=%ld\n",
+                   (long)(face_area.x1 + face_area.x2),
+                   (long)(face_area.y1 + face_area.y2),
+                   (long)(clock_area.x1 + clock_area.x2),
+                   (long)(clock_area.y1 + clock_area.y2),
+                   (long)(clock_area.x2 - clock_area.x1 + 1));
+            require_true(abs((clock_area.y1 + clock_area.y2) - (face_area.y1 + face_area.y2)) <= 1,
+                         "firmware time is vertically centered in timer circle");
+            require_true(status_area.y2 < clock_area.y1 && clock_area.y2 < countdown_area.y1,
+                         "centered time does not overlap status or countdown");
+        }
         assert_label_inside_parent(full_min, "full-mode minutes");
         assert_label_inside_parent(full_sec, "full-mode seconds");
         {
@@ -348,6 +373,78 @@ int main(void)
                      "timer progress ring matches Figma stroke");
         require_true(start_area.y1 == 405 && start_area.y2 == 458 && start_area.y1 - orbit_area.y2 >= 10,
                      "Start button has space below the larger ring");
+    }
+
+    {
+        deck_id_t fid = deck_find(DECK_TYPE_FOCUS);
+        deck_obj_t focus;
+        lv_obj_t *tab;
+
+        require_true(find_label(lv_screen_active(), "Start") != NULL, "fresh work shows Start");
+        require_true(deck_get_obj(fid, &focus), "Focus timer is readable for navigation test");
+        focus.attr.focus.timer.phase = DECK_FOCUS_WORK;
+        focus.attr.focus.timer.run = true;
+        focus.attr.focus.timer.remain_s = 100;
+        require_true(deck_ingest(fid, &focus), "running timer is accepted");
+        ui_sm_post(EVENT_TICK);
+        require_true(find_label(lv_screen_active(), "Stay Focused") != NULL, "running work shows Stay Focused");
+        require_true(find_label(lv_screen_active(), "Pause") != NULL, "running work shows Pause");
+
+        tab = find_label(lv_screen_active(), "Today");
+        lv_obj_send_event(lv_obj_get_parent(tab), LV_EVENT_SHORT_CLICKED, NULL);
+        require_true(deck_get_obj(fid, &focus), "timer is readable after Today switch");
+        require_true(!focus.attr.focus.timer.run && focus.attr.focus.timer.remain_s == 100,
+                     "leaving Timer for Today pauses without losing time");
+        tab = find_label(lv_screen_active(), "Timer");
+        lv_obj_send_event(lv_obj_get_parent(tab), LV_EVENT_SHORT_CLICKED, NULL);
+        ui_sm_post(EVENT_TICK);
+        require_true(find_label(lv_screen_active(), "Paused") != NULL, "paused work shows Paused");
+        require_true(find_label(lv_screen_active(), "Resume") != NULL, "partial paused work shows Resume");
+        require_true(find_label(lv_screen_active(), "Start") == NULL, "partial paused work does not show Start");
+
+        lv_obj_send_event(lv_obj_get_parent(find_label(lv_screen_active(), "Resume")), LV_EVENT_SHORT_CLICKED, NULL);
+        require_true(deck_get_obj(fid, &focus) && focus.attr.focus.timer.run && focus.attr.focus.timer.remain_s == 100,
+                     "Resume continues the retained timer");
+        tab = find_label(lv_screen_active(), "Week");
+        lv_obj_send_event(lv_obj_get_parent(tab), LV_EVENT_SHORT_CLICKED, NULL);
+        require_true(deck_get_obj(fid, &focus) && !focus.attr.focus.timer.run && focus.attr.focus.timer.remain_s == 100,
+                     "leaving Timer for Week pauses without losing time");
+        tab = find_label(lv_screen_active(), "Timer");
+        lv_obj_send_event(lv_obj_get_parent(tab), LV_EVENT_SHORT_CLICKED, NULL);
+        ui_sm_post(EVENT_TICK);
+        lv_obj_send_event(lv_obj_get_parent(find_label(lv_screen_active(), "Resume")), LV_EVENT_SHORT_CLICKED, NULL);
+        ui_sm_post(EVENT_OPEN_FOCUS_SETTINGS);
+        pump();
+        settle_screen();
+        require_true(deck_get_obj(fid, &focus) && !focus.attr.focus.timer.run && focus.attr.focus.timer.remain_s == 100,
+                     "leaving Timer for settings pauses without losing time");
+        require_true(find_label(lv_screen_active(), "Focus Settings") != NULL, "settings title uses approved case");
+        require_true(find_label(lv_screen_active(), "Focus - Short Break - Long Break") != NULL,
+                     "settings routine uses approved case");
+        ui_sm_post(EVENT_OPEN_FOCUS);
+        pump();
+        ui_sm_post(EVENT_TICK);
+        lv_obj_send_event(lv_obj_get_parent(find_label(lv_screen_active(), "Resume")), LV_EVENT_SHORT_CLICKED, NULL);
+        ui_sm_post(EVENT_OPEN_HOME);
+        pump();
+        require_true(deck_get_obj(fid, &focus) && !focus.attr.focus.timer.run && focus.attr.focus.timer.remain_s == 100,
+                     "leaving Timer for Home keeps timer paused");
+        ui_sm_post(EVENT_OPEN_FOCUS);
+        pump();
+        require_true(deck_get_obj(fid, &focus), "timer is readable for label states");
+        focus.attr.focus.timer.run = false;
+        focus.attr.focus.timer.remain_s = 0;
+        focus.attr.focus.history.cycle_position = 2;
+        require_true(deck_ingest(fid, &focus), "completed timer and cycle are accepted");
+        ui_sm_post(EVENT_TICK);
+        require_true(find_label(lv_screen_active(), "Again") != NULL, "completed work shows Again");
+        require_true(find_label(lv_screen_active(), "LONG BREAK\nIN 2") != NULL,
+                     "long-break countdown follows cycle position");
+        require_true(deck_action(fid, DECK_ACT_RESET, NULL), "reset timer after navigation test");
+        require_true(deck_get_obj(fid, &focus), "reset timer is readable");
+        focus.attr.focus.history.cycle_position = 0;
+        require_true(deck_ingest(fid, &focus), "restore initial cycle after navigation test");
+        ui_sm_post(EVENT_TICK);
     }
 
     today_view = open_tab("Today", "FOCUSED TODAY", 3);

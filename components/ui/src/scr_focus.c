@@ -196,6 +196,9 @@ static void switch_tab(uint8_t tab)
 {
     uint8_t i;
 
+    if (s_cur_tab == TAB_TIMER && tab != TAB_TIMER) {
+        (void)deck_action(s_id_focus, DECK_ACT_PAUSE, NULL);
+    }
     s_cur_tab = tab;
     for (i = 0; i < 3; i++) {
         bool act = (i == tab);
@@ -276,7 +279,7 @@ static void build_orbit_face(lv_obj_t *orbit)
     lv_obj_set_flex_align(face, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(face, 4, 0);
 
-    s_status = ui_label(face, "Ready when you are", &ui_font_dm_16, COL_MUTED);
+    s_status = ui_label(face, "Ready to Focus", &ui_font_dm_14, COL_MUTED);
 
     clock = lv_obj_create(face);
     ui_strip(clock);
@@ -284,12 +287,15 @@ static void build_orbit_face(lv_obj_t *orbit)
     lv_obj_set_flex_flow(clock, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(clock, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(clock, 2, 0);
-    s_min = ui_label(clock, "25", &ui_font_sg_54, COL_INK);
-    ui_label(clock, ":", &ui_font_sg_54, COL_LIME);
-    s_sec = ui_label(clock, "00", &ui_font_sg_54, COL_INK);
+    lv_obj_set_style_translate_y(clock, 10, 0);
+    s_min = ui_label(clock, "25", &ui_font_sg_48, COL_INK);
+    ui_label(clock, ":", &ui_font_sg_48, COL_LIME);
+    s_sec = ui_label(clock, "00", &ui_font_sg_48, COL_INK);
 
-    s_session_sub = ui_label(face, "1 OF 4 TODAY", &ui_font_dm_16, 0x686C62);
+    s_session_sub = ui_label(face, "LONG BREAK\nIN 4", &ui_font_dm_14, 0x686C62);
+    lv_obj_set_style_text_align(s_session_sub, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_letter_space(s_session_sub, 1, 0);
+    lv_obj_set_style_translate_y(s_session_sub, 15, 0);
 }
 
 static void build_timer_orbit(lv_obj_t *wrap)
@@ -1078,15 +1084,19 @@ static void poll_focus(void)
         go = f->timer.run ? "Pause" : "Start";
         ico = f->timer.run ? &ui_ico_pause : &ui_ico_play;
     } else if (f->timer.run) {
-        st = "Stay focused";
+        st = "Stay Focused";
         go = "Pause";
         ico = &ui_ico_pause;
     } else if (f->timer.remain_s == 0) {
         st = "Nice work";
         go = "Again";
         ico = &ui_ico_play;
+    } else if (f->timer.remain_s < f->timer.len_s) {
+        st = "Paused";
+        go = "Resume";
+        ico = &ui_ico_play;
     } else {
-        st = "Focus session";
+        st = "Ready to Focus";
         go = "Start";
         ico = &ui_ico_play;
     }
@@ -1094,12 +1104,15 @@ static void poll_focus(void)
     lv_label_set_text(s_start_lab, go);
     lv_image_set_src(s_start_ico, ico);
 
-    snprintf(buf, sizeof(buf), "%u OF 4 TODAY", (unsigned)f->history.cycle_position + 1);
+    snprintf(buf, sizeof(buf), "LONG BREAK\nIN %u", 4u - (unsigned)f->history.cycle_position);
     lv_label_set_text(s_session_sub, buf);
 }
 
 static void exit_focus(void)
 {
+    if (s_cur_tab == TAB_TIMER) {
+        (void)deck_action(s_id_focus, DECK_ACT_PAUSE, NULL);
+    }
     s_stats_valid = false;
     if (s_full_overlay != NULL) {
         lv_obj_delete(s_full_overlay);
@@ -1248,7 +1261,7 @@ static void build_routine_hero(lv_obj_t *list)
     snprintf(buf, sizeof(buf), "%u / 5 / 15", s_session_length);
     s_routine_val = ui_label(col, buf, &ui_font_sg_16, COL_INK);
 
-    ui_label(col, "Focus - short break - long break", &ui_font_dm_11, COL_MUTED);
+    ui_label(col, "Focus - Short Break - Long Break", &ui_font_dm_11, COL_MUTED);
 }
 
 static lv_obj_t *make_dur_btn(lv_obj_t *row, uint16_t min)
@@ -1400,7 +1413,7 @@ static void enter_focus_settings(lv_obj_t *root)
         s_auto_break = fo.attr.focus.settings.auto_start_breaks;
     }
 
-    ui_title_bar_back(root, "POMODORO", "Focus settings", on_back_focus);
+    ui_title_bar_back(root, "POMODORO", "Focus Settings", on_back_focus);
 
     list = lv_obj_create(root);
     ui_strip(list);

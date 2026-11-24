@@ -685,6 +685,8 @@ export default function App() {
     const onHash = () => {
       const night = hashWantsNight();
       setScreen(screenFromHash());
+      setRunning(false);
+      setFocusFullMode(false);
       setWeatherNight(night);
       if (hashWantsStorm()) {
         setWeatherDayIndex(2);
@@ -1361,7 +1363,10 @@ export default function App() {
                 <button
                   className={focusTab === tab ? "active" : ""}
                   key={tab}
-                  onClick={() => setFocusTab(tab)}
+                  onClick={() => {
+                    if (focusTab === "timer" && tab !== "timer") setRunning(false);
+                    setFocusTab(tab);
+                  }}
                 >
                   {tab}
                 </button>
@@ -1381,14 +1386,23 @@ export default function App() {
                   >
                     <div className="timer-face">
                       <span>
-                        {running ? "Stay focused" : seconds === 0 ? "Nice work" : "Focus session"}
+                        {running
+                          ? "Stay Focused"
+                          : seconds === 0
+                            ? "Nice work"
+                            : seconds < sessionLength * 60
+                              ? "Paused"
+                              : "Ready to Focus"}
                       </span>
                       <strong>
                         {pad(Math.floor(seconds / 60))}
                         <em>:</em>
                         {pad(seconds % 60)}
                       </strong>
-                      <small>{(completedSessions % 4) + 1} of 4 today</small>
+                      <small className="long-break-countdown">
+                        <span>Long break</span>
+                        <span>in {4 - (completedSessions % 4)}</span>
+                      </small>
                     </div>
                   </div>
                 </div>
@@ -1401,7 +1415,15 @@ export default function App() {
                     }}
                   >
                     <Icon name={running ? "pause" : "play"} size={25} />
-                    <span>{running ? "Pause" : seconds === 0 ? "Again" : "Start"}</span>
+                    <span>
+                      {running
+                        ? "Pause"
+                        : seconds === 0
+                          ? "Again"
+                          : seconds < sessionLength * 60
+                            ? "Resume"
+                            : "Start"}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -1550,14 +1572,14 @@ export default function App() {
 
         {screen === "focus-settings" && (
           <div className="screen detail-screen">
-            {titleBar("Focus settings", "Pomodoro", () => open("focus"))}
+            {titleBar("Focus Settings", "Pomodoro", () => open("focus"))}
             <div className="sub-settings focus-settings-list">
               <div className="focus-setting-hero">
                 <Icon name="focus" size={31} />
                 <div>
                   <small>YOUR ROUTINE</small>
                   <strong>{sessionLength} / 5 / 15</strong>
-                  <span>Focus - short break - long break</span>
+                  <span>Focus - Short Break - Long Break</span>
                 </div>
               </div>
               <span className="section-label">Focus duration</span>
