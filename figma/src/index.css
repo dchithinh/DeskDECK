@@ -1735,14 +1735,25 @@ input[type="range"]::-webkit-slider-thumb {
   gap: 8px;
 }
 .wifi-setup-card {
+  --wifi-setup-close-top: 12px;
   position: relative;
   align-items: stretch;
   text-align: left;
   padding-top: 20px;
 }
+.wifi-setup-card > .confirm-icon {
+  margin-bottom: 11px;
+}
+.wifi-setup-card > b {
+  line-height: 1.25;
+}
+.wifi-setup-card > small {
+  margin-top: 6px;
+  line-height: 1.45;
+}
 .wifi-setup-close {
   position: absolute;
-  top: 12px;
+  top: var(--wifi-setup-close-top);
   right: 12px;
   width: 32px;
   height: 32px;

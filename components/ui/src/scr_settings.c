@@ -704,6 +704,7 @@ static void open_wifi_setup(const char *ssid)
     lv_obj_set_style_border_color(card, ui_col(COL_LINE), 0);
     lv_obj_set_style_radius(card, 22, 0);
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(card, 6, 0);
     lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
             LV_FLEX_ALIGN_CENTER);
     lv_obj_center(card);
@@ -717,7 +718,8 @@ static void open_wifi_setup(const char *ssid)
     lv_obj_set_style_bg_opa(close_btn, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(close_btn, 1, 0);
     lv_obj_set_style_border_color(close_btn, ui_col(COL_LINE), 0);
-    lv_obj_align(close_btn, LV_ALIGN_TOP_RIGHT, 0, 0);
+    lv_obj_add_flag(close_btn, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_align(close_btn, LV_ALIGN_TOP_RIGHT, -12, -8);
     lv_obj_center(ui_label(close_btn, "x", &ui_font_dm_14, COL_MUTED));
     lv_obj_add_event_cb(close_btn, on_wifi_setup_close, LV_EVENT_CLICKED, NULL);
 
@@ -727,6 +729,7 @@ static void open_wifi_setup(const char *ssid)
     lv_obj_set_style_radius(ico_box, 15, 0);
     lv_obj_set_style_bg_color(ico_box, ui_col(COL_ICON_BG), 0);
     lv_obj_set_style_bg_opa(ico_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_margin_bottom(ico_box, 5, 0);
     ui_icon(ico_box, &ui_ico_wifi, 22, COL_LIME);
     lv_obj_center(lv_obj_get_child(ico_box, 0));
 
@@ -739,6 +742,7 @@ static void open_wifi_setup(const char *ssid)
         ui_clickable(forget);
         lv_obj_set_width(forget, lv_pct(100));
         lv_obj_set_height(forget, 48);
+        lv_obj_set_style_margin_top(forget, 10, 0);
         lv_obj_set_style_pad_top(forget, 12, 0);
         lv_obj_set_style_border_width(forget, 1, 0);
         lv_obj_set_style_border_side(forget, LV_BORDER_SIDE_TOP, 0);

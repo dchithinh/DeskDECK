@@ -122,6 +122,10 @@ int main(void)
     lv_obj_t *home;
     lv_obj_t *scan;
     lv_obj_t *forget;
+    lv_obj_t *setup_name;
+    lv_obj_t *setup_subtitle;
+    lv_obj_t *setup_close;
+    lv_obj_t *setup_icon;
 
     (void)remove("deskdeck_sim.json");
     (void)remove("deskdeck_sim.cfg");
@@ -177,6 +181,21 @@ int main(void)
     pump();
     forget = button_with_label(lv_layer_top(), "Forget");
     require_true(forget != NULL, "long-press opens setup with Forget");
+    setup_name = find_label(lv_layer_top(), "Desk Network");
+    setup_subtitle = find_label(lv_layer_top(), "Network setup");
+    setup_close = button_with_label(lv_layer_top(), "x");
+    require_true(setup_name != NULL && setup_subtitle != NULL && setup_close != NULL,
+            "setup popup shows name, subtitle, and close button");
+    setup_icon = lv_obj_get_child(lv_obj_get_parent(setup_name), 1);
+    require_true(setup_icon != NULL, "setup popup shows Wi-Fi icon");
+    require_true(lv_obj_get_y(setup_subtitle) - lv_obj_get_y2(setup_name) >= 5,
+            "setup subtitle has Figma spacing below network name");
+    require_true(lv_obj_get_y(forget) - lv_obj_get_y2(setup_subtitle) >= 12,
+            "Forget row is separated from setup subtitle");
+    require_true(lv_obj_get_y(setup_close) < lv_obj_get_y(setup_name),
+            "setup close button stays in the top-right header");
+    require_true(lv_obj_get_y(setup_close) <= lv_obj_get_y(setup_icon) - 6,
+            "setup close button sits above the Wi-Fi icon like Figma");
     require_true(find_label(lv_layer_top(), "Cancel") == NULL,
             "setup popup has no Cancel confirm");
     lv_obj_send_event(forget, LV_EVENT_SHORT_CLICKED, NULL);
