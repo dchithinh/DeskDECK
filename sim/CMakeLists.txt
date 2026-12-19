@@ -39,6 +39,7 @@ string(REPLACE "#define LV_FONT_MONTSERRAT_48 0" "#define LV_FONT_MONTSERRAT_48 
        LV_CONF "${LV_CONF}")
 string(REPLACE "#define LV_USE_SDL 0" "#define LV_USE_SDL 1" LV_CONF "${LV_CONF}")
 string(REPLACE "#define LV_USE_TJPGD 0" "#define LV_USE_TJPGD 1" LV_CONF "${LV_CONF}")
+string(REPLACE "#define LV_USE_SNAPSHOT 0" "#define LV_USE_SNAPSHOT 1" LV_CONF "${LV_CONF}")
 string(REPLACE "#define LV_GRADIENT_MAX_STOPS 2" "#define LV_GRADIENT_MAX_STOPS 8"
        LV_CONF "${LV_CONF}")
 string(REPLACE "#define LV_USE_DRAW_SW_COMPLEX_GRADIENTS 0"
@@ -92,6 +93,26 @@ add_executable(deskdeck_sim
     ${DESKDECK_ROOT}/components/ui/src/ui_font_dm_14.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_dm_16.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_dm_18.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_home_title.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_home_button.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_home_section.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_home_brand.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_home_meta.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_dm_bold_11.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_fredoka_11.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_fredoka_13.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_fredoka_16.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_fredoka_19.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_fredoka_22.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_fredoka_24.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_fredoka_26.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_fredoka_34.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_fredoka_38.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_fredoka_40.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_fredoka_15.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_font_dm_bold_12.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_focus_art.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_weather_art.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_12.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_16.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_22.c
@@ -103,6 +124,7 @@ add_executable(deskdeck_sim
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_128.c
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_174.c
     ${DESKDECK_ROOT}/components/ui/src/ui_icons.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_home_art.c
     ${DESKDECK_ROOT}/components/ui/src/ui_chrome.c
     ${DESKDECK_ROOT}/components/ui/src/ui_sleep.c
     ${DESKDECK_ROOT}/components/ui/src/ui_widgets.c
@@ -478,3 +500,4 @@ if(MINGW)
     target_link_libraries(test_weather_ui PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_idle_ui PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
 endif()
+

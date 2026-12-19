@@ -4,6 +4,7 @@
 #include "ui/ui.h"
 #include "ui_priv.h"
 #include "ui_sm.h"
+#include "ui_weather_art.h"
 
 #include "lvgl.h"
 
@@ -52,33 +53,15 @@ static bool is_hidden(const lv_obj_t *obj)
     return false;
 }
 
-static lv_obj_t *find_wash(lv_obj_t *obj)
+static lv_obj_t *find_image(lv_obj_t *obj, const void *src)
 {
     uint32_t i;
 
-    if (lv_obj_get_width(obj) == 480 && lv_obj_get_height(obj) == 480 &&
-            lv_obj_has_flag(obj, LV_OBJ_FLAG_IGNORE_LAYOUT)) {
+    if (lv_obj_get_class(obj) == &lv_image_class && lv_image_get_src(obj) == src) {
         return obj;
     }
     for (i = 0; i < lv_obj_get_child_count(obj); i++) {
-        lv_obj_t *found = find_wash(lv_obj_get_child(obj, i));
-        if (found != NULL) {
-            return found;
-        }
-    }
-    return NULL;
-}
-
-static lv_obj_t *find_sized(lv_obj_t *obj, int32_t w, int32_t h)
-{
-    uint32_t i;
-
-    if (lv_obj_get_class(obj) != &lv_image_class &&
-            lv_obj_get_width(obj) == w && lv_obj_get_height(obj) == h) {
-        return obj;
-    }
-    for (i = 0; i < lv_obj_get_child_count(obj); i++) {
-        lv_obj_t *found = find_sized(lv_obj_get_child(obj, i), w, h);
+        lv_obj_t *found = find_image(lv_obj_get_child(obj, i), src);
 
         if (found != NULL) {
             return found;
@@ -139,30 +122,24 @@ int main(void)
     content = ui_content();
     require_true(lv_obj_get_y(content) == 0, "idle content starts at y 0");
     require_true(lv_obj_get_height(content) == 480, "idle content is full height");
-    require_true(lv_obj_get_style_pad_top(content, 0) == 24, "idle has 24px top inset");
-    require_true(lv_obj_get_style_pad_bottom(content, 0) == 24, "idle has 24px bottom inset");
     require_true(find_label(content, "No city set") != NULL, "idle shows city placeholder");
     require_true(find_label(content, "Open Settings to set a city") != NULL,
                  "idle points at Settings to set a city");
     require_true(find_label(content, "--") != NULL, "idle uses weather placeholders");
     require_true(find_label(content, "Set city") == NULL, "idle has no set city");
     {
-        lv_obj_t *wash = find_wash(content);
+        /* figma .weather-idle: no title bar, the hero moves up 41px (city name at y 35) */
+        lv_obj_t *city = find_label(content, "No city set");
+        lv_area_t a;
 
-        require_true(wash != NULL, "idle has a full-panel glow widget");
-        require_true(lv_obj_is_hidden(wash), "idle hides glow when no city is set");
-    }
-    {
-        lv_obj_t *orb = find_sized(content, 78, 78);
-        lv_obj_t *cloud_a = find_sized(content, 154, 102);
-        lv_obj_t *cloud_b = find_sized(content, 122, 90);
-
-        require_true(orb != NULL, "idle orb exists");
-        require_true(cloud_a != NULL, "idle rear cloud exists");
-        require_true(cloud_b != NULL, "idle front cloud exists");
-        require_true(lv_obj_is_hidden(orb), "idle hides the sun when no city is set");
-        require_true(lv_obj_is_hidden(cloud_a), "idle hides rear cloud when no city is set");
-        require_true(lv_obj_is_hidden(cloud_b), "idle hides front cloud when no city is set");
+        lv_obj_get_coords(city, &a);
+        require_true(a.y1 >= 33 && a.y1 <= 38, "idle city name sits at the figma y");
+        require_true(find_label(content, "Weather") == NULL, "idle has no title ribbon");
+        require_true(find_image(content, &ui_wx_ship) != NULL, "idle shows the ship on the sea");
+        require_true(lv_obj_is_hidden(find_image(content, &ui_wx_sun)),
+                     "idle hides the sun when no city is set");
+        require_true(lv_obj_is_hidden(find_image(content, &ui_wx_baro_needle)),
+                     "idle barometer has no needle without a forecast");
     }
     ui_sm_post(EVENT_OPEN_WEATHER_SETTINGS);
     pump();
@@ -174,24 +151,23 @@ int main(void)
     pump();
     content = ui_content();
     require_true(ui_sm_state() == STATE_WEATHER, "user weather still opens");
-    require_true(lv_obj_get_y(content) == 40, "weather content sits below status");
-    require_true(lv_obj_get_height(content) == 440, "weather content is 440");
-    require_true(lv_obj_get_style_pad_top(content, 0) == 8, "weather top pad restored");
-    require_true(lv_obj_get_style_pad_bottom(content, 0) == 18, "weather bottom pad restored");
+    require_true(lv_obj_get_y(content) == 0, "weather is full screen (figma: no status bar)");
+    require_true(lv_obj_get_height(content) == 480, "weather content is 480");
     require_true(find_label(content, "Set city") == NULL, "user weather has no Set city button");
     require_true(find_label(content, "Open Settings to set a city") != NULL,
                  "user weather points at Settings to set a city");
-    {
-        lv_obj_t *orb = find_sized(content, 78, 78);
-
-        require_true(orb != NULL && lv_obj_is_hidden(orb),
-                     "user weather hides the sun when no city is set");
-    }
+    require_true(find_label(content, "Weather") != NULL, "user weather has the title ribbon");
+    require_true(lv_obj_is_hidden(find_image(content, &ui_wx_sun)),
+                 "user weather hides the sun when no city is set");
 
     ui_sm_post(EVENT_OPEN_HOME);
     pump();
     ui_sm_post(EVENT_OPEN_SETTINGS);
     pump();
+    content = ui_content();
+    require_true(lv_obj_get_y(content) == 40, "dark screens sit below the status bar again");
+    require_true(lv_obj_get_style_pad_top(content, 0) == 8, "top pad restored after weather");
+    require_true(lv_obj_get_style_pad_left(content, 0) == 22, "side pad restored after weather");
     ui_sm_post(EVENT_OPEN_SLEEP);
     pump();
     require_true(find_label(ui_content(), "Idle timeout") != NULL, "sleep screen has idle row");
