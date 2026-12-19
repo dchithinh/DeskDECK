@@ -16,6 +16,12 @@ type IconName =
   | "focus"
   | "home"
   | "info"
+  | "chip"
+  | "globe"
+  | "hourglass"
+  | "lantern"
+  | "scroll"
+  | "wrench"
   | "lock"
   | "minus"
   | "moon"
@@ -139,6 +145,49 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
         <circle cx="12" cy="8" r=".8" fill="currentColor" stroke="none" />
       </>
     ),
+    hourglass: (
+      <>
+        <path d="M7 4h10M7 20h10" />
+        <path d="M8 4c0 3.6 4 4.4 4 8 0-3.6 4-4.4 4-8" />
+        <path d="M8 20c0-3.6 4-4.4 4-8 0 3.6 4 4.4 4 8" />
+      </>
+    ),
+    chip: (
+      <>
+        <rect x="7" y="7" width="10" height="10" rx="1.5" />
+        <rect x="10.5" y="10.5" width="3" height="3" />
+        <path d="M10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3" />
+      </>
+    ),
+    globe: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18" />
+        <path d="M12 3c3.4 2.4 3.4 15.6 0 18M12 3c-3.4 2.4-3.4 15.6 0 18" />
+      </>
+    ),
+    lantern: (
+      <>
+        <path d="M10.5 4a1.5 1.5 0 0 1 3 0" />
+        <path d="M8 7.5h8" />
+        <path d="M8.8 7.5h6.4l-.7 9.5H9.5Z" />
+        <path d="M9.3 17h5.4" />
+        <path d="M12 10.2c1 .8 1 2.2 0 3-.9-.8-.9-2.2 0-3Z" fill="currentColor" stroke="none" />
+      </>
+    ),
+    scroll: (
+      <>
+        <rect x="6" y="4" width="12" height="3.6" rx="1.8" />
+        <rect x="6" y="16.4" width="12" height="3.6" rx="1.8" />
+        <path d="M7.6 7.6v8.8M16.4 7.6v8.8" />
+        <path d="M9.6 11h4.8M9.6 13.4h3.8" />
+      </>
+    ),
+    wrench: (
+      <>
+        <path d="M14.6 6.1a3.6 3.6 0 0 0-4.8 4.3l-4.9 4.9a1.6 1.6 0 0 0 2.3 2.3l4.9-4.9a3.6 3.6 0 0 0 4.3-4.8l-2.1 2.1-1.9-.2-.2-1.9Z" />
+      </>
+    ),
     lock: (
       <>
         <rect x="6" y="11" width="12" height="10" rx="2" />
@@ -146,7 +195,13 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       </>
     ),
     minus: <path d="M5 12h14" />,
-    moon: <path d="M20 15.5A8 8 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z" />,
+    moon: (
+      /* crescent + sparkle = Night watch */
+      <>
+        <path d="M18.5 14.6A7.2 7.2 0 1 1 9.4 5.4 5.8 5.8 0 0 0 18.5 14.6Z" />
+        <path d="M17 4l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z" fill="currentColor" stroke="none" />
+      </>
+    ),
     music: (
       <>
         <path d="M9 18V6l10-2v12" />
@@ -214,9 +269,14 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       </>
     ),
     wifi: (
+      /* A messenger snail with signal waves (original art, not the One Piece Den Den Mushi). */
       <>
-        <path d="M5 9.5a11 11 0 0 1 14 0M8 13a6 6 0 0 1 8 0" />
-        <circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none" />
+        <path d="M3.5 17.5h10" />
+        <path d="M4 17.5c-1.2 0-1.6-1.3-.4-1.8" />
+        <path d="M13.5 17.5c0-2.3 1.2-3.3 3-3.3" />
+        <path d="M16.5 14.2v-2.4M18.2 14.6v-2" />
+        <path d="M9.5 16.8a4.3 4.3 0 1 0-4.3-4.3 2.8 2.8 0 0 0 2.8 2.8 1.5 1.5 0 0 0 1.5-1.5" />
+        <path d="M19.5 9.5a3 3 0 0 1 2.2 2M20.2 7.3a5 5 0 0 1 3 3.2" />
       </>
     ),
   };
@@ -2167,7 +2227,7 @@ export default function App() {
               <div className="setting-range">
                 <div className="setting-heading">
                   <span className="setting-symbol">
-                    <Icon name="sun" />
+                    <Icon name="lantern" />
                   </span>
                   <span>
                     <b>Brightness</b>
@@ -2207,7 +2267,7 @@ export default function App() {
               </button>
               <button className="setting-row" onClick={() => open("panel-info")}>
                 <span className="setting-symbol">
-                  <Icon name="info" />
+                  <Icon name="scroll" />
                 </span>
                 <span>
                   <b>Panel info</b>
@@ -2414,7 +2474,7 @@ export default function App() {
         {screen === "sleep-settings" && (
           <div className="screen detail-screen">
             {titleBar("Sleep display", "Night watch", () => open("settings"))}
-            <div className="sub-settings">
+            <div className="sub-settings sleep-body">
               <div className="sleep-hero">
                 <span>
                   <Icon name="moon" size={32} />
@@ -2467,7 +2527,7 @@ export default function App() {
             {titleBar("Screen timeout", "Night watch", () => open("sleep-settings"))}
             <div className="timeout-select">
               <div className="timeout-intro">
-                <Icon name="clock" size={25} />
+                <Icon name="hourglass" size={25} />
                 <p>Select how long DeskDeck waits before turning off the display.</p>
               </div>
               <div className="timeout-list">
@@ -2497,7 +2557,7 @@ export default function App() {
             {titleBar("Idle timeout", "Night watch", () => open("sleep-settings"))}
             <div className="timeout-select">
               <div className="timeout-intro">
-                <Icon name="clock" size={25} />
+                <Icon name="hourglass" size={25} />
                 <p>Select how long DeskDeck waits with no touch before showing weather.</p>
               </div>
               <div className="timeout-list">
@@ -2528,21 +2588,21 @@ export default function App() {
             <div className="sub-settings panel-info-body">
               <div className="panel-identity">
                 <span>
-                  <Icon name="info" size={33} />
+                  <Icon name="wrench" size={33} />
                 </span>
                 <div>
                   <small>DESK PANEL</small>
                   <h2>DeskDeck</h2>
-                  <p>ESP32-S3 - 480 × 480</p>
+                  <p>ESP32-S3 - 480x480</p>
                 </div>
               </div>
               <div className="info-list">
                 {[
-                  ["Software", "DeskDeck OS 1.0.0"],
-                  ["Processor", "ESP32-S3 - Dual-core"],
-                  ["Memory", "8 MB PSRAM"],
-                  ["Display", "4.0 inch - 480 × 480"],
-                  ["Network", wifiConnected ? wifiNetwork : "Not connected"],
+                  ["Firmware", "v1.0.0"],
+                  ["Wi-Fi", wifiConnected ? `${wifiNetwork} (-52 dBm)` : "Not connected"],
+                  ["IP address", wifiConnected ? "192.168.1.47" : "--"],
+                  ["Uptime", "3d 7h 20m"],
+                  ["Free memory", "4.3 MB free"],
                 ].map(([label, value]) => (
                   <div className="info-row" key={label}>
                     <span>{label}</span>

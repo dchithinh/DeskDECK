@@ -53,5 +53,5 @@ idf_component_register(
         "src/scr_weather.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "src"
-    REQUIRES board hw deck camera weather lvgl
+    REQUIRES board hw deck camera weather lvgl esp_timer esp_netif esp_system
 )

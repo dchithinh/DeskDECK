@@ -165,9 +165,9 @@ int main(void)
     ui_sm_post(EVENT_OPEN_SETTINGS);
     pump();
     content = ui_content();
-    require_true(lv_obj_get_y(content) == 40, "dark screens sit below the status bar again");
-    require_true(lv_obj_get_style_pad_top(content, 0) == 8, "top pad restored after weather");
-    require_true(lv_obj_get_style_pad_left(content, 0) == 22, "side pad restored after weather");
+    require_true(lv_obj_get_y(content) == 0, "voyage settings is full screen (no status bar)");
+    require_true(lv_obj_get_style_pad_left(content, 0) == 22, "settings keeps the side pad");
+    require_true(find_label(content, "Settings") != NULL, "settings ribbon reads Settings");
     ui_sm_post(EVENT_OPEN_SLEEP);
     pump();
     require_true(find_label(ui_content(), "Idle timeout") != NULL, "sleep screen has idle row");

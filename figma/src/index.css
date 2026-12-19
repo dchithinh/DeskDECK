@@ -3965,3 +3965,33 @@ input[type="range"]::-webkit-slider-thumb {
 .panel .city-screen.city-typing .city-sky > i { display: none; }
 /* LOOKOUT tag: same ink text on every Lookout screen (beats the generic rust title-bar eyebrow) */
 .panel:not(.screen-home) .title-bar .wx-title > span { color: #142536; font-size: 10px; letter-spacing: .2em; }
+
+/* Settings (Engine room): values use the voyage face, not the old Space Grotesk, and every
+   sub-screen fits 480x480 without clipping its last row. */
+.panel:not(.screen-home) :is(.wifi-current strong, .sleep-hero strong, .panel-identity h2, .info-row strong) {
+  font-family: "Fredoka", sans-serif; font-weight: 600; color: var(--sea-deep);
+}
+.panel:not(.screen-home) .panel-identity { min-height: 78px; }
+.panel:not(.screen-home) .panel-info-body .info-row { min-height: 36px; }
+.panel:not(.screen-home) .sleep-hero { min-height: 64px; }
+.panel:not(.screen-home) .sleep-note { padding: 6px 10px; }
+.panel:not(.screen-home) .sleep-note svg { color: var(--brass); }
+.panel:not(.screen-home) .sleep-note p { color: var(--muted); font-weight: 700; }
+.panel:not(.screen-home) .sleep-body { flex: 1; min-height: 0; max-height: none; gap: 7px; }
+.panel:not(.screen-home) .sleep-body .sleep-note { background: none; border: 0; box-shadow: none; padding: 2px 0 0; }
+.panel:not(.screen-home) .wifi-setup-card > b { font-family: "Fredoka", sans-serif; font-weight: 600; color: var(--sea-deep); }
+
+/* Timeout lists (Screen timeout / Idle timeout): each row is now its own plank card, so the
+   list wrapper must not clip them - drop the old card frame + overflow and space them by gap. */
+.panel:not(.screen-home) .timeout-list {
+  overflow: visible; border: 0; background: none; border-radius: 0;
+  display: flex; flex-direction: column; gap: 9px; padding: 2px 3px 6px;
+}
+
+/* Panel info: one clean parchment sheet - readable label/value rows with hairline rules. */
+.panel:not(.screen-home) .info-list { overflow: hidden; padding: 3px 2px; }
+.panel:not(.screen-home) .panel-info-body .info-list { overflow: hidden; }
+.panel:not(.screen-home) .info-row { min-height: 47px; padding: 0 18px; border-bottom: 1px solid rgba(155,113,70,.18); }
+.panel:not(.screen-home) .info-row:last-child { border-bottom: 0; }
+.panel:not(.screen-home) .info-row span { color: #a67c3f; font: 700 10px "DM Sans", sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.panel:not(.screen-home) .info-row strong { font: 600 15px "Fredoka", sans-serif; color: var(--sea-deep); }
