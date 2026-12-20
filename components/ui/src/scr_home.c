@@ -163,7 +163,7 @@ static int8_t find_hover_cell(lv_point_t pt)
     for (j = 0; j < s_item_count; j++) {
         lv_area_t a;
 
-        if (s_items[j].event == EVENT_OPEN_ADD || s_cell_btns[j] == NULL) {
+        if (s_cell_btns[j] == NULL) {
             continue;
         }
         lv_obj_get_coords(s_cell_btns[j], &a);
@@ -236,7 +236,7 @@ static void handle_tile_drag_event(lv_event_t *e, uint8_t idx)
     lv_indev_get_point(indev, &pt);
 
     if (code == LV_EVENT_PRESSED) {
-        if (idx < s_item_count && s_items[idx].event != EVENT_OPEN_ADD) {
+        if (idx < s_item_count) {
             s_drag_from = (int8_t)idx;
             s_drag_target = (int8_t)idx;
             s_press_pt = pt;
@@ -493,8 +493,18 @@ static void on_tile_click(lv_event_t *e)
         poll_home();
         return;
     }
+    if (item->type == DECK_TYPE_CAMERA) {
+        deck_id_t cam = deck_find(DECK_TYPE_CAMERA);
+        if (cam != DECK_ID_NONE) {
+            scr_camera_select(cam);
+            ui_sm_post(EVENT_OPEN_CAMERA);
+        } else {
+            scr_camera_begin_add();
+            ui_sm_post(EVENT_OPEN_CAMERA_SETUP);
+        }
+        return;
+    }
     if (item->event != EVENT_NONE) {
-        if (item->type == DECK_TYPE_CAMERA) scr_camera_select(item->id);
         ui_sm_post(item->event);
     }
 }
@@ -558,7 +568,7 @@ static lv_obj_t *build_tile_icon(lv_obj_t *cell, const launcher_item_t *d,
     else if (d->event == EVENT_OPEN_WEATHER) portrait = &ui_home_nami;
     else if (d->event == EVENT_OPEN_MUSIC) portrait = &ui_home_brook;
     else if (d->event == EVENT_OPEN_SETTINGS) portrait = &ui_home_franky;
-    else if (d->event == EVENT_OPEN_ADD) portrait = &ui_home_luffy;
+    else if (d->event == EVENT_OPEN_CAMERA) portrait = &ui_home_zoro;
     else if (strcmp(d->label, "Radio") == 0) portrait = &ui_home_snail;
 
     ui_strip(icon);
@@ -757,20 +767,21 @@ static void sync_launcher_items(void)
             it->ico = &ui_ico_settings;
             it->event = EVENT_OPEN_SETTINGS;
         }
-        /* Pinned items from database */
-        for (p_idx = 0; p_idx < p_count && s_item_count < MAX_LAUNCHER_ITEMS - 1; p_idx++) {
-            if (deck_get_obj(pinned_ids[p_idx], &pinned_one) &&
-                    pinned_one.type != DECK_TYPE_WEATHER) {
-                map_pinned_to_item(&pinned_one, &s_items[s_item_count++]);
-            }
-        }
-        /* Add shortcut at the end */
         {
             launcher_item_t *it = &s_items[s_item_count++];
             memset(it, 0, sizeof(*it));
-            snprintf(it->label, sizeof(it->label), "Add");
-            it->ico = &ui_ico_plus;
-            it->event = EVENT_OPEN_ADD;
+            snprintf(it->label, sizeof(it->label), "Camera");
+            it->ico = &ui_ico_camera;
+            it->event = EVENT_OPEN_CAMERA;
+            it->type = DECK_TYPE_CAMERA;
+        }
+        /* Pinned items from database */
+        for (p_idx = 0; p_idx < p_count && s_item_count < MAX_LAUNCHER_ITEMS - 1; p_idx++) {
+            if (deck_get_obj(pinned_ids[p_idx], &pinned_one) &&
+                    pinned_one.type != DECK_TYPE_WEATHER &&
+                    pinned_one.type != DECK_TYPE_CAMERA) {
+                map_pinned_to_item(&pinned_one, &s_items[s_item_count++]);
+            }
         }
         s_items_init = true;
         return;
@@ -785,7 +796,8 @@ static void sync_launcher_items(void)
         if (!deck_get_obj(pid, &pinned_one)) {
             continue;
         }
-        if (pinned_one.type == DECK_TYPE_WEATHER) {
+        if (pinned_one.type == DECK_TYPE_WEATHER ||
+                pinned_one.type == DECK_TYPE_CAMERA) {
             continue;
         }
         for (i = 0; i < s_item_count; i++) {

@@ -125,6 +125,7 @@ add_executable(deskdeck_sim
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_174.c
     ${DESKDECK_ROOT}/components/ui/src/ui_icons.c
     ${DESKDECK_ROOT}/components/ui/src/ui_home_art.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_camera_stub.c
     ${DESKDECK_ROOT}/components/ui/src/ui_chrome.c
     ${DESKDECK_ROOT}/components/ui/src/ui_sleep.c
     ${DESKDECK_ROOT}/components/ui/src/ui_widgets.c
@@ -135,7 +136,6 @@ add_executable(deskdeck_sim
     ${DESKDECK_ROOT}/components/ui/src/scr_room.c
     ${DESKDECK_ROOT}/components/ui/src/scr_music.c
     ${DESKDECK_ROOT}/components/ui/src/scr_settings.c
-    ${DESKDECK_ROOT}/components/ui/src/scr_add.c
     ${DESKDECK_ROOT}/components/ui/src/scr_camera.c
     ${DESKDECK_ROOT}/components/ui/src/scr_weather.c
     ${DESKDECK_ROOT}/components/camera/src/camera_client.c

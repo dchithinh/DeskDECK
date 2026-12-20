@@ -28,21 +28,21 @@ static void test_cover_crop_landscape(void)
 {
     camera_crop_t crop = {0};
 
-    /* 640x480 source into 432x300 output: output is wider than the source
-       aspect (1.44 vs 1.333), so the height is kept and the sides are cropped. */
+    /* 640x480 source into 320x240 output: identical 4:3 aspect, so the whole
+       frame is kept with no cropping. */
     require_true(camera_cover_crop(640, 480, &crop), "640x480 crop succeeds");
     require_true(crop.width == 640, "landscape crop keeps the full width");
-    require_true(crop.height == 444, "landscape crop trims height to 444");
+    require_true(crop.height == 480, "landscape crop keeps the full height");
     require_true(crop.x == 0, "landscape crop starts at x=0");
-    require_true(crop.y == 18, "landscape crop is vertically centred at y=18");
+    require_true(crop.y == 0, "landscape crop starts at y=0");
 
     /* A tall source keeps its width and trims the height to the output aspect:
-       480 * 300 / 432 = 333, centred at (640 - 333) / 2 = 153. */
+       480 * 240 / 320 = 360, centred at (640 - 360) / 2 = 140. */
     require_true(camera_cover_crop(480, 640, &crop), "480x640 crop succeeds");
     require_true(crop.width == 480, "portrait crop keeps the full width");
-    require_true(crop.height == 333, "portrait crop trims height to 333");
+    require_true(crop.height == 360, "portrait crop trims height to 360");
     require_true(crop.x == 0, "portrait crop starts at x=0");
-    require_true(crop.y == 153, "portrait crop is vertically centred at y=153");
+    require_true(crop.y == 140, "portrait crop is vertically centred at y=140");
 
     require_true(!camera_cover_crop(0, 480, &crop), "zero width is rejected");
     require_true(!camera_cover_crop(640, 0, &crop), "zero height is rejected");
@@ -82,7 +82,7 @@ static void test_blit_converts_and_scales(void)
 
     require_true(camera_blit_rect(&blit, 0, 0, 3, 2), "full-source blit succeeds");
 
-    /* Output is 432x300 from a 4x3 crop: the top-left pixel maps to source 0,0. */
+    /* Output is 320x240 from a 4x3 crop: the top-left pixel maps to source 0,0. */
     memcpy(&pixel, out, sizeof(pixel));
     require_true(pixel == 0x001F, "top-left source pixel stays blue");
 

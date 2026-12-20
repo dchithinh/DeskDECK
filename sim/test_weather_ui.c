@@ -237,13 +237,6 @@ int main(void)
     }
     require_true(find_label(ui_content(), "Weather") != NULL, "weather is a default home tile");
 
-    ui_sm_post(EVENT_OPEN_ADD);
-    pump();
-    require_true(find_label(ui_content(), "View current conditions") == NULL,
-                 "weather is not in the add list");
-    ui_sm_post(EVENT_OPEN_HOME);
-    pump();
-
     wid = deck_create(DECK_TYPE_WEATHER, "Weather");
     require_true(wid != DECK_ID_NONE, "weather object exists");
     require_true(deck_weather_set_place(wid, "Ho Chi Minh City", 10.823f, 106.6297f),

@@ -210,7 +210,9 @@ if ship.size != (390, 270):
     ship = ship.resize((390, 270), Image.Resampling.LANCZOS)
 
 sheet = Image.open(PUBLIC / "crew-medallions.png").convert("RGBA")
-names = ("robin", "nami", "brook", "franky", "snail", "luffy")
+names = ("robin", "nami", "brook", "franky", "snail", "luffy", "zoro")
+sheet_cell = {"nami": (1, 0), "brook": (2, 0), "franky": (0, 1),
+              "snail": (1, 1), "luffy": (2, 1), "zoro": (0, 0)}
 medallion_mask = Image.new("L", (200, 200))
 ImageDraw.Draw(medallion_mask).ellipse((0, 0, 199, 199), fill=255)
 medallion_mask = medallion_mask.resize((50, 50), Image.Resampling.LANCZOS)
@@ -224,7 +226,7 @@ for index, name in enumerate(names):
     if name == "robin":
         cameo = Image.open(PUBLIC / "crew-robin-medallion.png").convert("RGBA")
     else:
-        col, row = index % 3, index // 3
+        col, row = sheet_cell[name]
         cameo = sheet.crop((col * 512, row * 512, (col + 1) * 512, (row + 1) * 512))
     medallion = cameo.resize((50, 50), Image.Resampling.LANCZOS)
     if name == "robin":

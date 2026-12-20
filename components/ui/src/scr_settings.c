@@ -865,7 +865,7 @@ static void make_wifi_sheet(lv_obj_t *col)
     lv_obj_set_flex_flow(s_wifi_sheet, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(s_wifi_sheet, 9, 0);
 
-    lab = ui_label(s_wifi_sheet, "Password", &ui_font_dm_11, COL_V_MUTED);
+    lab = ui_label(s_wifi_sheet, "Password", &ui_font_dm_11, COL_V_RUST);
     lv_obj_set_style_text_font(lab, &ui_font_dm_11, 0);
 
     s_wifi_pass_ta = lv_textarea_create(s_wifi_sheet);

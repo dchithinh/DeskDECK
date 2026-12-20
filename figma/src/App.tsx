@@ -303,7 +303,7 @@ type CrewRole = "zoro" | "robin" | "nami" | "brook" | "franky" | "usopp" | "luff
 function crewFor(id: string): CrewRole {
   if (id === "music") return "brook";
   if (id === "settings" || /^(light|fan|ac|scenes)-/.test(id)) return "franky";
-  if (id.startsWith("camera-")) return "usopp";
+  if (id === "camera" || id.startsWith("camera-")) return "zoro";
   if (id.startsWith("radio-")) return "den-den";
   return "luffy";
 }
@@ -653,7 +653,7 @@ const wifiNetworks = [
   { name: "Cafe Open", signal: "Fair", open: true },
 ];
 const supportedButtons = [
-  { id: "camera", label: "Camera", description: "View a Pi camera stream", icon: "camera" },
+  { id: "camera", label: "Camera", description: "View a camera stream", icon: "camera" },
   { id: "light", label: "Light", description: "Toggle your desk light", icon: "bulb" },
   { id: "fan", label: "Fan", description: "Control room air flow", icon: "fan" },
   { id: "ac", label: "AC", description: "Set room temperature", icon: "thermometer" },
@@ -945,6 +945,7 @@ export default function App() {
   const [sessionLength, setSessionLength] = useState(25);
   const [focusTab, setFocusTab] = useState<"timer" | "today" | "week">("timer");
   const [completedSessions, setCompletedSessions] = useState(5);
+  const [cameraHelp, setCameraHelp] = useState(false);
   const [trackedMinutes, setTrackedMinutes] = useState(125);
   const [dailyGoal, setDailyGoal] = useState(150);
   const [autoBreak, setAutoBreak] = useState(true);
@@ -976,6 +977,7 @@ export default function App() {
   const [selectedButtonType, setSelectedButtonType] = useState<SupportedButtonId>("light");
   const [cameraName, setCameraName] = useState("Office camera");
   const [viewCameraName, setViewCameraName] = useState("Camera");
+  const [cameraConfigured, setCameraConfigured] = useState(false);
   const [cameraTestStatus, setCameraTestStatus] = useState("");
   const [weatherPlace, setWeatherPlace] = useState(
     hashWantsEmptyCity() ? "" : "Ho Chi Minh City",
@@ -991,7 +993,7 @@ export default function App() {
   );
   const [weatherNight, setWeatherNight] = useState(hashWantsNight);
   const [deskKeyboardOpen, setDeskKeyboardOpen] = useState(false);
-  const [launcherOrder, setLauncherOrder] = useState(["focus", "weather", "music", "settings", "add"]);
+  const [launcherOrder, setLauncherOrder] = useState(["focus", "weather", "music", "settings", "camera"]);
   const [editMode, setEditMode] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [draggingAppId, setDraggingAppId] = useState<string | null>(null);
@@ -1384,12 +1386,19 @@ export default function App() {
     },
     ...optionalLauncherItems,
     {
-      id: "add",
-      label: "Add",
-      icon: "plus" as IconName,
+      id: "camera",
+      label: "Camera",
+      icon: "camera" as IconName,
       className: "gray",
       removable: false,
-      onClick: () => open("add"),
+      onClick: () => {
+        if (cameraConfigured) {
+          setViewCameraName(cameraName.trim() || "Camera");
+          open("camera-view");
+        } else {
+          open("camera-setup");
+        }
+      },
     },
   ];
   const orderedLauncherItems = [...launcherItems].filter(({ id }) => id !== "weather" && id !== "focus").sort(
@@ -1665,12 +1674,13 @@ export default function App() {
         {screen === "camera-setup" && (
           <div className="screen detail-screen camera-setup-screen">
             {titleBar("Add camera", "Spyglass setup")}
+            <button className="camera-help-btn" aria-label="How to connect" onClick={() => setCameraHelp(true)}>?</button>
             <div className="sub-settings camera-setup-fields">
               <div className="wifi-form"><label>Camera name</label><input value={cameraName} onChange={(event) => setCameraName(event.target.value)} onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
-              <div className="wifi-form"><label>Pi IP or hostname</label><input defaultValue="10.10.30.104" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
+              <div className="wifi-form"><label>IP or hostname</label><input defaultValue="10.10.30.104" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
               <div className="wifi-form"><label>Port</label><input defaultValue="8081" inputMode="numeric" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
               <div className="wifi-form"><label>MJPEG path</label><input defaultValue="/" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
-              <div className="wifi-form"><label>Username (optional)</label><input placeholder="MotionEye username" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
+              <div className="wifi-form"><label>Username (optional)</label><input placeholder="Username" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
               <div className="wifi-form"><label>Password (optional)</label><input placeholder="••••••••" type="password" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
             </div>
             <div className="camera-setup-footer">
@@ -1679,14 +1689,31 @@ export default function App() {
                 <button className="secondary-setting-button" onClick={() => setCameraTestStatus("Connection test is available on the DeskDECK device")}>Test connection</button>
                 <button className="primary-setting-button" onClick={() => {
                   if (!cameraName.trim()) return;
-                  const instanceId = nextAddedButtonId.current++;
-                  setAddedButtons((buttons) => [...buttons, { instanceId, type: "camera", active: false, label: cameraName.trim() }]);
-                  setLauncherOrder((order) => [...order.filter((id) => id !== "add"), `camera-${instanceId}`, "add"]);
+                  setCameraConfigured(true);
+                  setViewCameraName(cameraName.trim());
                   goHome();
                 }}>Save camera</button>
               </div>
             </div>
             {deskKeyboardOpen && <DeskKeyboard onClose={() => setDeskKeyboardOpen(false)} />}
+            {cameraHelp && (
+              <div className="camera-help-modal" onClick={() => setCameraHelp(false)}>
+                <div className="camera-help-card" onClick={(event) => event.stopPropagation()}>
+                  <h3>How to connect</h3>
+                  <div className="camera-help-body">
+                    <p>Enter a camera that streams MJPEG over HTTP (multipart/x-mixed-replace). RTSP and H.264 are not supported.</p>
+                    <ul>
+                      <li><b>IP or hostname</b> — camera IP, e.g. 192.168.1.18</li>
+                      <li><b>Port</b> — stream port, e.g. 8090</li>
+                      <li><b>MJPEG path</b> — stream path, e.g. /stream.mjpeg or /?action=stream</li>
+                      <li><b>Username / Password</b> — only if the camera needs a login</li>
+                    </ul>
+                    <p className="camera-help-tip">Tip: a smaller, lower-fps stream is smoother, e.g. ?w=320&amp;fps=10</p>
+                  </div>
+                  <button className="primary-setting-button" onClick={() => setCameraHelp(false)}>Got it</button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1699,7 +1726,14 @@ export default function App() {
                 <div className="camera-scene-desk" />
                 <div className="camera-scene-plant" />
               </div>
-              <small className="camera-live-badge"><i /> LIVE · 640×480 · COVER</small>
+              <small className="camera-live-badge"><i /> LIVE · 320×240</small>
+            </div>
+            <div className="camera-ptz" aria-label="Pan and tilt controls">
+              <button className="camera-ptz-btn up" aria-label="Pan up"><i /></button>
+              <button className="camera-ptz-btn left" aria-label="Pan left"><i /></button>
+              <span className="camera-ptz-hub" aria-hidden="true" />
+              <button className="camera-ptz-btn right" aria-label="Pan right"><i /></button>
+              <button className="camera-ptz-btn down" aria-label="Pan down"><i /></button>
             </div>
           </div>
         )}
@@ -2617,72 +2651,6 @@ export default function App() {
           </div>
         )}
 
-        {screen === "add" && (
-          <div className="screen detail-screen">
-            {titleBar("Add button", "Shipyard")}
-            <div className="supported-button-list">
-              {supportedButtons.map(({ id, label, description, icon }) => {
-                const isSelected = selectedButtonType === id;
-                return (
-                  <button
-                    className={isSelected ? "selected" : ""}
-                    key={id}
-                    onClick={() => setSelectedButtonType(id)}
-                  >
-                    <span>
-                      <Icon name={icon} />
-                    </span>
-                    <div>
-                      <b>{label}</b>
-                      <small>{description}</small>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="add-confirm">
-              <span>
-                <Icon
-                  name={supportedButtons.find(({ id }) => id === selectedButtonType)!.icon}
-                  size={24}
-                />
-              </span>
-              <div>
-                <small>Selected device</small>
-                <b>{supportedButtons.find(({ id }) => id === selectedButtonType)!.label}</b>
-              </div>
-              <button
-                onClick={() => {
-                  if (selectedButtonType === "camera") {
-                    setCameraName("Office camera");
-                    setCameraTestStatus("");
-                    open("camera-setup");
-                    return;
-                  }
-                  const instanceId = nextAddedButtonId.current++;
-                  const launcherId = `${selectedButtonType}-${instanceId}`;
-                  setAddedButtons((buttons) => [
-                    ...buttons,
-                    {
-                      instanceId,
-                      type: selectedButtonType,
-                      active: false,
-                    },
-                  ]);
-                  setLauncherOrder((order) => [
-                    ...order.filter((id) => id !== "add"),
-                    launcherId,
-                    "add",
-                  ]);
-                  goHome();
-                }}
-              >
-                <Icon name="check" size={18} />
-                OK
-              </button>
-            </div>
-          </div>
-        )}
         {pendingDeleteId !== null && (
           <div className="confirm-scrim" role="dialog" aria-modal="true" aria-label="Remove camera?">
             <div className="confirm-card">

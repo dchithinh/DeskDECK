@@ -16,5 +16,6 @@ extern const lv_image_dsc_t ui_home_brook;
 extern const lv_image_dsc_t ui_home_franky;
 extern const lv_image_dsc_t ui_home_snail;
 extern const lv_image_dsc_t ui_home_luffy;
+extern const lv_image_dsc_t ui_home_zoro;
 
 #endif

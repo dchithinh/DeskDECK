@@ -105,23 +105,23 @@ void ui_style_textarea(lv_obj_t *ta)
     if (ta == NULL) {
         return;
     }
+    /* Voyage field (figma): light parchment fill, rope outline, sea-deep text, coral caret. */
     lv_obj_set_height(ta, 43);
-    lv_obj_set_style_bg_color(ta, ui_col(COL_CARD), 0);
+    lv_obj_set_style_bg_color(ta, ui_col(0xFFFDF4), 0);
     lv_obj_set_style_bg_opa(ta, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(ta, 1, 0);
-    lv_obj_set_style_border_color(ta, ui_col(COL_LINE), 0);
+    lv_obj_set_style_border_width(ta, 2, 0);
+    lv_obj_set_style_border_color(ta, ui_col(COL_V_ROPE), 0);
     lv_obj_set_style_border_opa(ta, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(ta, 14, 0);
+    lv_obj_set_style_radius(ta, 10, 0);
     lv_obj_set_style_pad_hor(ta, 14, 0);
     lv_obj_set_style_text_font(ta, &ui_font_dm_14, 0);
-    lv_obj_set_style_text_color(ta, ui_col(COL_INK), 0);
-    lv_obj_set_style_text_color(ta, ui_col(COL_MUTED), LV_PART_TEXTAREA_PLACEHOLDER);
-    /* The default theme draws a dark caret that disappears on the dark card. Only the
-       focused box draws it, so keep the caret style scoped to LV_STATE_FOCUSED. */
+    lv_obj_set_style_text_color(ta, ui_col(COL_V_DEEP), 0);
+    lv_obj_set_style_text_color(ta, ui_col(COL_V_MUTED), LV_PART_TEXTAREA_PLACEHOLDER);
+    /* Caret only on the focused box; coral to match the figma focus caret. */
     lv_obj_set_style_border_width(ta, 0, LV_PART_CURSOR);
     lv_obj_set_style_border_width(ta, 2, LV_PART_CURSOR | LV_STATE_FOCUSED);
     lv_obj_set_style_border_side(ta, LV_BORDER_SIDE_LEFT, LV_PART_CURSOR | LV_STATE_FOCUSED);
-    lv_obj_set_style_border_color(ta, ui_col(COL_INK), LV_PART_CURSOR | LV_STATE_FOCUSED);
+    lv_obj_set_style_border_color(ta, ui_col(COL_V_CORAL), LV_PART_CURSOR | LV_STATE_FOCUSED);
     lv_obj_set_style_border_opa(ta, LV_OPA_COVER, LV_PART_CURSOR | LV_STATE_FOCUSED);
     lv_obj_set_style_pad_left(ta, 0, LV_PART_CURSOR | LV_STATE_FOCUSED);
     lv_obj_set_style_bg_opa(ta, LV_OPA_TRANSP, LV_PART_CURSOR | LV_STATE_FOCUSED);
