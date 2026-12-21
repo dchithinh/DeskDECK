@@ -4,6 +4,7 @@
 #include "hal/hal.h"
 #include "scr_camera.h"
 #include "ui_priv.h"
+#include "ui_home_art.h"
 #include "ui_theme.h"
 #include "weather/weather.h"
 
@@ -162,7 +163,7 @@ static int8_t find_hover_cell(lv_point_t pt)
     for (j = 0; j < s_item_count; j++) {
         lv_area_t a;
 
-        if (s_items[j].event == EVENT_OPEN_ADD || s_cell_btns[j] == NULL) {
+        if (s_cell_btns[j] == NULL) {
             continue;
         }
         lv_obj_get_coords(s_cell_btns[j], &a);
@@ -189,7 +190,7 @@ static void check_edge_scroll(lv_point_t pt)
     }
 
     scroll_x = lv_obj_get_scroll_x(s_carousel);
-    cur_page = (scroll_x + 240) / 480;
+    cur_page = (scroll_x + 218) / 436;
 
     now = lv_tick_get();
     if (lv_tick_elaps(s_last_page_scroll) < 1000) {
@@ -198,10 +199,10 @@ static void check_edge_scroll(lv_point_t pt)
 
     /* Only switch pages when the pointer is at the very screen edge */
     if (pt.x >= 472 && cur_page < total_pages - 1) {
-        lv_obj_scroll_to_x(s_carousel, (cur_page + 1) * 480, LV_ANIM_ON);
+        lv_obj_scroll_to_x(s_carousel, (cur_page + 1) * 436, LV_ANIM_ON);
         s_last_page_scroll = now;
     } else if (pt.x <= 8 && cur_page > 0) {
-        lv_obj_scroll_to_x(s_carousel, (cur_page - 1) * 480, LV_ANIM_ON);
+        lv_obj_scroll_to_x(s_carousel, (cur_page - 1) * 436, LV_ANIM_ON);
         s_last_page_scroll = now;
     }
 }
@@ -235,7 +236,7 @@ static void handle_tile_drag_event(lv_event_t *e, uint8_t idx)
     lv_indev_get_point(indev, &pt);
 
     if (code == LV_EVENT_PRESSED) {
-        if (idx < s_item_count && s_items[idx].event != EVENT_OPEN_ADD) {
+        if (idx < s_item_count) {
             s_drag_from = (int8_t)idx;
             s_drag_target = (int8_t)idx;
             s_press_pt = pt;
@@ -492,8 +493,18 @@ static void on_tile_click(lv_event_t *e)
         poll_home();
         return;
     }
+    if (item->type == DECK_TYPE_CAMERA) {
+        deck_id_t cam = deck_find(DECK_TYPE_CAMERA);
+        if (cam != DECK_ID_NONE) {
+            scr_camera_select(cam);
+            ui_sm_post(EVENT_OPEN_CAMERA);
+        } else {
+            scr_camera_begin_add();
+            ui_sm_post(EVENT_OPEN_CAMERA_SETUP);
+        }
+        return;
+    }
     if (item->event != EVENT_NONE) {
-        if (item->type == DECK_TYPE_CAMERA) scr_camera_select(item->id);
         ui_sm_post(item->event);
     }
 }
@@ -545,23 +556,50 @@ static void build_status_dot(lv_obj_t *icon, bool on)
     lv_obj_align(dot, LV_ALIGN_TOP_RIGHT, -8, 8);
 }
 
-static lv_obj_t *build_tile_icon(lv_obj_t *cell, const launcher_item_t *d, bool odd)
+static lv_obj_t *build_tile_icon(lv_obj_t *cell, const launcher_item_t *d,
+                                 bool odd, uint16_t width)
 {
     lv_obj_t *icon = lv_button_create(cell);
     lv_obj_t *sym;
-    uint32_t ink = d->lime ? COL_LIME : COL_INK;
+    lv_obj_t *label;
+    const lv_image_dsc_t *portrait = NULL;
+
+    if (d->event == EVENT_OPEN_FOCUS) portrait = &ui_home_robin;
+    else if (d->event == EVENT_OPEN_WEATHER) portrait = &ui_home_nami;
+    else if (d->event == EVENT_OPEN_MUSIC) portrait = &ui_home_brook;
+    else if (d->event == EVENT_OPEN_SETTINGS) portrait = &ui_home_franky;
+    else if (d->event == EVENT_OPEN_CAMERA) portrait = &ui_home_zoro;
+    else if (strcmp(d->label, "Radio") == 0) portrait = &ui_home_snail;
 
     ui_strip(icon);
     ui_clickable(icon);
-    lv_obj_set_size(icon, 108, 108);
-    lv_obj_set_style_radius(icon, 30, 0);
-    lv_obj_set_style_bg_color(icon, d->lime ? lv_color_hex(0x2B2F21) : ui_col(COL_ICON_BG), 0);
-    lv_obj_set_style_bg_opa(icon, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(icon, 1, 0);
-    lv_obj_set_style_border_color(icon, d->lime ? lv_color_hex(0x5F6C39) : ui_col(0x3A3D36), 0);
+    lv_obj_set_size(icon, lv_pct(100), 63);
+    ui_style_crew_button(icon);
+    lv_obj_set_flex_flow(icon, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(icon, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_hor(icon, 5, 0);
+    lv_obj_set_style_pad_column(icon, 5, 0);
 
-    sym = ui_icon(icon, d->ico, 50, ink);
-    lv_obj_center(sym);
+    if (portrait != NULL) {
+        sym = lv_image_create(icon);
+        lv_image_set_src(sym, portrait);
+        lv_obj_set_size(sym, 50, 50);
+    } else {
+        lv_obj_t *medal = lv_obj_create(icon);
+        ui_strip(medal);
+        lv_obj_set_size(medal, 50, 50);
+        lv_obj_set_style_radius(medal, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(medal, ui_col(0x153F59), 0);
+        lv_obj_set_style_bg_opa(medal, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(medal, 2, 0);
+        lv_obj_set_style_border_color(medal, ui_col(0xC99642), 0);
+        sym = ui_icon(medal, d->ico, 23, 0xF8E9C4);
+        lv_obj_center(sym);
+    }
+
+    label = ui_label(icon, d->label, &ui_font_home_button, 0x183F52);
+    lv_obj_set_width(label, lv_pct(100));
+    lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
 
     if (s_edit_mode) {
         apply_wiggle(icon, odd);
@@ -569,22 +607,30 @@ static lv_obj_t *build_tile_icon(lv_obj_t *cell, const launcher_item_t *d, bool 
     return icon;
 }
 
-static lv_obj_t *make_launcher_cell(lv_obj_t *page, const launcher_item_t *d, uint8_t idx)
+static lv_obj_t *make_launcher_cell(lv_obj_t *page, const launcher_item_t *d,
+                                    uint8_t idx, uint16_t width, int x, int y)
 {
-    lv_obj_t *cell = lv_obj_create(page);
+    lv_obj_t *base = lv_image_create(page);
+    lv_obj_t *cell;
     lv_obj_t *icon;
+
+    lv_obj_set_floating(base, true);
+    lv_obj_set_clickable(base, false);
+    lv_obj_set_pos(base, x - 12, y - 12);
+    lv_image_set_src(base, width == 211 ? &ui_home_button_large
+                           : width == 210 ? &ui_home_button_medium
+                                          : &ui_home_button_small);
+
+    cell = lv_obj_create(page);
 
     ui_strip(cell);
     lv_obj_set_clickable(cell, false);
-    lv_obj_set_width(cell, lv_pct(33));
-    lv_obj_set_height(cell, 148);
+    lv_obj_set_width(cell, width);
+    lv_obj_set_height(cell, 63);
     lv_obj_set_style_min_width(cell, 0, 0);
     lv_obj_set_overflow_visible(cell, true);
-    lv_obj_set_flex_flow(cell, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(cell, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(cell, 10, 0);
 
-    icon = build_tile_icon(cell, d, (idx % 2) != 0);
+    icon = build_tile_icon(cell, d, (idx % 2) != 0, width);
 
     lv_obj_add_event_cb(icon, on_tile_click, LV_EVENT_SHORT_CLICKED, (void *)d);
     lv_obj_add_event_cb(icon, on_tile_long_press, LV_EVENT_LONG_PRESSED, (void *)(uintptr_t)idx);
@@ -603,8 +649,6 @@ static lv_obj_t *make_launcher_cell(lv_obj_t *page, const launcher_item_t *d, ui
         s_cell_badges[idx] = NULL;
     }
 
-    ui_label(cell, d->label, &ui_font_dm_18, 0xE9EBE5);
-
     if (idx < MAX_LAUNCHER_ITEMS) {
         s_cell_btns[idx] = icon;
     }
@@ -617,17 +661,19 @@ static lv_obj_t *make_page(lv_obj_t *carousel, const launcher_item_t *items, uin
     uint8_t i;
 
     ui_strip(page);
-    lv_obj_set_width(page, lv_pct(100));
-    lv_obj_set_height(page, lv_pct(100));
-    lv_obj_set_style_pad_ver(page, 4, 0);
+    lv_obj_set_width(page, 428);
+    lv_obj_set_height(page, 152);
     lv_obj_set_flex_flow(page, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(page, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_set_style_pad_column(page, 0, 0);
-    lv_obj_set_style_pad_row(page, 8, 0);
+    lv_obj_set_style_pad_column(page, 7, 0);
+    lv_obj_set_style_pad_row(page, 5, 0);
     lv_obj_set_overflow_visible(page, true);
 
     for (i = 0; i < count; i++) {
-        make_launcher_cell(page, &items[i], page_offset + i);
+        uint16_t width = count == 5 && i >= 3 ? (i == 3 ? 210 : 211) : 138;
+        int x = i < 3 ? i * 145 : (count == 5 ? (i - 3) * 217 : (i - 3) * 145);
+        int y = i < 3 ? 0 : 68;
+        make_launcher_cell(page, &items[i], page_offset + i, width, x, y);
     }
     return page;
 }
@@ -721,20 +767,21 @@ static void sync_launcher_items(void)
             it->ico = &ui_ico_settings;
             it->event = EVENT_OPEN_SETTINGS;
         }
-        /* Pinned items from database */
-        for (p_idx = 0; p_idx < p_count && s_item_count < MAX_LAUNCHER_ITEMS - 1; p_idx++) {
-            if (deck_get_obj(pinned_ids[p_idx], &pinned_one) &&
-                    pinned_one.type != DECK_TYPE_WEATHER) {
-                map_pinned_to_item(&pinned_one, &s_items[s_item_count++]);
-            }
-        }
-        /* Add shortcut at the end */
         {
             launcher_item_t *it = &s_items[s_item_count++];
             memset(it, 0, sizeof(*it));
-            snprintf(it->label, sizeof(it->label), "Add");
-            it->ico = &ui_ico_plus;
-            it->event = EVENT_OPEN_ADD;
+            snprintf(it->label, sizeof(it->label), "Camera");
+            it->ico = &ui_ico_camera;
+            it->event = EVENT_OPEN_CAMERA;
+            it->type = DECK_TYPE_CAMERA;
+        }
+        /* Pinned items from database */
+        for (p_idx = 0; p_idx < p_count && s_item_count < MAX_LAUNCHER_ITEMS - 1; p_idx++) {
+            if (deck_get_obj(pinned_ids[p_idx], &pinned_one) &&
+                    pinned_one.type != DECK_TYPE_WEATHER &&
+                    pinned_one.type != DECK_TYPE_CAMERA) {
+                map_pinned_to_item(&pinned_one, &s_items[s_item_count++]);
+            }
         }
         s_items_init = true;
         return;
@@ -749,7 +796,8 @@ static void sync_launcher_items(void)
         if (!deck_get_obj(pid, &pinned_one)) {
             continue;
         }
-        if (pinned_one.type == DECK_TYPE_WEATHER) {
+        if (pinned_one.type == DECK_TYPE_WEATHER ||
+                pinned_one.type == DECK_TYPE_CAMERA) {
             continue;
         }
         for (i = 0; i < s_item_count; i++) {
@@ -870,6 +918,100 @@ static lv_obj_t *build_welcome_row(lv_obj_t *parent)
  * Home Layout Rebuilding
  * -------------------------------------------------------------------------- */
 
+static lv_obj_t *home_decor(lv_obj_t *parent, int x, int y, int w, int h,
+                            uint32_t color, lv_opa_t opa, int radius)
+{
+    lv_obj_t *obj = lv_obj_create(parent);
+    ui_strip(obj);
+    lv_obj_set_floating(obj, true);
+    lv_obj_set_clickable(obj, false);
+    lv_obj_set_pos(obj, x, y);
+    lv_obj_set_size(obj, w, h);
+    lv_obj_set_style_bg_color(obj, ui_col(color), 0);
+    lv_obj_set_style_bg_opa(obj, opa, 0);
+    lv_obj_set_style_radius(obj, radius, 0);
+    return obj;
+}
+
+static void build_voyage_scene(lv_obj_t *root)
+{
+    lv_obj_t *mark;
+    lv_obj_t *hero;
+    lv_obj_t *sea;
+    lv_obj_t *ship;
+    lv_obj_t *label;
+    int i;
+
+    /* Light chart grid under the hero and controls. */
+    for (i = 40; i < 480; i += 40) {
+        home_decor(root, i, 0, 1, 480, 0xBCAB87, (lv_opa_t)23, 0);
+        home_decor(root, 0, i, 480, 1, 0xBCAB87, (lv_opa_t)23, 0);
+    }
+
+    mark = lv_image_create(root);
+    lv_obj_set_floating(mark, true);
+    lv_image_set_src(mark, &ui_home_logo);
+    lv_obj_set_pos(mark, 16, 10);
+    lv_obj_set_size(mark, 52, 52);
+    lv_obj_set_clickable(mark, false);
+
+    label = ui_label(root, "DESKDECK", &ui_font_home_brand, 0xA8543E);
+    lv_obj_set_floating(label, true);
+    lv_obj_set_pos(label, 70, 19);
+    lv_obj_set_style_text_letter_space(label, 1, 0);
+    label = ui_label(root, "Set sail!", &ui_font_home_title, 0x17475B);
+    lv_obj_set_floating(label, true);
+    lv_obj_set_pos(label, 70, 33);
+
+    if (s_edit_mode) {
+        lv_obj_t *base = lv_image_create(root);
+        lv_obj_t *done = lv_button_create(root);
+        lv_obj_set_floating(base, true);
+        lv_obj_set_pos(base, 372, 6);
+        lv_image_set_src(base, &ui_home_button_done);
+        lv_obj_set_clickable(base, false);
+        ui_strip(done);
+        ui_clickable(done);
+        lv_obj_set_floating(done, true);
+        lv_obj_set_pos(done, 384, 18);
+        lv_obj_set_size(done, 70, 34);
+        ui_style_crew_button(done);
+        lv_obj_center(ui_label(done, "Done", &ui_font_home_button, 0x17475B));
+        lv_obj_add_event_cb(done, on_done_click, LV_EVENT_SHORT_CLICKED, NULL);
+    } else {
+        label = ui_label(root, "GRAND LINE / 01", &ui_font_home_meta, 0xA8543E);
+        lv_obj_set_floating(label, true);
+        lv_obj_align(label, LV_ALIGN_TOP_RIGHT, -20, 18);
+        lv_obj_set_style_text_letter_space(label, 1, 0);
+    }
+
+    home_decor(root, 22, 91, 436, 207, 0xB99865, LV_OPA_COVER, 20);
+    hero = home_decor(root, 22, 86, 436, 205, 0x103D5C, LV_OPA_COVER, 20);
+    lv_obj_set_style_border_width(hero, 2, 0);
+    lv_obj_set_style_border_color(hero, ui_col(0xE8CB8E), 0);
+    lv_obj_set_style_shadow_width(hero, 14, 0);
+    lv_obj_set_style_shadow_ofs_y(hero, 10, 0);
+    lv_obj_set_style_shadow_color(hero, ui_col(0x0E323D), 0);
+    lv_obj_set_style_shadow_opa(hero, (lv_opa_t)72, 0);
+    sea = lv_image_create(hero);
+    lv_image_set_src(sea, &ui_home_sea);
+    lv_obj_set_pos(sea, 2, 2);
+    lv_obj_set_size(sea, 432, 201);
+    lv_obj_set_clickable(sea, false);
+
+    ship = lv_image_create(root);
+    lv_obj_set_floating(ship, true);
+    lv_image_set_src(ship, &ui_home_ship);
+    lv_obj_set_pos(ship, 56, 33);
+    lv_obj_set_size(ship, 390, 270);
+    lv_obj_set_clickable(ship, false);
+
+    label = ui_label(root, "CREW DECK", &ui_font_home_section, 0x8F6040);
+    lv_obj_set_floating(label, true);
+    lv_obj_set_pos(label, 31, 307);
+    lv_obj_set_style_text_letter_space(label, 1, 0);
+}
+
 static void rebuild_launcher(void)
 {
     int32_t scroll_x = 0;
@@ -888,17 +1030,17 @@ static void rebuild_launcher(void)
     }
     lv_obj_clean(s_root);
 
-    build_welcome_row(s_root);
+    build_voyage_scene(s_root);
 
     s_carousel = lv_obj_create(s_root);
     ui_strip(s_carousel);
+    lv_obj_set_floating(s_carousel, true);
+    lv_obj_set_pos(s_carousel, 26, 326);
     lv_obj_set_clickable(s_carousel, true);
     lv_obj_set_scrollable(s_carousel, true);
     lv_obj_set_scroll_one(s_carousel, true);
     lv_obj_set_overflow_visible(s_carousel, true);
-    lv_obj_set_width(s_carousel, lv_pct(100));
-    lv_obj_set_flex_grow(s_carousel, 1);
-    lv_obj_set_style_min_height(s_carousel, 304, 0);
+    lv_obj_set_size(s_carousel, 428, 152);
     lv_obj_set_flex_flow(s_carousel, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(s_carousel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_scroll_dir(s_carousel, LV_DIR_HOR);
@@ -923,6 +1065,12 @@ static void rebuild_launcher(void)
 static void enter_home(lv_obj_t *root)
 {
     s_root = root;
+    ui_chrome_set_idle(true);
+    lv_obj_set_style_pad_all(root, 0, 0);
+    /* match the screen to the parchment root so the fade-in has no dark flash */
+    lv_obj_set_style_bg_color(lv_screen_active(), ui_col(0xF5ECD7), 0);
+    lv_obj_set_style_bg_color(root, ui_col(0xF5ECD7), 0);
+    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     s_id_settings = deck_create(DECK_TYPE_SETTINGS, "Settings");
     s_id_weather = deck_create(DECK_TYPE_WEATHER, "Weather");
 
@@ -984,6 +1132,11 @@ static void exit_home(void)
     s_is_dragging = false;
     s_drag_from = -1;
     s_drag_target = -1;
+    if (s_root != NULL) {
+        lv_obj_set_style_bg_opa(s_root, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_pad_hor(s_root, 22, 0);
+    }
+    ui_chrome_set_idle(false);
     s_root = NULL;
     s_greet = NULL;
     s_weather = NULL;

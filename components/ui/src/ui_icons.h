@@ -34,6 +34,10 @@ extern const lv_image_dsc_t ui_ico_storm;
 extern const lv_image_dsc_t ui_ico_sun;
 extern const lv_image_dsc_t ui_ico_thermometer;
 extern const lv_image_dsc_t ui_ico_wifi;
+extern const lv_image_dsc_t ui_ico_lantern;
+extern const lv_image_dsc_t ui_ico_scroll;
+extern const lv_image_dsc_t ui_ico_wrench;
+extern const lv_image_dsc_t ui_ico_hourglass;
 extern const lv_image_dsc_t ui_ico_wind;
 
 #ifdef __cplusplus

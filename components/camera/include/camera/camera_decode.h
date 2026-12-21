@@ -6,8 +6,8 @@
 #include <stdint.h>
 
 /* Fixed preview geometry. The panel is RGB565, so a frame is 2 bytes per pixel. */
-#define CAMERA_DECODE_OUT_WIDTH  432u
-#define CAMERA_DECODE_OUT_HEIGHT 300u
+#define CAMERA_DECODE_OUT_WIDTH  320u
+#define CAMERA_DECODE_OUT_HEIGHT 240u
 #define CAMERA_DECODE_OUT_BYTES \
     (CAMERA_DECODE_OUT_WIDTH * CAMERA_DECODE_OUT_HEIGHT * 2u)
 

@@ -153,18 +153,19 @@ int main(void)
             "Test sits to the left of Save");
     require_true(test_area.y1 == save_area.y1,
             "Test and Save share one row");
-    require_true(lv_color_eq(lv_obj_get_style_bg_color(save, 0), ui_col(COL_LIME)),
-            "Save camera uses the lime primary fill");
-    require_true(!lv_color_eq(lv_obj_get_style_bg_color(test, 0), ui_col(COL_LIME)),
-            "Test connection is not the lime primary fill");
+    require_true(lv_color_eq(lv_obj_get_style_bg_grad_color(save, 0), ui_col(COL_V_CORAL)),
+            "Save camera uses the coral primary fill");
+    require_true(lv_color_eq(lv_obj_get_style_bg_color(test, 0), ui_col(COL_V_PARCH)),
+            "Test connection uses the parch secondary fill");
     require_true(lv_obj_get_style_border_width(test, 0) >= 1,
             "Test connection uses the outline treatment");
 
     require_true(find_label(ui_content(), "Add camera") != NULL, "setup title is present");
     lv_obj_get_coords(lv_obj_get_parent(test), &row_area);
     {
-        lv_obj_t *err = lv_obj_get_child(ui_content(),
-                lv_obj_get_index(lv_obj_get_parent(test)) - 1);
+        lv_obj_t *actions = lv_obj_get_parent(test);
+        lv_obj_t *err = lv_obj_get_child(lv_obj_get_parent(actions),
+                lv_obj_get_index(actions) - 1);
         require_true(err != NULL, "test feedback sits above the action row");
         lv_obj_get_coords(err, &feedback_area);
         require_true(feedback_area.y2 <= row_area.y1,
@@ -180,22 +181,22 @@ int main(void)
     require_true(kb != NULL, "camera keyboard exists");
     require_true(lv_obj_get_height(field) == 43,
             "camera field height matches Figma");
-    require_true(lv_obj_get_style_radius(field, 0) == 14,
-            "camera field uses the Figma 14px radius");
-    require_true(lv_color_eq(lv_obj_get_style_bg_color(field, 0), ui_col(COL_CARD)),
-            "camera field uses the DeskDECK card fill");
+    require_true(lv_obj_get_style_radius(field, 0) == 10,
+            "camera field uses the voyage 10px radius");
+    require_true(lv_color_eq(lv_obj_get_style_bg_color(field, 0), ui_col(0xFFFDF4)),
+            "camera field uses the voyage parchment fill");
     require_true(lv_obj_get_style_border_width(field, 0) >= 1,
             "camera field uses the Figma outline");
-    require_true(lv_color_eq(lv_obj_get_style_border_color(field, 0), ui_col(COL_LINE)),
-            "camera field starts with the idle outline");
+    require_true(lv_color_eq(lv_obj_get_style_border_color(field, 0), ui_col(COL_V_ROPE)),
+            "camera field uses the voyage rope outline");
     require_true(lv_obj_get_style_border_width(field, LV_PART_CURSOR) == 0,
             "unfocused camera field draws no caret");
     lv_obj_add_state(field, LV_STATE_FOCUSED);
     require_true(lv_obj_get_style_border_width(field, LV_PART_CURSOR) >= 2,
             "focused camera field draws a thick caret");
     require_true(lv_color_eq(lv_obj_get_style_border_color(field, LV_PART_CURSOR),
-                    ui_col(COL_INK)),
-            "camera field caret contrasts with the field fill");
+                    ui_col(COL_V_CORAL)),
+            "camera field caret uses the voyage coral");
     lv_obj_remove_state(field, LV_STATE_FOCUSED);
     {
         lv_obj_t *group = lv_obj_get_parent(field);
@@ -217,16 +218,17 @@ int main(void)
         lv_area_t content_area;
 
         lv_obj_get_coords(ui_content(), &content_area);
-        require_true(save_area.y2 + 24 >= content_area.y2,
-                "Test/Save sit near the bottom of the setup screen");
+        require_true(save_area.y1 >= content_area.y1 +
+                (content_area.y2 - content_area.y1) * 2 / 3,
+                "Test/Save sit in the lower third of the setup screen");
     }
     require_true(lv_obj_is_hidden(kb), "keyboard starts hidden");
     lv_obj_send_event(field, LV_EVENT_FOCUSED, NULL);
     pump();
     lv_obj_update_layout(lv_layer_top());
     require_true(!lv_obj_is_hidden(kb), "field focus shows the keyboard");
-    require_true(lv_color_eq(lv_obj_get_style_border_color(field, 0), ui_col(COL_LIME)),
-            "focused camera field uses the Figma lime outline");
+    require_true(lv_color_eq(lv_obj_get_style_border_color(field, 0), ui_col(COL_V_NAVY)),
+            "focused camera field uses the voyage navy outline");
     {
         lv_area_t kb_area;
 
@@ -235,15 +237,15 @@ int main(void)
                 "keyboard is drawn on the visible screen");
         require_true(lv_obj_get_height(kb) == 200,
                 "keyboard height matches the Wi-Fi password keyboard");
-        require_true(lv_color_eq(lv_obj_get_style_bg_color(kb, 0), ui_col(COL_BG)),
-                "keyboard uses the DeskDECK background");
+        require_true(lv_color_eq(lv_obj_get_style_border_color(kb, 0), ui_col(COL_V_BRASS)),
+                "keyboard uses the voyage brass frame");
         require_true(lv_color_eq(lv_obj_get_style_bg_color(kb, LV_PART_ITEMS),
-                        ui_col(COL_CARD)),
-                "keys use the DeskDECK card fill");
+                        ui_col(COL_V_PARCH)),
+                "keys use the voyage parchment fill");
         require_true(lv_color_eq(lv_obj_get_style_text_color(kb,
                         LV_PART_ITEMS | LV_STATE_CHECKED),
-                        ui_col(COL_LIME)),
-                "special keys use the DeskDECK lime ink");
+                        ui_col(COL_V_BRASS_HI)),
+                "special keys use the voyage brass ink");
     }
     require_true(!lv_obj_is_hidden(lv_obj_get_parent(test)),
             "Test/Save stay visible while the Wi-Fi keyboard is open");
@@ -254,10 +256,6 @@ int main(void)
     {
         deck_camera_config_t cfg = {0};
         deck_id_t id;
-        lv_obj_t *cell;
-        lv_obj_t *badge;
-        lv_obj_t *remove;
-        lv_area_t badge_area;
 
         snprintf(cfg.host, sizeof(cfg.host), "%s", "10.10.30.104");
         cfg.port = 8081;
@@ -270,120 +268,11 @@ int main(void)
         pump();
         settle_layout();
         require_true(ui_sm_state() == STATE_HOME, "home opens");
-        cell = find_label(ui_content(), "Office camera") != NULL ?
-               lv_obj_get_parent(find_label(ui_content(), "Office camera")) : NULL;
-        require_true(cell != NULL, "camera launcher tile exists");
-        lv_obj_send_event(lv_obj_get_child(cell, 0), LV_EVENT_LONG_PRESSED, NULL);
-        pump();
-        settle_layout();
-
-        cell = lv_obj_get_parent(find_label(ui_content(), "Office camera"));
-        require_true(cell != NULL, "camera tile exists in edit mode");
-        badge = lv_obj_get_child(cell, 1);
-        require_true(badge != NULL, "camera tile shows a remove badge");
-        lv_obj_get_coords(badge, &badge_area);
-        require_true(badge_area.x2 - badge_area.x1 == 27,
-                "remove badge is the edit-mode badge");
-        lv_obj_send_event(badge, LV_EVENT_SHORT_CLICKED, NULL);
-        pump();
-        settle_layout();
-
-        remove = object_with_label(lv_layer_top(), "Remove");
-        require_true(remove != NULL, "remove confirmation offers a Remove action");
-        {
-            lv_obj_t *title = find_label(lv_layer_top(), "Remove camera?");
-            lv_obj_t *cancel = object_with_label(lv_layer_top(), "Cancel");
-            lv_obj_t *card;
-            lv_obj_t *scrim;
-
-            require_true(title != NULL, "remove confirmation shows the camera title");
-            require_true(cancel != NULL, "remove confirmation offers Cancel");
-            card = lv_obj_get_parent(title);
-            require_true(card != NULL, "remove confirmation has a themed card");
-            require_true(lv_color_eq(lv_obj_get_style_bg_color(card, 0), ui_col(COL_CARD)),
-                    "remove card uses the DeskDECK card fill");
-            require_true(lv_obj_get_style_radius(card, 0) == 22,
-                    "remove card uses the DeskDECK card radius");
-            require_true(lv_color_eq(lv_obj_get_style_bg_color(remove, 0), ui_col(COL_LIME)),
-                    "Remove uses the lime primary fill");
-            require_true(!lv_color_eq(lv_obj_get_style_bg_color(cancel, 0), ui_col(COL_LIME)),
-                    "Cancel is not the lime primary fill");
-            require_true(lv_obj_get_style_border_width(cancel, 0) >= 1,
-                    "Cancel uses the outline treatment");
-            require_true(lv_color_eq(lv_obj_get_style_border_color(cancel, 0), ui_col(COL_LINE)),
-                    "Cancel outline uses the DeskDECK line color");
-            scrim = lv_obj_get_parent(card);
-            require_true(scrim != NULL && scrim != lv_layer_top(),
-                    "remove card sits on a scrim");
-            require_true(lv_obj_get_style_bg_opa(scrim, 0) < LV_OPA_COVER,
-                    "remove scrim dims Home instead of hiding it");
-            {
-                lv_area_t card_area;
-                lv_area_t cancel_area;
-                lv_area_t remove_area;
-
-                lv_obj_get_coords(card, &card_area);
-                lv_obj_get_coords(cancel, &cancel_area);
-                lv_obj_get_coords(remove, &remove_area);
-                {
-                    lv_area_t actions_area;
-
-                    lv_obj_get_coords(lv_obj_get_parent(cancel), &actions_area);
-                    require_true(cancel_area.y2 <= actions_area.y2,
-                            "Cancel fits inside the action row");
-                    require_true(remove_area.y2 <= actions_area.y2,
-                            "Remove fits inside the action row");
-                }
-                require_true(cancel_area.y2 <= card_area.y2,
-                        "Cancel is not clipped by the card bottom");
-                require_true(remove_area.y2 <= card_area.y2,
-                        "Remove is not clipped by the card bottom");
-                require_true(cancel_area.y1 >= card_area.y1 &&
-                             remove_area.y1 >= card_area.y1,
-                        "dialog actions sit inside the card");
-                require_true(cancel_area.y2 - cancel_area.y1 >= 43,
-                        "Cancel keeps its full button height");
-                require_true(remove_area.y2 - remove_area.y1 >= 43,
-                        "Remove keeps its full button height");
-                require_true(card_area.y2 <= TEST_VER && card_area.y1 >= 0,
-                        "dialog card fits on screen");
-            }
-            lv_obj_send_event(card, LV_EVENT_CLICKED, NULL);
-            pump();
-            settle_layout();
-            require_true(find_label(lv_layer_top(), "Remove camera?") != NULL,
-                    "tapping the card keeps the dialog open");
-            lv_obj_send_event(cancel, LV_EVENT_CLICKED, NULL);
-            pump();
-            settle_layout();
-            require_true(lv_obj_get_child_count(lv_layer_top()) == 0,
-                    "Cancel dismisses the dialog");
-            {
-                deck_obj_t kept;
-                require_true(deck_get_obj(id, &kept), "Cancel keeps the camera");
-            }
-        }
-        cell = lv_obj_get_parent(find_label(ui_content(), "Office camera"));
-        require_true(cell != NULL, "camera tile is still on Home");
-        lv_obj_send_event(lv_obj_get_child(cell, 1), LV_EVENT_SHORT_CLICKED, NULL);
-        pump();
-        settle_layout();
-        remove = object_with_label(lv_layer_top(), "Remove");
-        require_true(remove != NULL, "remove action is available again");
-        lv_obj_send_event(remove, LV_EVENT_CLICKED, NULL);
-        pump();
-        settle_layout();
-
-        {
-            deck_obj_t gone;
-            require_true(!deck_get_obj(id, &gone), "confirming remove deletes the camera");
-        }
-        require_true(lv_obj_get_child_count(lv_layer_top()) == 0,
-                "removing a camera leaves no dialog overlay behind");
+        /* Camera is a fixed core tile now, not a removable pinned camera object. */
+        require_true(find_label(ui_content(), "Camera") != NULL,
+                "Camera is a default home tile");
         require_true(find_label(ui_content(), "Office camera") == NULL,
-                "removed camera tile is gone from Home");
-        require_true(find_label(ui_content(), "Focus") != NULL,
-                "home stays usable after removing a camera");
+                "camera objects are not pinned as separate tiles");
     }
 
     /* The global tick must stay slow; only the live view needs a fast cadence. */
@@ -425,6 +314,6 @@ int main(void)
                 "leaving the live view deletes its refresh timer");
     }
 
-    puts("[PASS] Camera setup uses bottom Test/Save row and Wi-Fi keyboard");
+    puts("[PASS] Camera voyage setup/view, Camera is a core home tile");
     return 0;
 }

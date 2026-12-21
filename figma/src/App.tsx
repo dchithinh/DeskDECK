@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 type IconName =
@@ -16,6 +16,12 @@ type IconName =
   | "focus"
   | "home"
   | "info"
+  | "chip"
+  | "globe"
+  | "hourglass"
+  | "lantern"
+  | "scroll"
+  | "wrench"
   | "lock"
   | "minus"
   | "moon"
@@ -32,6 +38,41 @@ type IconName =
   | "thermometer"
   | "wifi"
   | "wind";
+
+/* Where a right swipe goes back to; the screen is drawn under the one being swiped away. */
+const BACK_TO: Record<string, string> = {
+  "weather-settings": "weather",
+  "focus-settings": "focus",
+  "wifi-settings": "settings",
+  "sleep-settings": "settings",
+  "panel-info": "settings",
+  "sleep-timeout": "sleep-settings",
+  "idle-timeout": "sleep-settings",
+};
+
+/* Small ship's helm drawn inside a title ribbon: the hint that the ribbon opens settings. */
+function Helm() {
+  const spokes = Array.from({ length: 8 }, (_, i) => {
+    const a = (i * Math.PI) / 4;
+    return [Math.cos(a) * 8.6, Math.sin(a) * 8.6];
+  });
+  return (
+    <svg className="ribbon-helm" viewBox="-12 -12 24 24" aria-hidden="true">
+      {(["#142536", "#c98b4e"] as const).map((c, layer) => (
+        <g key={c}>
+          <circle r="5.4" fill="none" stroke={c} strokeWidth={layer ? 1.6 : 3.4} />
+          {spokes.map(([x, y], i) => (
+            <g key={i}>
+              <line x2={x} y2={y} stroke={c} strokeWidth={layer ? 1.4 : 3.2} strokeLinecap="round" />
+              <circle cx={x} cy={y} r={layer ? 1.5 : 2.6} fill={c} />
+            </g>
+          ))}
+          <circle r={layer ? 2 : 3.2} fill={layer ? "#e2b552" : c} />
+        </g>
+      ))}
+    </svg>
+  );
+}
 
 function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   const paths: Record<IconName, React.ReactNode> = {
@@ -104,6 +145,49 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
         <circle cx="12" cy="8" r=".8" fill="currentColor" stroke="none" />
       </>
     ),
+    hourglass: (
+      <>
+        <path d="M7 4h10M7 20h10" />
+        <path d="M8 4c0 3.6 4 4.4 4 8 0-3.6 4-4.4 4-8" />
+        <path d="M8 20c0-3.6 4-4.4 4-8 0 3.6 4 4.4 4 8" />
+      </>
+    ),
+    chip: (
+      <>
+        <rect x="7" y="7" width="10" height="10" rx="1.5" />
+        <rect x="10.5" y="10.5" width="3" height="3" />
+        <path d="M10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3" />
+      </>
+    ),
+    globe: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18" />
+        <path d="M12 3c3.4 2.4 3.4 15.6 0 18M12 3c-3.4 2.4-3.4 15.6 0 18" />
+      </>
+    ),
+    lantern: (
+      <>
+        <path d="M10.5 4a1.5 1.5 0 0 1 3 0" />
+        <path d="M8 7.5h8" />
+        <path d="M8.8 7.5h6.4l-.7 9.5H9.5Z" />
+        <path d="M9.3 17h5.4" />
+        <path d="M12 10.2c1 .8 1 2.2 0 3-.9-.8-.9-2.2 0-3Z" fill="currentColor" stroke="none" />
+      </>
+    ),
+    scroll: (
+      <>
+        <rect x="6" y="4" width="12" height="3.6" rx="1.8" />
+        <rect x="6" y="16.4" width="12" height="3.6" rx="1.8" />
+        <path d="M7.6 7.6v8.8M16.4 7.6v8.8" />
+        <path d="M9.6 11h4.8M9.6 13.4h3.8" />
+      </>
+    ),
+    wrench: (
+      <>
+        <path d="M14.6 6.1a3.6 3.6 0 0 0-4.8 4.3l-4.9 4.9a1.6 1.6 0 0 0 2.3 2.3l4.9-4.9a3.6 3.6 0 0 0 4.3-4.8l-2.1 2.1-1.9-.2-.2-1.9Z" />
+      </>
+    ),
     lock: (
       <>
         <rect x="6" y="11" width="12" height="10" rx="2" />
@@ -111,7 +195,13 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       </>
     ),
     minus: <path d="M5 12h14" />,
-    moon: <path d="M20 15.5A8 8 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z" />,
+    moon: (
+      /* crescent + sparkle = Night watch */
+      <>
+        <path d="M18.5 14.6A7.2 7.2 0 1 1 9.4 5.4 5.8 5.8 0 0 0 18.5 14.6Z" />
+        <path d="M17 4l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z" fill="currentColor" stroke="none" />
+      </>
+    ),
     music: (
       <>
         <path d="M9 18V6l10-2v12" />
@@ -179,9 +269,14 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       </>
     ),
     wifi: (
+      /* A messenger snail with signal waves (original art, not the One Piece Den Den Mushi). */
       <>
-        <path d="M5 9.5a11 11 0 0 1 14 0M8 13a6 6 0 0 1 8 0" />
-        <circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none" />
+        <path d="M3.5 17.5h10" />
+        <path d="M4 17.5c-1.2 0-1.6-1.3-.4-1.8" />
+        <path d="M13.5 17.5c0-2.3 1.2-3.3 3-3.3" />
+        <path d="M16.5 14.2v-2.4M18.2 14.6v-2" />
+        <path d="M9.5 16.8a4.3 4.3 0 1 0-4.3-4.3 2.8 2.8 0 0 0 2.8 2.8 1.5 1.5 0 0 0 1.5-1.5" />
+        <path d="M19.5 9.5a3 3 0 0 1 2.2 2M20.2 7.3a5 5 0 0 1 3 3.2" />
       </>
     ),
   };
@@ -199,6 +294,251 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       aria-hidden="true"
     >
       {paths[name]}
+    </svg>
+  );
+}
+
+type CrewRole = "zoro" | "robin" | "nami" | "brook" | "franky" | "usopp" | "luffy" | "den-den";
+
+function crewFor(id: string): CrewRole {
+  if (id === "music") return "brook";
+  if (id === "settings" || /^(light|fan|ac|scenes)-/.test(id)) return "franky";
+  if (id === "camera" || id.startsWith("camera-")) return "zoro";
+  if (id.startsWith("radio-")) return "den-den";
+  return "luffy";
+}
+
+function CrewGlyph({ role, size = 24 }: { role: CrewRole; size?: number }) {
+  const marks: Record<CrewRole, React.ReactNode> = {
+    zoro: <><path d="M4 19 18 5M6 5l13 14M3 17l4 4M17 3l4 4" /><path d="M10 16l-2 2M16 10l2-2" /></>,
+    robin: <><circle cx="12" cy="12" r="2" /><path d="M12 10V3m2 8 6-5m-6 8 6 5m-8-5v7m-2-7-6 5m6-8L4 6" /></>,
+    nami: <><circle cx="12" cy="12" r="8" /><path d="m12 5 3 7-3 7-3-7 3-7Z" /><path d="M12 2v2M12 20v2" /></>,
+    brook: <><path d="M9 18V6l10-2v12" /><circle cx="6" cy="18" r="3" /><circle cx="16" cy="16" r="3" /></>,
+    franky: <><path d="M19 5a4 4 0 0 1-5 5l-7 7a3 3 0 0 1-4-4l7-7a4 4 0 0 1 5-5l-3 3 3 3 4-2Z" /></>,
+    usopp: <><path d="M3 14 15 5l4 4-12 9-4-4Z" /><path d="m16 10 3 3M4 18l3 3" /><circle cx="18" cy="5" r="2" /></>,
+    luffy: <><path d="M5 13c.5-5 3-8 7-8s6.5 3 7 8" /><path d="M3 14c3 3 15 3 18 0M6 12h12" /><path d="M12 18v4M10 20h4" /></>,
+    "den-den": <><path d="M5 17a7 7 0 0 1 14 0v3H5v-3Z" /><path d="M8 8 6 3M16 8l2-5" /><circle cx="6" cy="3" r="1" /><circle cx="18" cy="3" r="1" /><path d="M9 16h6" /></>,
+  };
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{marks[role]}</svg>;
+}
+
+/* Original cartoon caravel for the full-screen timer: stubby teal hull, big patched orange sail,
+   fox figurehead, lookout basket, striped pennant. Thick outline + two-tone cel shading. */
+function FoxCaravel({ asGroup = false }: { asGroup?: boolean }) {
+  const ink = "#1b2a3a";
+  const art = (
+    <g stroke={ink} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+      {/* back mast + sail */}
+      <path d="M48 30 V92" fill="none" strokeWidth="3.6" />
+      <path d="M32 40 Q48 34 62 40 Q66 56 62 72 Q48 68 32 72 Q27 56 32 40 Z" fill="#fff1d6" />
+      <path d="M48 37 Q56 37 62 40 Q66 56 62 72 Q56 70 48 70 Z" fill="#f2d9ad" stroke="none" />
+      <path d="M32 40 Q48 34 62 40 Q66 56 62 72 Q48 68 32 72 Q27 56 32 40 Z" fill="none" />
+      <path d="M33 56 Q48 52 63 56" fill="none" stroke="#e2574a" strokeWidth="5" />
+      <path d="M33 56 Q48 52 63 56" fill="none" strokeWidth="1.4" />
+      {/* main mast, crow's nest, pennant */}
+      <path d="M86 8 V94" fill="none" strokeWidth="4" />
+      <path d="M75 20 H97 L94 30 H78 Z" fill="#c9884a" />
+      <path d="M78 25 H94" fill="none" strokeWidth="1.6" />
+      <path d="M86 3 Q100 4 110 9 Q100 12 86 13 Z" fill="#fff4dc" />
+      <path d="M93 4.4 V12 M101 6.4 V10.6" stroke="#e2574a" strokeWidth="3" />
+      {/* main sail: billowing, striped */}
+      <path d="M64 34 Q86 26 110 34 Q120 56 110 80 Q86 74 64 80 Q56 56 64 34 Z" fill="#ffd27a" />
+      <path d="M76 31 Q80 56 76 78 L88 76 Q92 54 88 29 Z" fill="#f39a3d" stroke="none" />
+      <path d="M98 30 Q104 54 100 77 L110 80 Q120 56 110 34 Z" fill="#f39a3d" stroke="none" />
+      <path d="M64 34 Q86 26 110 34 Q120 56 110 80 Q86 74 64 80 Q56 56 64 34 Z" fill="none" />
+      <path d="M70 40 Q74 52 70 64" fill="none" stroke="#fff8e6" strokeWidth="3" opacity=".8" />
+      {/* hull: round, two-tone, railing */}
+      <path d="M12 86 H128 Q138 86 140 78 L134 102 Q128 118 108 118 H38 Q20 118 14 104 Z" fill="#33b3aa" />
+      <path d="M16 104 Q22 116 38 118 H108 Q128 118 134 102 L136 96 Q76 106 14 96 Z" fill="#1f8079" stroke="none" />
+      <path d="M12 86 H128 Q138 86 140 78 L134 102 Q128 118 108 118 H38 Q20 118 14 104 Z" fill="none" />
+      <path d="M14 92 H136" fill="none" stroke="#fff4dc" strokeWidth="5" />
+      <path d="M14 92 H136" fill="none" strokeWidth="1.4" />
+      <path d="M14 86 V78 H130 V86" fill="none" strokeWidth="2.4" />
+      <path d="M26 78 V86 M40 78 V86 M54 78 V86 M68 78 V86 M82 78 V86 M96 78 V86 M110 78 V86 M122 78 V86" strokeWidth="2" />
+      <path d="M22 99 Q60 104 128 99" fill="none" stroke="#7fe0d4" strokeWidth="2.4" opacity=".7" />
+      <circle cx="44" cy="106" r="4.4" fill="#fff4dc" strokeWidth="2.4" />
+      <circle cx="68" cy="107" r="4.4" fill="#fff4dc" strokeWidth="2.4" />
+      <circle cx="92" cy="107" r="4.4" fill="#fff4dc" strokeWidth="2.4" />
+      <circle cx="116" cy="105" r="4.4" fill="#fff4dc" strokeWidth="2.4" />
+      {/* stern lantern */}
+      <path d="M14 78 V68" fill="none" strokeWidth="2.2" />
+      <rect x="9" y="58" width="10" height="11" rx="2" fill="#ffd27a" strokeWidth="2.2" />
+      {/* fox figurehead with scarf */}
+      <path d="M134 80 Q138 64 150 64 Q156 70 150 78 Q148 88 138 90 Z" fill="#f08a3c" />
+      <path d="M139 67 L136 55 L145 63 Z" fill="#f08a3c" />
+      <path d="M147 64 L149 54 L153 65 Z" fill="#f08a3c" />
+      <path d="M142 77 Q148 82 154 72 Q150 70 146 74 Z" fill="#fff4dc" strokeWidth="2" />
+      <circle cx="145" cy="70" r="1.6" fill={ink} stroke="none" />
+      <circle cx="154.5" cy="71" r="1.6" fill={ink} stroke="none" />
+      <path d="M135 84 Q142 88 148 84 L146 92 L140 89 Z" fill="#e2574a" strokeWidth="2" />
+    </g>
+  );
+  if (asGroup) return <g className="fox-caravel-group">{art}</g>;
+  return (
+    <svg className="fox-caravel" viewBox="0 0 160 124" aria-hidden="true">
+      {art}
+    </svg>
+  );
+}
+
+/* Original hand-inked sea chart for the full-screen timer. Port -> three invented islands -> harbour,
+   one leg per focus session; the ship marker travels the current leg as the timer runs. */
+const CHART_STOPS = [
+  { x: 58, y: 412, name: "Port" },
+  { x: 158, y: 336, name: "Lantern Isle" },
+  { x: 288, y: 382, name: "Teacup Rock" },
+  { x: 366, y: 282, name: "Whistle Key" },
+  { x: 300, y: 206, name: "Home Harbour" },
+];
+const CHART_CTRL = [
+  { x: 84, y: 344 },
+  { x: 226, y: 322 },
+  { x: 362, y: 360 },
+  { x: 380, y: 216 },
+];
+function chartPoint(leg: number, t: number) {
+  const a = CHART_STOPS[leg];
+  const c = CHART_CTRL[leg];
+  const b = CHART_STOPS[leg + 1];
+  const u = 1 - t;
+  return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y };
+}
+
+function InkIsland({ x, y, size = 1, palm = true }: { x: number; y: number; size?: number; palm?: boolean }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${size})`} className="ink-island">
+      <path className="isl-shore" d="M-34 6 Q-30 -10 -10 -14 Q8 -22 24 -12 Q38 -6 34 8 Q20 16 0 14 Q-24 18 -34 6 Z" />
+      <path className="isl-land" d="M-26 4 Q-22 -6 -8 -9 Q8 -15 20 -7 Q28 -2 25 6 Q12 11 -2 9 Q-18 12 -26 4 Z" />
+      {palm && (
+        <g className="isl-palm">
+          <path d="M2 -6 Q4 -20 0 -30" />
+          <path d="M0 -30 Q-10 -34 -16 -28 M0 -30 Q10 -36 16 -29 M0 -30 Q-4 -40 -12 -40 M0 -30 Q6 -40 13 -40" />
+        </g>
+      )}
+    </g>
+  );
+}
+
+function VoyageMap({ leg, sailed }: { leg: number; sailed: number }) {
+  const ship = chartPoint(leg, sailed);
+  const segment = (i: number, from = 0, to = 1) => {
+    const steps = 24;
+    const pts = Array.from({ length: steps + 1 }, (_, k) => chartPoint(i, from + ((to - from) * k) / steps));
+    return "M" + pts.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" L");
+  };
+  return (
+    <svg className="voyage-map" viewBox="0 0 480 480" aria-hidden="true">
+      <defs>
+        <radialGradient id="map-paper" cx="50%" cy="45%" r="75%">
+          <stop offset="0%" stopColor="#fbefcf" />
+          <stop offset="70%" stopColor="#efd9a6" />
+          <stop offset="100%" stopColor="#c99a5a" />
+        </radialGradient>
+      </defs>
+      <rect width="480" height="480" fill="url(#map-paper)" />
+      <g className="map-grid">
+        {[80, 160, 240, 320, 400].map((v) => (
+          <g key={v}><path d={`M${v} 0 V480`} /><path d={`M0 ${v} H480`} /></g>
+        ))}
+      </g>
+      <g className="map-waves">
+        {[[40, 220], [110, 250], [210, 230], [430, 300], [250, 420], [380, 420], [130, 450], [450, 190], [30, 300]].map(([x, y], i) => (
+          <path key={i} d={`M${x} ${y} q6 -6 12 0 t12 0`} />
+        ))}
+      </g>
+      {/* sea-serpent doodle */}
+      <g className="map-serpent" transform="translate(28 214)">
+        <path d="M0 20 q10 -24 20 0 q10 24 20 0 q10 -24 20 0" />
+        <path d="M60 20 q8 -20 18 -14 q8 6 0 14" />
+        <circle cx="72" cy="8" r="1.8" />
+        <path d="M-6 26 q12 6 24 0 M34 26 q12 6 24 0" className="splash" />
+      </g>
+      {/* compass rose */}
+      <g className="map-compass" transform="translate(420 412)">
+        <circle r="34" />
+        <circle r="26" className="inner" />
+        <path d="M0 -40 L6 -6 L0 0 L-6 -6 Z" className="n" />
+        <path d="M0 40 L6 6 L0 0 L-6 6 Z" />
+        <path d="M-40 0 L-6 -6 L0 0 L-6 6 Z" />
+        <path d="M40 0 L6 -6 L0 0 L6 6 Z" />
+        <text y="-44">N</text>
+      </g>
+      {/* islands */}
+      <InkIsland x={158} y={336} size={0.95} />
+      <InkIsland x={288} y={382} size={0.8} palm={false} />
+      <InkIsland x={366} y={282} size={0.9} />
+      <g className="map-port" transform="translate(58 412)">
+        <path d="M-18 10 H18 V2 H-18 Z" /><path d="M-12 2 V-14 L0 -22 L12 -14 V2" /><path d="M-4 2 V-6 H4 V2" />
+      </g>
+      <g className="map-harbour" transform="translate(300 206)">
+        <path d="M-10 14 H10 L6 -18 H-6 Z" /><path d="M-8 -18 H8 L0 -28 Z" className="lamp" /><circle cy="-23" r="3" className="glow" />
+      </g>
+      {/* route: done legs solid, current leg partly, rest dotted */}
+      {[0, 1, 2, 3].map((i) => (
+        <path key={`r${i}`} className="map-route-ahead" d={segment(i)} />
+      ))}
+      {[0, 1, 2, 3].filter((i) => i < leg).map((i) => (
+        <path key={`d${i}`} className="map-route-done" d={segment(i)} />
+      ))}
+      {sailed > 0 && <path className="map-route-done" d={segment(leg, 0, sailed)} />}
+      {/* stop labels */}
+      {CHART_STOPS.map((stop, i) => (
+        <g key={stop.name} className={`map-stop ${i <= leg ? "reached" : ""} ${i === leg + 1 ? "next" : ""}`}>
+          <circle cx={stop.x} cy={stop.y} r="5" />
+          <text x={stop.x + (i === 4 ? -58 : 0)} y={stop.y + (i === 0 ? 24 : i === 4 ? 4 : 28)} textAnchor="middle">{stop.name}</text>
+        </g>
+      ))}
+      <text className="map-x" x={CHART_STOPS[4].x + 20} y={CHART_STOPS[4].y + 8}>X</text>
+      {/* ship marker */}
+      <g className="map-ship" transform={`translate(${ship.x.toFixed(1)} ${ship.y.toFixed(1)})`}>
+        <ellipse className="map-ship-shadow" cx="0" cy="10" rx="18" ry="4" />
+        <g className="map-ship-bob">
+          <g transform="translate(-40 -56) scale(.52)">
+            <FoxCaravel asGroup />
+          </g>
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+type VoyageGlyphKind = "sail" | "anchor-down" | "anchor-up" | "again";
+
+/* Original nautical action icons for the Focus start button (24px grid, 2px stroke). */
+function VoyageGlyph({ kind, size = 22 }: { kind: VoyageGlyphKind; size?: number }) {
+  const anchor = (
+    <>
+      <circle cx="12" cy="5" r="1.8" />
+      <path d="M12 7v12M8.5 10h7M5 14.5c.6 3 3.4 4.8 7 4.8s6.4-1.8 7-4.8M5 14.5l-1.5 1.5M5 14.5l1.8.9M19 14.5l1.5 1.5M19 14.5l-1.8.9" />
+    </>
+  );
+  const marks: Record<VoyageGlyphKind, React.ReactNode> = {
+    sail: (
+      <>
+        <path d="M12 3v14" />
+        <path d="M11 4.5 5 15h6Z" fill="currentColor" fillOpacity=".25" />
+        <path d="M13 6.5 18 15h-5Z" fill="currentColor" fillOpacity=".25" />
+        <path d="M3.5 17.5h17l-2.5 3H6Z" />
+      </>
+    ),
+    "anchor-down": anchor,
+    "anchor-up": (
+      <>
+        <g transform="translate(-2.5 1.5) scale(.82)">{anchor}</g>
+        <path d="M19 12V4M16.2 6.8 19 4l2.8 2.8" />
+      </>
+    ),
+    again: (
+      <>
+        <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+        <path d="M17.6 2.8v4.1h-4.1" />
+        <path d="M9.6 12.9 12 8.8v6.4M14.6 13.6H9.4" />
+      </>
+    ),
+  };
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {marks[kind]}
     </svg>
   );
 }
@@ -313,7 +653,7 @@ const wifiNetworks = [
   { name: "Cafe Open", signal: "Fair", open: true },
 ];
 const supportedButtons = [
-  { id: "camera", label: "Camera", description: "View a Pi camera stream", icon: "camera" },
+  { id: "camera", label: "Camera", description: "View a camera stream", icon: "camera" },
   { id: "light", label: "Light", description: "Toggle your desk light", icon: "bulb" },
   { id: "fan", label: "Fan", description: "Control room air flow", icon: "fan" },
   { id: "ac", label: "AC", description: "Set room temperature", icon: "thermometer" },
@@ -406,6 +746,45 @@ const idleTimeoutOptions = [
   ["Never", "Do not show idle weather"],
 ] as const;
 
+/* Original cartoon ship's barometer for the weather screen: brass case with an ink outline,
+   parchment face marked STORMY - RAIN - CHANGE - FAIR - V.DRY, and a needle that points at
+   the current conditions (no needle when there is no live forecast). */
+function WxBarometer({ kind }: { kind: ReturnType<typeof weatherKindFor> | null }) {
+  const angle = kind === null ? 0 : { storm: -56, rain: -28, snow: -28, cloud: 0, sun: 56 }[kind];
+  const marks = [["STORM", -56], ["CHANGE", 0], ["FAIR", 56]] as const;
+  return (
+    <svg className="wx-barometer" viewBox="0 0 150 150" aria-label="Barometer">
+      <defs>
+        <radialGradient id="wx-baro-face" cx="45%" cy="38%" r="70%">
+          <stop offset="0" stopColor="#fffbec" />
+          <stop offset="1" stopColor="#efe0bb" />
+        </radialGradient>
+      </defs>
+      <circle cx="78" cy="80" r="66" fill="#142536" />
+      <circle cx="75" cy="75" r="66" fill="#d9a54a" stroke="#142536" strokeWidth="4" />
+      <circle cx="75" cy="75" r="58" fill="#f1cf7a" stroke="#a8782c" strokeWidth="2" />
+      <circle cx="75" cy="75" r="52" fill="url(#wx-baro-face)" stroke="#142536" strokeWidth="3" />
+      {[-70, -56, -42, -28, -14, 0, 14, 28, 42, 56, 70].map((a) => (
+        <line key={a} x1="75" y1="26" x2="75" y2={a % 28 === 0 ? 33 : 30} stroke="#142536" strokeWidth={a % 28 === 0 ? 2.4 : 1.4} strokeLinecap="round" transform={`rotate(${a} 75 75)`} />
+      ))}
+      <text x="75" y="104" textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight="700" fontSize="8" fill="#a8543e" letterSpacing="1.5">BAROMETER</text>
+      {kind !== null && (
+        <g className="wx-baro-needle" style={{ transform: `rotate(${angle}deg)` }}>
+          <path d="M75 30 L80 75 L75 84 L70 75 Z" fill="#183f52" stroke="#142536" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M75 30 L77.5 60 L72.5 60 Z" fill="#d65b42" />
+        </g>
+      )}
+      <circle cx="75" cy="75" r="7" fill="#f1cf7a" stroke="#142536" strokeWidth="3" />
+      {marks.map(([m, a]) => (
+        <text key={m} x="75" y="45" textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight="700" fontSize="9" fill={a < 0 ? "#a8432f" : "#183f52"} stroke="#fbf1d6" strokeWidth="3" paintOrder="stroke" transform={`rotate(${a} 75 75)`}>{m}</text>
+      ))}
+      {[[75, 14], [136, 75], [75, 136], [14, 75]].map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="3" fill="#fff1c2" stroke="#142536" strokeWidth="1.5" />
+      ))}
+    </svg>
+  );
+}
+
 function WeatherForecastView({
   live,
   place,
@@ -421,6 +800,27 @@ function WeatherForecastView({
 }) {
   return (
     <>
+      {/* bold cel-shaded sea scene (original): sun or moon, outlined clouds, our fox-figurehead
+          ship on the horizon, chunky waves, manga rain streaks and lightning flashes */}
+      <div className="wx-scene" aria-hidden="true">
+        <i className="wx-sun" />
+        <i className="wx-moon" />
+        <i className="wx-stars" />
+        <i className="wx-cloud c1" />
+        <i className="wx-cloud c2" />
+        <i className="wx-cloud c3" />
+        <svg className="wx-waves back" viewBox="0 0 480 40" preserveAspectRatio="none">
+          <path d="M0 18 Q20 6 40 18 T80 18 T120 18 T160 18 T200 18 T240 18 T280 18 T320 18 T360 18 T400 18 T440 18 T480 18 V40 H0Z" />
+        </svg>
+        <div className="wx-ship">
+          <FoxCaravel />
+        </div>
+        <svg className="wx-waves front" viewBox="0 0 480 40" preserveAspectRatio="none">
+          <path d="M0 16 Q15 4 30 16 T60 16 T90 16 T120 16 T150 16 T180 16 T210 16 T240 16 T270 16 T300 16 T330 16 T360 16 T390 16 T420 16 T450 16 T480 16 V40 H0Z" />
+        </svg>
+        <i className="wx-rain" />
+        <i className="wx-flash" />
+      </div>
       <div className="weather-hero">
         <div className="weather-hero-top">
           <div>
@@ -450,58 +850,12 @@ function WeatherForecastView({
               <span>{live ? "Feels 34°" : "Feels --"}</span>
             </li>
           </ul>
-          <div
-            className="weather-art"
-            data-kind={weatherScreenKind(live, place, weatherWeek[dayIndex].code)}
-            data-night={night ? "1" : "0"}
-            aria-hidden="true"
-          >
-            <i className="weather-art-sun" />
-            <svg
-              className="weather-art-moon"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <defs>
-                <radialGradient id="wx-moon-fill" cx="62%" cy="32%">
-                  <stop offset="0%" stopColor="#fff8e6" />
-                  <stop offset="55%" stopColor="#f2e4b0" />
-                  <stop offset="100%" stopColor="#c8b46a" />
-                </radialGradient>
-                <mask id="wx-moon-phase">
-                  <circle cx="13" cy="12" r="9" fill="#fff" />
-                  <circle cx="6.4" cy="11.2" r="8.7" fill="#000" />
-                </mask>
-              </defs>
-              <circle
-                cx="13"
-                cy="12"
-                r="9"
-                fill="url(#wx-moon-fill)"
-                mask="url(#wx-moon-phase)"
-              />
-            </svg>
-            <i className="weather-art-cloud" />
-            <i className="weather-art-cloud weather-art-cloud-2" />
-            <span className="weather-art-rain">
-              <i />
-              <i />
-              <i />
-            </span>
-            <svg
-              className="weather-art-bolt"
-              viewBox="0 0 20 34"
-              aria-hidden="true"
-            >
-              <path
-                d="M12.2 1.2 3.4 18.8h6.4L7.2 32.6 17.8 14.2H11.6L15.4 1.2Z"
-                fill="#f5d547"
-              />
-            </svg>
-          </div>
+          <WxBarometer kind={live && place ? weatherKindFor(weatherWeek[dayIndex].code) : null} />
         </div>
       </div>
+      <svg className="wx-rope" viewBox="0 0 436 24" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M2 4 Q34 20 64 6 Q95 20 126 6 Q157 20 188 6 Q219 20 250 6 Q281 20 312 6 Q343 20 374 6 Q405 20 434 4" />
+      </svg>
       <div className="weather-days" aria-label="Seven-day forecast">
         {weatherWeek.map((row, index) => (
           <button
@@ -540,11 +894,15 @@ function screenFromHash(): string {
   ) {
     return "weather";
   }
-  if (
-    hash === "idle-weather" ||
-    hash === "sleep-settings" ||
-    hash === "idle-timeout"
-  ) {
+  const previewScreens = [
+    "idle-weather", "sleep-settings", "idle-timeout", "sleep-timeout", "weather-settings",
+    "camera-setup", "camera-view", "focus", "focus-settings", "room", "music", "settings",
+    "wifi-settings", "panel-info", "add",
+  ];
+  if (hash === "focus-full") {
+    return "focus";
+  }
+  if (previewScreens.includes(hash)) {
     return hash;
   }
   return "home";
@@ -587,10 +945,14 @@ export default function App() {
   const [sessionLength, setSessionLength] = useState(25);
   const [focusTab, setFocusTab] = useState<"timer" | "today" | "week">("timer");
   const [completedSessions, setCompletedSessions] = useState(5);
+  const [cameraHelp, setCameraHelp] = useState(false);
   const [trackedMinutes, setTrackedMinutes] = useState(125);
   const [dailyGoal, setDailyGoal] = useState(150);
   const [autoBreak, setAutoBreak] = useState(true);
-  const [focusFullMode, setFocusFullMode] = useState(false);
+  const [focusSceneArt, setFocusSceneArt] = useState(false);
+  const [focusFullMode, setFocusFullMode] = useState(
+    () => typeof window !== "undefined" && window.location.hash === "#focus-full",
+  );
   const [lastFocusInteraction, setLastFocusInteraction] = useState(Date.now());
   const [lights, setLights] = useState(true);
   const [fan, setFan] = useState(false);
@@ -615,6 +977,7 @@ export default function App() {
   const [selectedButtonType, setSelectedButtonType] = useState<SupportedButtonId>("light");
   const [cameraName, setCameraName] = useState("Office camera");
   const [viewCameraName, setViewCameraName] = useState("Camera");
+  const [cameraConfigured, setCameraConfigured] = useState(false);
   const [cameraTestStatus, setCameraTestStatus] = useState("");
   const [weatherPlace, setWeatherPlace] = useState(
     hashWantsEmptyCity() ? "" : "Ho Chi Minh City",
@@ -630,7 +993,7 @@ export default function App() {
   );
   const [weatherNight, setWeatherNight] = useState(hashWantsNight);
   const [deskKeyboardOpen, setDeskKeyboardOpen] = useState(false);
-  const [launcherOrder, setLauncherOrder] = useState(["focus", "weather", "music", "settings", "add"]);
+  const [launcherOrder, setLauncherOrder] = useState(["focus", "weather", "music", "settings", "camera"]);
   const [editMode, setEditMode] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [draggingAppId, setDraggingAppId] = useState<string | null>(null);
@@ -640,6 +1003,14 @@ export default function App() {
   const didDrag = useRef(false);
   const suppressClickUntil = useRef(0);
   const nextAddedButtonId = useRef(1);
+  /* Swipe back: drag right from the left edge of any screen that has a title bar. */
+  const backRef = useRef<(() => void) | null>(null);
+  const swipe = useRef<{ id: number; x0: number; dx: number } | null>(null);
+  const [swipeDx, setSwipeDx] = useState(0);
+  const [swipeSettling, setSwipeSettling] = useState(false);
+  /* true right after a swipe back: the screen is already in view, so it skips its entry animation */
+  const [noEnter, setNoEnter] = useState(false);
+  const [edgeHintsLeft, setEdgeHintsLeft] = useState(3);
   const appPressTimer = useRef<number | null>(null);
   const appPressOrigin = useRef<{ x: number; y: number } | null>(null);
   const lastDragPageChange = useRef(0);
@@ -704,6 +1075,7 @@ export default function App() {
   }, []);
 
   const open = (next: string) => {
+    setNoEnter(false);
     setScreen(next);
     setRunning(false);
     setFocusFullMode(false);
@@ -713,6 +1085,7 @@ export default function App() {
   const weatherLive = wifiConnected && weatherPlace.length > 0;
 
   const goHome = () => {
+    setNoEnter(false);
     setScreen("home");
     setRunning(false);
     setFocusFullMode(false);
@@ -1013,156 +1386,124 @@ export default function App() {
     },
     ...optionalLauncherItems,
     {
-      id: "add",
-      label: "Add",
-      icon: "plus" as IconName,
+      id: "camera",
+      label: "Camera",
+      icon: "camera" as IconName,
       className: "gray",
       removable: false,
-      onClick: () => open("add"),
+      onClick: () => {
+        if (cameraConfigured) {
+          setViewCameraName(cameraName.trim() || "Camera");
+          open("camera-view");
+        } else {
+          open("camera-setup");
+        }
+      },
     },
   ];
-  const orderedLauncherItems = [...launcherItems].sort(
+  const orderedLauncherItems = [...launcherItems].filter(({ id }) => id !== "weather" && id !== "focus").sort(
     (a, b) => launcherOrder.indexOf(a.id) - launcherOrder.indexOf(b.id),
   );
   const launcherPages = Array.from(
-    { length: Math.ceil(orderedLauncherItems.length / 6) },
-    (_, index) => orderedLauncherItems.slice(index * 6, index * 6 + 6),
+    { length: Math.ceil(orderedLauncherItems.length / 3) },
+    (_, index) => orderedLauncherItems.slice(index * 3, index * 3 + 3),
   );
   const draggingLauncherItem = orderedLauncherItems.find(({ id }) => id === draggingAppId);
 
-  const status = !focusFullMode && screen !== "idle-weather" && (
-    <header className="status-bar">
-      <time>
-        {pad(now.getHours())}:{pad(now.getMinutes())}
-      </time>
-      <div className="status-right">
-        {wifiConnected && <span className="status-wifi"><Icon name="wifi" size={17} /></span>}
-        <span className="battery">
-          <i />
-        </span>
+  backRef.current = null;
+  const titleBar = (title: string, eyebrow: string, onBack = goHome) => {
+    backRef.current = onBack;
+    return (
+      <div className="title-bar">
+        <div className="title-spacer" />
+        <div>
+          <span>{eyebrow}</span>
+          <h1>{title}</h1>
+        </div>
+        <div className="title-spacer" />
       </div>
-    </header>
-  );
+    );
+  };
 
-  const titleBar = (title: string, eyebrow: string, onBack = goHome) => (
-    <div className="title-bar">
-      <button className="icon-button" onClick={onBack} aria-label="Go back">
-        <Icon name="back" />
-      </button>
-      <div>
-        <span>{eyebrow}</span>
-        <h1>{title}</h1>
-      </div>
-      <div className="title-spacer" />
-    </div>
-  );
+  const SWIPE_EDGE = 30;
+  const SWIPE_COMMIT = 150;
+  const onSwipeDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (screen === "home" || focusFullMode || !backRef.current || swipeSettling) return;
+    const left = e.currentTarget.getBoundingClientRect().left;
+    if (e.clientX - left > SWIPE_EDGE) return;
+    swipe.current = { id: e.pointerId, x0: e.clientX, dx: 0 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.stopPropagation();
+  };
+  const onSwipeMove = (e: React.PointerEvent<HTMLElement>) => {
+    const s = swipe.current;
+    if (!s || s.id !== e.pointerId) return;
+    s.dx = Math.max(0, Math.min(480, e.clientX - s.x0));
+    setSwipeDx(s.dx);
+  };
+  const onSwipeUp = (e: React.PointerEvent<HTMLElement>) => {
+    const s = swipe.current;
+    if (!s || s.id !== e.pointerId) return;
+    swipe.current = null;
+    if (s.dx > 4) suppressClickUntil.current = Date.now() + 300;
+    const back = backRef.current;
+    setSwipeSettling(true);
+    if (s.dx >= SWIPE_COMMIT && back) {
+      setSwipeDx(480);
+      window.setTimeout(() => {
+        flushSync(() => {
+          back();
+          setNoEnter(true);
+          setSwipeSettling(false);
+          setSwipeDx(0);
+        });
+      }, 180);
+    } else {
+      setSwipeDx(0);
+      window.setTimeout(() => setSwipeSettling(false), 200);
+    }
+  };
 
-  return (
-    <main className="stage">
-      <section
-        className={`panel screen-${screen}`}
-        style={{ "--brightness": brightness / 100 } as React.CSSProperties}
-      >
-        {status}
-
+  const renderScreens = (screen: string) => (
+    <>
         {screen === "home" && (
-          <div className="screen home-screen">
-            <div className="welcome">
-              <div>
-                <span className="eyebrow">Good afternoon</span>
-                <h1 style={{ transform: "translateY(4px)" }}>DeskDeck</h1>
+          <div className="screen chart-home">
+            <header className="chart-heading">
+              <div className="chart-brand">
+                <svg className="straw-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                  <path d="M12 48L52 16M12 16L52 48" stroke="#1A566F" strokeWidth="6" strokeLinecap="round" />
+                  <circle cx="32" cy="34" r="17" fill="#FFF7DF" stroke="#1A566F" strokeWidth="3" />
+                  <path d="M17 25C19 13 24 8 32 8S45 13 47 25" fill="#F5CC6D" stroke="#1A566F" strokeWidth="3" />
+                  <path d="M16 24C23 27 41 27 48 24" stroke="#D65744" strokeWidth="5" />
+                  <path d="M10 27C20 31 44 31 54 27" stroke="#F5CC6D" strokeWidth="6" strokeLinecap="round" />
+                  <circle cx="26" cy="35" r="2.7" fill="#1A566F" /><circle cx="38" cy="35" r="2.7" fill="#1A566F" />
+                  <path d="M28 44H36M32 41V47" stroke="#1A566F" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+                <span><small>DESKDECK</small><strong>Set sail!</strong></span>
               </div>
-              {editMode ? (
-                <button
-                  className="edit-done"
-                  onClick={() => {
-                    setEditMode(false);
-                    setDraggingAppId(null);
-                    setDragPoint(null);
-                  }}
-                >
-                  Done
-                </button>
-              ) : (
-                <button className="weather" type="button" onClick={() => open("weather")}>
-                  <Icon
-                    name={weatherLive ? weatherIconFor(weatherWeek[0].code) : "cloud"}
-                    size={17}
-                  />
-                  <b>{weatherLive ? "32°" : "--"}</b>
-                </button>
-              )}
-            </div>
-
-            <div
-              className="carousel"
-              ref={carousel}
-              onScroll={handleScroll}
-              onPointerDown={startDrag}
-              onPointerMove={moveDrag}
-              onPointerUp={endDrag}
-              onPointerCancel={endDrag}
-              onClickCapture={blockDraggedClick}
-            >
-              {launcherPages.map((items, pageIndex) => (
-                <div
-                  className="app-page launcher-page"
-                  style={pageIndex === 0 ? { paddingTop: 4, paddingBottom: 4 } : undefined}
-                  key={pageIndex}
-                >
-                  {items.map((item) => (
-                    <div
-                      className={`launcher-cell ${editMode ? "is-editing" : ""} ${
-                        draggingAppId === item.id ? "is-dragging" : ""
-                      }`}
-                      data-launcher-id={item.id}
-                      onPointerDown={(event) => startAppPress(event, item.id)}
-                      onPointerMove={moveApp}
-                      onPointerUp={finishAppPress}
-                      onPointerCancel={finishAppPress}
-                      key={item.id}
-                    >
-                      <button
-                        className={`launcher-app ${item.className}`}
-                        onClick={() => {
-                          if (!editMode) item.onClick();
-                        }}
-                      >
-                        <span>
-                          <Icon name={item.icon} size={30} />
-                        </span>
-                        <b>{item.label}</b>
-                        {"status" in item && item.status && <i className="status-dot" />}
-                      </button>
-                      {editMode && item.removable && (
-                        <button
-                          className="launcher-delete"
-                          aria-label={`Delete ${item.label}`}
-                          onPointerDown={(event) => event.stopPropagation()}
-                          onClick={() => {
-                            setPendingDeleteId("instanceId" in item ? item.instanceId : null);
-                          }}
-                        >
-                          <Icon name="minus" size={16} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-            {dragPoint && draggingLauncherItem && (
-              <div
-                className="launcher-drag-ghost"
-                style={{ left: dragPoint.x, top: dragPoint.y }}
-                aria-hidden="true"
-              >
-                <span>
-                  <Icon name={draggingLauncherItem.icon} size={30} />
-                </span>
-                <b>{draggingLauncherItem.label}</b>
+              <small>GRAND LINE / 01</small>
+            </header>
+            <div className="chart-map">
+              <div className="voyage-scene">
+                <div className="voyage-sky" aria-hidden="true" />
+                <img className="voyage-ship-cutout" src="/grand-voyage-straw-flag.png" alt="All ten Straw Hat crew sailing under their pirate flag" />
               </div>
-            )}
+              <div className="crew-deck-heading"><span>CREW DECK</span></div>
+              <div className="crew-deck">
+                <button className="crew-action crew-focus" onClick={() => open("focus")}><span><CrewGlyph role="robin" size={25} /></span><b>Focus</b></button>
+                <button className="crew-action crew-weather" onClick={() => open("weather")}><span><CrewGlyph role="nami" size={25} /></span><b>Weather</b></button>
+                {launcherItems.filter((item) => item.id !== "focus" && item.id !== "weather").slice(0, 4).map((item) => (
+                  <button className={`crew-action crew-${crewFor(item.id)}`} key={item.id} onClick={item.onClick} aria-label={item.label}>
+                    <span><CrewGlyph role={crewFor(item.id)} size={25} /></span><b>{item.label}</b>
+                  </button>
+                ))}
+              </div>
+              <div className="crew-extras">
+                {launcherItems.filter((item) => item.id !== "focus" && item.id !== "weather").slice(4).map((item) => (
+                  <button key={item.id} onClick={item.onClick}>{item.label}</button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
@@ -1176,23 +1517,25 @@ export default function App() {
             )}
             data-night={weatherNight ? "1" : "0"}
           >
+            {(backRef.current = goHome) && null}
             <div className="title-bar weather-chrome">
-              <button className="icon-button" onClick={goHome} aria-label="Go back">
-                <Icon name="back" />
-              </button>
               <div className="title-spacer" />
-              <button
-                className="icon-button"
-                onClick={() => {
-                  setWeatherQuery("");
-                  setWeatherHits([]);
-                  setDeskKeyboardOpen(false);
-                  open("weather-settings");
-                }}
-                aria-label="Weather settings"
-              >
-                <Icon name="settings" size={20} />
-              </button>
+              <div className="wx-title">
+                <span>Lookout</span>
+                <button
+                  className="ribbon-button"
+                  onClick={() => {
+                    setWeatherQuery("");
+                    setWeatherHits([]);
+                    setDeskKeyboardOpen(false);
+                    open("weather-settings");
+                  }}
+                  aria-label="Weather settings"
+                >
+                  <h1>Weather<Helm /></h1>
+                </button>
+              </div>
+              <div className="title-spacer" />
             </div>
             <WeatherForecastView
               live={weatherLive}
@@ -1225,50 +1568,83 @@ export default function App() {
         )}
 
         {screen === "weather-settings" && (
-          <div className={`screen detail-screen${deskKeyboardOpen ? " city-typing" : ""}`}>
-            {titleBar("City", "Weather", () => {
+          <div className={`screen detail-screen city-screen${deskKeyboardOpen ? " city-typing" : ""}`}>
+            <div className="city-sky" aria-hidden="true">
+              <i className="wx-sun" />
+              <i className="wx-cloud c1" />
+              <i className="wx-cloud c2" />
+              <svg className="city-sea" viewBox="0 0 480 90" preserveAspectRatio="none">
+                <path d="M0 26 Q 30 12 60 26 T 120 26 T 180 26 T 240 26 T 300 26 T 360 26 T 420 26 T 480 26 V 90 H 0 Z" fill="#2a8fc0" stroke="#142536" strokeWidth="3" />
+                <path d="M0 50 Q 40 36 80 50 T 160 50 T 240 50 T 320 50 T 400 50 T 480 50 V 90 H 0 Z" fill="#1c6f9b" stroke="#142536" strokeWidth="3" />
+              </svg>
+            </div>
+            {titleBar("Next island", "Lookout", () => {
               setDeskKeyboardOpen(false);
               open("weather");
             })}
-            <div className="wifi-form city-search-form">
-              <label htmlFor="weather-city">Search city</label>
-              <input
-                id="weather-city"
-                value={weatherQuery}
-                placeholder="Ho Chi Minh City"
-                onChange={(event) => {
-                  setWeatherQuery(event.target.value);
-                  setWeatherHits([]);
-                }}
-                onFocus={() => setDeskKeyboardOpen(true)}
-                onPointerDown={() => setDeskKeyboardOpen(true)}
-              />
+            <div className="city-port">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="5" r="2.4" />
+                <path d="M12 7.4 V20 M7 11 H17 M4.5 14.5 C5 18.5 8 20.5 12 20.5 S19 18.5 19.5 14.5" />
+              </svg>
+              <span>
+                <small>Anchored at</small>
+                <b>{weatherPlace || "No island yet"}</b>
+              </span>
             </div>
-            <button
-              className="primary-setting-button city-search-button"
-              type="button"
-              disabled={!weatherQuery.trim()}
-              onClick={() => {
-                setDeskKeyboardOpen(false);
-                const q = weatherQuery.trim().toLowerCase();
-                setWeatherHits(
-                  weatherGeoHits.filter((hit) => hit.name.toLowerCase().includes(q)),
-                );
-              }}
-            >
-              Search
-            </button>
-            <div className="sub-settings wifi-body">
-              <span className="section-label">Matches</span>
-              <div className="wifi-list" aria-label="City matches">
+            <div className="city-search">
+              <label htmlFor="weather-city">Chart a course to</label>
+              <div className="city-search-row">
+                <div className="city-field">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3.5 16.5 L13 7" />
+                    <path d="M12 6 L15 3 L21 9 L18 12 Z" />
+                  </svg>
+                  <input
+                    id="weather-city"
+                    value={weatherQuery}
+                    placeholder="Island or city name"
+                    onChange={(event) => {
+                      setWeatherQuery(event.target.value);
+                      setWeatherHits([]);
+                    }}
+                    onFocus={() => setDeskKeyboardOpen(true)}
+                    onPointerDown={() => setDeskKeyboardOpen(true)}
+                  />
+                </div>
+                <button
+                  className="city-go"
+                  type="button"
+                  disabled={!weatherQuery.trim()}
+                  onClick={() => {
+                    setDeskKeyboardOpen(false);
+                    const q = weatherQuery.trim().toLowerCase();
+                    setWeatherHits(
+                      weatherGeoHits.filter((hit) => hit.name.toLowerCase().includes(q)),
+                    );
+                  }}
+                >
+                  Spy
+                </button>
+              </div>
+            </div>
+            <div className="sub-settings city-results">
+              <span className="city-label">Islands sighted</span>
+              <div className="city-list" aria-label="City matches">
                 {weatherHits.length === 0 ? (
-                  <div className="weather-empty">
-                    <small>{weatherQuery.trim() ? "No matches yet - search a city name." : "Type a city, then Search."}</small>
+                  <div className="city-empty">
+                    <svg viewBox="0 0 60 60" aria-hidden="true">
+                      <circle cx="30" cy="30" r="22" className="ce-ring" />
+                      <path d="M30 6 L35 30 L30 54 L25 30 Z" className="ce-ns" />
+                      <path d="M6 30 L30 25 L54 30 L30 35 Z" className="ce-ew" />
+                      <circle cx="30" cy="30" r="4" className="ce-hub" />
+                    </svg>
+                    <small>{weatherQuery.trim() ? "No land by that name on the chart. Try another spelling." : "Name an island or city, then tap Spy."}</small>
                   </div>
                 ) : (
                   weatherHits.map((hit) => (
                     <button
-                      className="wifi-ap"
+                      className={`city-hit${hit.name === weatherPlace ? " is-current" : ""}`}
                       key={hit.name}
                       type="button"
                       onClick={() => {
@@ -1277,9 +1653,10 @@ export default function App() {
                         open("weather");
                       }}
                     >
-                      <span className="setting-symbol">
-                        <Icon name="sun" />
-                      </span>
+                      <svg className="city-pin" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 22 C 7 15 5 12 5 9 A 7 7 0 0 1 19 9 C 19 12 17 15 12 22 Z" />
+                        <circle cx="12" cy="9" r="2.6" />
+                      </svg>
                       <span>
                         <b>{hit.name}</b>
                         <small>{hit.meta}</small>
@@ -1296,13 +1673,14 @@ export default function App() {
 
         {screen === "camera-setup" && (
           <div className="screen detail-screen camera-setup-screen">
-            {titleBar("Add camera", "Camera setup")}
+            {titleBar("Add camera", "Spyglass setup")}
+            <button className="camera-help-btn" aria-label="How to connect" onClick={() => setCameraHelp(true)}>?</button>
             <div className="sub-settings camera-setup-fields">
               <div className="wifi-form"><label>Camera name</label><input value={cameraName} onChange={(event) => setCameraName(event.target.value)} onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
-              <div className="wifi-form"><label>Pi IP or hostname</label><input defaultValue="10.10.30.104" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
+              <div className="wifi-form"><label>IP or hostname</label><input defaultValue="10.10.30.104" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
               <div className="wifi-form"><label>Port</label><input defaultValue="8081" inputMode="numeric" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
               <div className="wifi-form"><label>MJPEG path</label><input defaultValue="/" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
-              <div className="wifi-form"><label>Username (optional)</label><input placeholder="MotionEye username" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
+              <div className="wifi-form"><label>Username (optional)</label><input placeholder="Username" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
               <div className="wifi-form"><label>Password (optional)</label><input placeholder="••••••••" type="password" onFocus={() => setDeskKeyboardOpen(true)} onPointerDown={() => setDeskKeyboardOpen(true)} /></div>
             </div>
             <div className="camera-setup-footer">
@@ -1311,27 +1689,51 @@ export default function App() {
                 <button className="secondary-setting-button" onClick={() => setCameraTestStatus("Connection test is available on the DeskDECK device")}>Test connection</button>
                 <button className="primary-setting-button" onClick={() => {
                   if (!cameraName.trim()) return;
-                  const instanceId = nextAddedButtonId.current++;
-                  setAddedButtons((buttons) => [...buttons, { instanceId, type: "camera", active: false, label: cameraName.trim() }]);
-                  setLauncherOrder((order) => [...order.filter((id) => id !== "add"), `camera-${instanceId}`, "add"]);
+                  setCameraConfigured(true);
+                  setViewCameraName(cameraName.trim());
                   goHome();
                 }}>Save camera</button>
               </div>
             </div>
             {deskKeyboardOpen && <DeskKeyboard onClose={() => setDeskKeyboardOpen(false)} />}
+            {cameraHelp && (
+              <div className="camera-help-modal" onClick={() => setCameraHelp(false)}>
+                <div className="camera-help-card" onClick={(event) => event.stopPropagation()}>
+                  <h3>How to connect</h3>
+                  <div className="camera-help-body">
+                    <p>Enter a camera that streams MJPEG over HTTP (multipart/x-mixed-replace). RTSP and H.264 are not supported.</p>
+                    <ul>
+                      <li><b>IP or hostname</b> — camera IP, e.g. 192.168.1.18</li>
+                      <li><b>Port</b> — stream port, e.g. 8090</li>
+                      <li><b>MJPEG path</b> — stream path, e.g. /stream.mjpeg or /?action=stream</li>
+                      <li><b>Username / Password</b> — only if the camera needs a login</li>
+                    </ul>
+                    <p className="camera-help-tip">Tip: a smaller, lower-fps stream is smoother, e.g. ?w=320&amp;fps=10</p>
+                  </div>
+                  <button className="primary-setting-button" onClick={() => setCameraHelp(false)}>Got it</button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
         {screen === "camera-view" && (
           <div className="screen detail-screen">
-            {titleBar(viewCameraName, "Live view", goHome)}
+            {titleBar(viewCameraName, "Spyglass", goHome)}
             <div className="camera-preview camera-preview-cover" aria-label="Live camera preview shown with centered cover crop">
               <div className="camera-scene" aria-hidden="true">
                 <div className="camera-scene-window" />
                 <div className="camera-scene-desk" />
                 <div className="camera-scene-plant" />
               </div>
-              <small className="camera-live-badge"><i /> LIVE · 640×480 · COVER</small>
+              <small className="camera-live-badge"><i /> LIVE · 320×240</small>
+            </div>
+            <div className="camera-ptz" aria-label="Pan and tilt controls">
+              <button className="camera-ptz-btn up" aria-label="Pan up"><i /></button>
+              <button className="camera-ptz-btn left" aria-label="Pan left"><i /></button>
+              <span className="camera-ptz-hub" aria-hidden="true" />
+              <button className="camera-ptz-btn right" aria-label="Pan right"><i /></button>
+              <button className="camera-ptz-btn down" aria-label="Pan down"><i /></button>
             </div>
           </div>
         )}
@@ -1341,21 +1743,16 @@ export default function App() {
             className="screen detail-screen focus-screen"
             onPointerDown={registerFocusInteraction}
           >
+            {(backRef.current = goHome) && null}
             <div className="title-bar">
-              <button className="icon-button" onClick={goHome} aria-label="Back to home">
-                <Icon name="back" />
-              </button>
+              <div className="title-spacer" />
               <div>
-                <span>Pomodoro</span>
-                <h1>Focus</h1>
+                <span>Captain's watch</span>
+                <button className="ribbon-button" onClick={() => open("focus-settings")} aria-label="Focus settings">
+                  <h1>Focus<Helm /></h1>
+                </button>
               </div>
-              <button
-                className="icon-button focus-settings-button"
-                onClick={() => open("focus-settings")}
-                aria-label="Focus settings"
-              >
-                <Icon name="settings" size={20} />
-              </button>
+              <div className="title-spacer" />
             </div>
 
             <nav className="focus-tabs" aria-label="Focus views">
@@ -1368,174 +1765,270 @@ export default function App() {
                     setFocusTab(tab);
                   }}
                 >
-                  {tab}
+                  {tab === "timer" ? "Voyage" : tab === "today" ? "Logbook" : "Chart"}
                 </button>
               ))}
             </nav>
 
-            {focusTab === "timer" && (
-              <div className="focus-view timer-view">
-                <div className="timer-wrap">
-                  <div
-                    className="timer-orbit"
-                    style={
-                      {
-                        "--progress": `${(seconds / (sessionLength * 60)) * 360}deg`,
-                      } as React.CSSProperties
-                    }
-                  >
-                    <div className="timer-face">
-                      <span>
-                        {running
-                          ? "Stay Focused"
-                          : seconds === 0
-                            ? "Nice work"
-                            : seconds < sessionLength * 60
-                              ? "Paused"
-                              : "Ready to Focus"}
-                      </span>
+            {focusTab === "timer" && (() => {
+              const total = sessionLength * 60;
+              const sailed = Math.min(1, Math.max(0, 1 - seconds / total));
+              const angle = sailed * 2 * Math.PI - Math.PI / 2;
+              const shipX = 107 + Math.cos(angle) * 92;
+              const shipY = 107 + Math.sin(angle) * 92;
+              const leg = completedSessions % 4;
+              const status = running
+                ? "Under way"
+                : seconds === 0
+                  ? "Landfall!"
+                  : seconds < total
+                    ? "At anchor"
+                    : "Ready to sail";
+              return (
+                <div className="focus-view timer-view voyage-timer">
+                  <div className="voyage-dial" style={{ "--sailed": `${sailed * 360}deg` } as React.CSSProperties}>
+                    <svg className="voyage-route" viewBox="0 0 214 214" aria-hidden="true">
+                      <circle cx="107" cy="107" r="92" className="route-sea" />
+                      <circle cx="107" cy="107" r="92" className="route-ahead" />
+                      <circle
+                        cx="107"
+                        cy="107"
+                        r="92"
+                        className="route-wake"
+                        pathLength={360}
+                        strokeDasharray={`${sailed * 360} 360`}
+                        transform="rotate(-90 107 107)"
+                      />
+                      {["N", "E", "S", "W"].map((dir, i) => (
+                        <text key={dir} x={107 + Math.cos((i * Math.PI) / 2 - Math.PI / 2) * 74} y={111 + Math.sin((i * Math.PI) / 2 - Math.PI / 2) * 74} className="route-dir">{dir}</text>
+                      ))}
+                      <g className="route-port" transform="translate(107 15)">
+                        <circle r="7" /><path d="M-3 2h6M0 -4v6" />
+                      </g>
+                    </svg>
+                    <div className="voyage-face">
+                      <span>{status}</span>
                       <strong>
                         {pad(Math.floor(seconds / 60))}
                         <em>:</em>
                         {pad(seconds % 60)}
                       </strong>
-                      <small className="long-break-countdown">
-                        <span>Long break</span>
-                        <span>in {4 - (completedSessions % 4)}</span>
+                      <small>Leg {leg + 1} of 4</small>
+                    </div>
+                    <svg
+                      className="voyage-ship"
+                      viewBox="0 0 40 40"
+                      style={{ left: shipX - 17, top: shipY - 20 }}
+                      aria-hidden="true"
+                    >
+                      <path className="ship-sail" d="M21 6 L21 27 L9 27 Z" />
+                      <path className="ship-jib" d="M23 10 L23 27 L31 27 Z" />
+                      <path className="ship-mast" d="M22 4 V29" />
+                      <path className="ship-flag" d="M22 4 L28 5.5 L22 7 Z" />
+                      <path className="ship-hull" d="M5 29 H35 L31 35 H10 Z" />
+                      <path className="ship-wave" d="M3 37 q3 -2 6 0 t6 0 t6 0 t6 0 t6 0 t6 0" />
+                    </svg>
+                  </div>
+                  <div className="voyage-islands" aria-label={`Leg ${leg + 1} of 4, long break at harbour`}>
+                    {[0, 1, 2, 3].map((i) => (
+                      <i key={i} className={i < leg ? "reached" : i === leg ? "current" : ""} />
+                    ))}
+                    <b>Harbour</b>
+                  </div>
+                  <div className="focus-actions">
+                    <button
+                      className="start-button"
+                      onClick={() => {
+                        if (seconds === 0) setSeconds(total);
+                        setRunning(!running);
+                      }}
+                    >
+                      <VoyageGlyph
+                        kind={running ? "anchor-down" : seconds === 0 ? "again" : seconds < total ? "anchor-up" : "sail"}
+                      />
+                      <span>
+                        {running
+                          ? "Drop anchor"
+                          : seconds === 0
+                            ? "Sail again"
+                            : seconds < total
+                              ? "Weigh anchor"
+                              : "Set sail"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {focusTab === "today" && (() => {
+              const goalPart = Math.min(1, trackedMinutes / dailyGoal);
+              const goalDone = trackedMinutes >= dailyGoal;
+              const toGo = Math.max(0, dailyGoal - trackedMinutes);
+              const coins = Math.round(goalPart * 9);
+              const log = [
+                ["11:40", index0Minutes(trackedMinutes)],
+                ["10:05", 25],
+                ["09:20", 25],
+              ] as const;
+              function index0Minutes(m: number) {
+                return m < 45 ? m : 45;
+              }
+              return (
+                <div className="focus-view logbook-view">
+                  <section className="logbook-hero">
+                    <div>
+                      <span>Sailed today</span>
+                      <strong>
+                        {Math.floor(trackedMinutes / 60)}h<em>{pad(trackedMinutes % 60)}m</em>
+                      </strong>
+                      <small>
+                        {completedSessions} legs - {goalDone ? "treasure found" : `${toGo} min to treasure`}
                       </small>
                     </div>
-                  </div>
-                </div>
-                <div className="focus-actions">
-                  <button
-                    className="start-button"
-                    onClick={() => {
-                      if (seconds === 0) setSeconds(sessionLength * 60);
-                      setRunning(!running);
-                    }}
-                  >
-                    <Icon name={running ? "pause" : "play"} size={25} />
-                    <span>
-                      {running
-                        ? "Pause"
-                        : seconds === 0
-                          ? "Again"
-                          : seconds < sessionLength * 60
-                            ? "Resume"
-                            : "Start"}
+                    <div className={`logbook-chest ${goalDone ? "is-open" : ""}`}>
+                      <svg viewBox="0 0 96 80" aria-hidden="true">
+                        <ellipse className="chest-shadow" cx="48" cy="75" rx="40" ry="4" />
+                        <rect className="chest-box" x="10" y="38" width="76" height="34" rx="5" />
+                        <g className="chest-coins">
+                          {Array.from({ length: coins }, (_, i) => (
+                            <ellipse key={i} cx={22 + (i % 5) * 13 + (i >= 5 ? 6 : 0)} cy={i >= 5 ? 31 : 37} rx="6.5" ry="3.6" />
+                          ))}
+                        </g>
+                        <path className="chest-band" d="M29 38 V72 M67 38 V72" />
+                        <g className="chest-lid-group">
+                          <path className="chest-lid" d="M10 38 V28 Q48 8 86 28 V38 Z" />
+                          <path className="chest-band" d="M29 19 V38 M67 19 V38" />
+                        </g>
+                        <rect className="chest-lock" x="42" y="34" width="12" height="13" rx="2" />
+                      </svg>
+                      <b>{Math.round(goalPart * 100)}%</b>
+                    </div>
+                  </section>
+
+                  <section className="logbook-course" aria-label="Today's course">
+                    <span className="course-port">Port</span>
+                    <div className="course-route">
+                      {Array.from({ length: 8 }, (_, i) => (
+                        <i key={i} className={i < completedSessions ? "reached" : ""}>
+                          {i < completedSessions && <b>{i + 1}</b>}
+                        </i>
+                      ))}
+                    </div>
+                    <span className="course-goal" aria-label="Daily goal">
+                      <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M3 9 Q12 1 21 9 V18 H3 Z" /><path d="M3 9 H21 M9 5 V18 M15 5 V18" /><rect x="10.5" y="8" width="3" height="4" rx=".6" /></svg>
                     </span>
-                  </button>
-                </div>
-              </div>
-            )}
+                  </section>
 
-            {focusTab === "today" && (
-              <div className="focus-view stats-view">
-                <div className="today-hero">
-                  <div>
-                    <span>Focused today</span>
-                    <strong>
-                      {Math.floor(trackedMinutes / 60)}h {trackedMinutes % 60}m
-                    </strong>
-                    <small>{completedSessions} sessions completed</small>
-                  </div>
-                  <div
-                    className="goal-ring"
-                    style={
-                      {
-                        "--goal": `${Math.min(100, (trackedMinutes / dailyGoal) * 100) * 3.6}deg`,
-                      } as React.CSSProperties
-                    }
-                  >
-                    <b>{Math.round((trackedMinutes / dailyGoal) * 100)}%</b>
-                    <small>GOAL</small>
-                  </div>
+                  <section className="logbook-plaques">
+                    <div>
+                      <span>Days at sea</span>
+                      <strong>4</strong>
+                      <small>best 9</small>
+                    </div>
+                    <div>
+                      <span>Longest voyage</span>
+                      <strong>45</strong>
+                      <small>min - at 10:05</small>
+                    </div>
+                  </section>
+
+                  <section className="logbook-page">
+                    <header>
+                      <span>Ship's log</span>
+                      <b>Goal {dailyGoal} min</b>
+                    </header>
+                    {log.map(([time, minutes], index) => (
+                      <div className="logbook-entry" key={time}>
+                        <time>{time}</time>
+                        <i aria-hidden="true">
+                          <svg viewBox="0 0 24 24"><path d="M12 3v12M12 4 5 14h7M13 6l5 8h-5M4 16h16l-3 4H7Z" /></svg>
+                        </i>
+                        <span>Sailed {minutes} min</span>
+                        <strong>Leg {completedSessions - index}</strong>
+                      </div>
+                    ))}
+                  </section>
                 </div>
-                <div className="focus-metrics">
-                  <div>
-                    <span>Current streak</span>
-                    <strong>4 days</strong>
-                    <small>Personal best: 9</small>
-                  </div>
-                  <div>
-                    <span>Best session</span>
-                    <strong>45 min</strong>
-                    <small>Today at 10:05</small>
-                  </div>
-                </div>
-                <div className="recent-block">
-                  <div className="stats-heading">
-                    <span>Recent sessions</span>
-                    <b>{dailyGoal} min goal</b>
-                  </div>
-                  {[
-                    ["11:40", "45 min"],
-                    ["10:05", "25 min"],
-                    ["09:20", "25 min"],
-                  ].map(([time, duration], index) => (
-                    <div className="recent-session" key={time}>
-                      <i>
-                        <Icon name="check" size={14} />
-                      </i>
-                      <span>
-                        <b>Focus session</b>
-                        <small>{time}</small>
-                      </span>
+              );
+            })()}
+
+            {focusTab === "week" && (() => {
+              const hm = (m: number) => `${Math.floor(m / 60)}h ${pad(Math.round(m) % 60)}m`;
+              const sailedDays = weekData.map((d, i) => (i > todayIndex ? { ...d, minutes: 0 } : d));
+              const weekSailed = sailedDays.reduce((t, d) => t + d.minutes, 0);
+              const maxMin = Math.max(...sailedDays.map((d) => d.minutes), 1);
+              const weekGoal = 600;
+              const goalPart = Math.min(1, weekSailed / weekGoal);
+              const best = sailedDays.reduce((top, d, i) => (d.minutes > sailedDays[top].minutes ? i : top), 0);
+              const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+              return (
+                <div className="focus-view chart-view">
+                  <section className="chart-week-hero">
+                    <div>
+                      <span>This week</span>
                       <strong>
-                        {index === 0 && trackedMinutes < 45 ? `${trackedMinutes} min` : duration}
+                        {Math.floor(weekSailed / 60)}<em>h</em> {pad(weekSailed % 60)}<em>m</em>
                       </strong>
+                      <small>
+                        {Math.round(weekSailed / sessionLength)} legs at sea
+                      </small>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
+                    <b className="chart-trend">+12% vs last week</b>
+                  </section>
 
-            {focusTab === "week" && (
-              <div className="focus-view stats-view">
-                <div className="week-summary">
-                  <div>
-                    <span>This week</span>
-                    <strong>
-                      {Math.floor(weeklyMinutes / 60)}h {weeklyMinutes % 60}m
-                    </strong>
-                  </div>
-                  <em>+12% vs last week</em>
-                </div>
-                <div className="week-chart">
-                  {weekData.map(({ day, minutes }, index) => (
-                    <div className={index === todayIndex ? "today" : ""} key={`${day}-${index}`}>
-                      <span>
-                        <i
-                          style={{
-                            height: `${Math.max(5, (minutes / Math.max(...weekData.map((item) => item.minutes))) * 100)}%`,
-                          }}
-                        />
+                  <section className="chart-sea" aria-label="Minutes sailed each day">
+                    {sailedDays.map(({ day, minutes }, index) => (
+                      <div
+                        className={`chart-day ${index === todayIndex ? "today" : ""} ${index > todayIndex ? "ahead" : ""}`}
+                        key={`${day}-${index}`}
+                      >
+                        <small>{index > todayIndex ? "" : minutes}</small>
+                        <span>
+                          <i style={{ height: index > todayIndex ? 0 : `${Math.max(4, (minutes / maxMin) * 100)}%` }} />
+                        </span>
+                        <b>{day}</b>
+                      </div>
+                    ))}
+                  </section>
+
+                  <section className="chart-goal">
+                    <header>
+                      <span>Weekly crossing</span>
+                      <b>
+                        {hm(weekSailed)} / {weekGoal / 60}h
+                      </b>
+                    </header>
+                    <div className="chart-goal-route">
+                      <i style={{ width: `${goalPart * 100}%` }} />
+                      <svg className="chart-goal-ship" viewBox="0 0 40 40" style={{ left: `calc(${goalPart * 100}% - 14px)` }} aria-hidden="true">
+                        <path className="ship-sail" d="M21 6 L21 27 L9 27 Z" />
+                        <path className="ship-jib" d="M23 10 L23 27 L31 27 Z" />
+                        <path className="ship-mast" d="M22 4 V29" />
+                        <path className="ship-flag" d="M22 4 L28 5.5 L22 7 Z" />
+                        <path className="ship-hull" d="M5 29 H35 L31 35 H10 Z" />
+                      </svg>
+                      <span className="course-goal" aria-label="Weekly goal">
+                        <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M3 9 Q12 1 21 9 V18 H3 Z" /><path d="M3 9 H21 M9 5 V18 M15 5 V18" /><rect x="10.5" y="8" width="3" height="4" rx=".6" /></svg>
                       </span>
-                      <b>{day}</b>
                     </div>
-                  ))}
+                  </section>
+
+                  <section className="logbook-plaques">
+                    <div>
+                      <span>Daily average</span>
+                      <strong>{Math.round(weekSailed / (todayIndex + 1))}</strong>
+                      <small>min a day</small>
+                    </div>
+                    <div>
+                      <span>Best day</span>
+                      <strong>{sailedDays[best].minutes}</strong>
+                      <small>min - {dayNames[best]}</small>
+                    </div>
+                  </section>
                 </div>
-                <div className="weekly-goal">
-                  <div className="stats-heading">
-                    <span>Weekly goal</span>
-                    <b>{weeklyMinutes} / 600 min</b>
-                  </div>
-                  <span>
-                    <i style={{ width: `${Math.min(100, (weeklyMinutes / 600) * 100)}%` }} />
-                  </span>
-                </div>
-                <div className="focus-metrics weekly-metrics">
-                  <div>
-                    <span>Daily average</span>
-                    <strong>{Math.round(weeklyMinutes / 7)} min</strong>
-                  </div>
-                  <div>
-                    <span>Best day</span>
-                    <strong>Wednesday</strong>
-                  </div>
-                </div>
-              </div>
-            )}
+              );
+            })()}
 
             {focusFullMode && (
               <button
@@ -1543,28 +2036,38 @@ export default function App() {
                 onClick={registerFocusInteraction}
                 aria-label="Exit full focus mode"
               >
-                <div className="full-focus-display">
-                  <div className="split-focus-time">
-                    <strong>{pad(Math.floor(seconds / 60))}</strong>
-                    <i />
-                    <div>
-                      <span>Seconds</span>
-                      <b>{pad(seconds % 60)}</b>
-                      <small>remaining</small>
+                {(() => {
+                  const sailed = Math.min(1, Math.max(0, 1 - seconds / (sessionLength * 60)));
+                  return (
+                    <div className={`sunny-voyage ${focusSceneArt ? "has-scene-art" : ""}`}>
+                      {/* Scene image slot: drop your own artwork at figma/public/focus-scene.png (480x480).
+                          When it loads it replaces the drawn sky, sun, clouds, sea and ship; the time,
+                          tag and progress bar stay on top. Without it the drawn scene is shown. */}
+                      <img
+                        className="focus-scene-art"
+                        src="/focus-scene.png"
+                        alt=""
+                        onLoad={() => setFocusSceneArt(true)}
+                        onError={() => setFocusSceneArt(false)}
+                      />
+                      <VoyageMap leg={completedSessions % 4} sailed={sailed} />
+                      <div className="map-timer">
+                        <div className="map-scroll">
+                          {`${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`.split("").map((ch, i) =>
+                            ch === ":" ? (
+                              <em key={i}>:</em>
+                            ) : (
+                              <b key={i} className={`ink-digit d${i}`}>{ch}</b>
+                            ),
+                          )}
+                        </div>
+                        <span className="map-tag">
+                          Leg {(completedSessions % 4) + 1} of 4 - bound for {CHART_STOPS[(completedSessions % 4) + 1].name}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="split-focus-meta">
-                    <span>Focus session {(completedSessions % 4) + 1}</span>
-                    <small>Tap to return</small>
-                  </div>
-                  <div className="full-focus-progress">
-                    <i
-                      style={{
-                        width: `${Math.min(100, (1 - seconds / (sessionLength * 60)) * 100)}%`,
-                      }}
-                    />
-                  </div>
-                </div>
+                  );
+                })()}
               </button>
             )}
           </div>
@@ -1572,50 +2075,85 @@ export default function App() {
 
         {screen === "focus-settings" && (
           <div className="screen detail-screen">
-            {titleBar("Focus Settings", "Pomodoro", () => open("focus"))}
-            <div className="sub-settings focus-settings-list">
-              <div className="focus-setting-hero">
-                <Icon name="focus" size={31} />
-                <div>
-                  <small>YOUR ROUTINE</small>
-                  <strong>{sessionLength} / 5 / 15</strong>
-                  <span>Focus - Short Break - Long Break</span>
+            {titleBar("Voyage plan", "Captain's watch", () => open("focus"))}
+            <div className="sub-settings focus-settings-list voyage-plan">
+              <section className="plan-route" aria-label="One focus cycle">
+                <header>
+                  <span>One cycle</span>
+                  <b>
+                    {Math.floor((sessionLength * 4 + 5 * 3 + 15) / 60)}h {pad((sessionLength * 4 + 5 * 3 + 15) % 60)}m
+                  </b>
+                </header>
+                <div className="plan-strip">
+                  {[0, 1, 2, 3].map((i) => (
+                    <Fragment key={i}>
+                      <i className="plan-sail" style={{ flexGrow: sessionLength }}>
+                        <svg viewBox="0 0 40 40" aria-hidden="true">
+                          <path className="ship-sail" d="M21 6 L21 27 L9 27 Z" />
+                          <path className="ship-mast" d="M22 4 V29" />
+                          <path className="ship-hull" d="M5 29 H35 L31 35 H10 Z" />
+                        </svg>
+                        <b>{sessionLength}</b>
+                      </i>
+                      {i < 3 ? (
+                        <i className="plan-rest" style={{ flexGrow: 9 }}><b>5</b></i>
+                      ) : (
+                        <i className="plan-harbour" style={{ flexGrow: 15 }}><b>15</b></i>
+                      )}
+                    </Fragment>
+                  ))}
                 </div>
-              </div>
-              <span className="section-label">Focus duration</span>
-              <div className="duration-options">
-                {[15, 25, 45].map((minutes) => (
+                <footer className="plan-legend">
+                  <span><i className="plan-sail" />Focus</span>
+                  <span><i className="plan-rest" />Short rest</span>
+                  <span><i className="plan-harbour" />Long break</span>
+                  <em>minutes</em>
+                </footer>
+              </section>
+
+              <span className="section-label">Leg length</span>
+              <div className="duration-options plan-legs">
+                {([
+                  [15, "Short hop"],
+                  [25, "Steady"],
+                  [45, "Long haul"],
+                ] as const).map(([minutes, name]) => (
                   <button
                     className={sessionLength === minutes ? "selected" : ""}
                     key={minutes}
                     onClick={() => setFocusLength(minutes)}
                   >
-                    {minutes} min
+                    <strong>{minutes}<em>min</em></strong>
+                    <small>{name}</small>
                   </button>
                 ))}
               </div>
-              <span className="section-label">Daily goal</span>
-              <div className="goal-stepper">
-                <button onClick={() => setDailyGoal((goal) => Math.max(30, goal - 30))}>
+
+              <span className="section-label">Daily treasure</span>
+              <div className="goal-stepper plan-goal">
+                <button onClick={() => setDailyGoal((goal) => Math.max(30, goal - 30))} aria-label="Less">
                   <Icon name="minus" />
                 </button>
                 <div>
                   <strong>{dailyGoal} min</strong>
                   <small>
-                    {Math.floor(dailyGoal / 60)}h {dailyGoal % 60}m per day
+                    {Math.floor(dailyGoal / 60)}h {pad(dailyGoal % 60)}m a day - about {Math.ceil(dailyGoal / sessionLength)} legs
                   </small>
                 </div>
-                <button onClick={() => setDailyGoal((goal) => Math.min(480, goal + 30))}>
+                <button onClick={() => setDailyGoal((goal) => Math.min(480, goal + 30))} aria-label="More">
                   <Icon name="plus" />
                 </button>
               </div>
+
               <button className="toggle-setting" onClick={() => setAutoBreak(!autoBreak)}>
                 <span className="setting-symbol">
-                  <Icon name="clock" />
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <circle cx="12" cy="5" r="2" /><path d="M12 7v13M8 10h8M5 14c0 4 3 6 7 6s7-2 7-6" />
+                  </svg>
                 </span>
                 <span>
-                  <b>Auto-start breaks</b>
-                  <small>Begin breaks after focus ends</small>
+                  <b>Drop anchor automatically</b>
+                  <small>Start the rest right after each leg</small>
                 </span>
                 <i className={autoBreak ? "on" : ""}>
                   <u />
@@ -1627,7 +2165,7 @@ export default function App() {
 
         {screen === "room" && (
           <div className="screen detail-screen">
-            {titleBar("My room", "Room controls")}
+            {titleBar("My room", "Quarters")}
             <div className="climate-card">
               <div>
                 <span>Current climate</span>
@@ -1683,7 +2221,7 @@ export default function App() {
 
         {screen === "music" && (
           <div className="screen detail-screen music-screen">
-            {titleBar("Sounds", "Now playing")}
+            {titleBar("Sounds", "Ship's radio")}
             <div className={`album-art ${playing ? "is-playing" : ""}`}>
               <div className="record-lines" />
               <div className="album-center">
@@ -1718,12 +2256,12 @@ export default function App() {
 
         {screen === "settings" && (
           <div className="screen detail-screen">
-            {titleBar("Settings", "Panel controls")}
+            {titleBar("Settings", "Engine room")}
             <div className="settings-list">
               <div className="setting-range">
                 <div className="setting-heading">
                   <span className="setting-symbol">
-                    <Icon name="sun" />
+                    <Icon name="lantern" />
                   </span>
                   <span>
                     <b>Brightness</b>
@@ -1763,7 +2301,7 @@ export default function App() {
               </button>
               <button className="setting-row" onClick={() => open("panel-info")}>
                 <span className="setting-symbol">
-                  <Icon name="info" />
+                  <Icon name="scroll" />
                 </span>
                 <span>
                   <b>Panel info</b>
@@ -1777,7 +2315,7 @@ export default function App() {
 
         {screen === "wifi-settings" && (
           <div className={`screen detail-screen${deskKeyboardOpen ? " wifi-typing" : ""}`}>
-            {titleBar("Wi-Fi", "Connectivity", () => {
+            {titleBar("Wi-Fi", "Signal mast", () => {
               setDeskKeyboardOpen(false);
               setWifiPasswordSsid(null);
               open("settings");
@@ -1969,8 +2507,8 @@ export default function App() {
 
         {screen === "sleep-settings" && (
           <div className="screen detail-screen">
-            {titleBar("Sleep display", "Power control", () => open("settings"))}
-            <div className="sub-settings">
+            {titleBar("Sleep display", "Night watch", () => open("settings"))}
+            <div className="sub-settings sleep-body">
               <div className="sleep-hero">
                 <span>
                   <Icon name="moon" size={32} />
@@ -2020,10 +2558,10 @@ export default function App() {
 
         {screen === "sleep-timeout" && (
           <div className="screen detail-screen">
-            {titleBar("Screen timeout", "Sleep display", () => open("sleep-settings"))}
+            {titleBar("Screen timeout", "Night watch", () => open("sleep-settings"))}
             <div className="timeout-select">
               <div className="timeout-intro">
-                <Icon name="clock" size={25} />
+                <Icon name="hourglass" size={25} />
                 <p>Select how long DeskDeck waits before turning off the display.</p>
               </div>
               <div className="timeout-list">
@@ -2050,10 +2588,10 @@ export default function App() {
 
         {screen === "idle-timeout" && (
           <div className="screen detail-screen">
-            {titleBar("Idle timeout", "Sleep display", () => open("sleep-settings"))}
+            {titleBar("Idle timeout", "Night watch", () => open("sleep-settings"))}
             <div className="timeout-select">
               <div className="timeout-intro">
-                <Icon name="clock" size={25} />
+                <Icon name="hourglass" size={25} />
                 <p>Select how long DeskDeck waits with no touch before showing weather.</p>
               </div>
               <div className="timeout-list">
@@ -2080,25 +2618,25 @@ export default function App() {
 
         {screen === "panel-info" && (
           <div className="screen detail-screen">
-            {titleBar("Panel info", "About DeskDeck", () => open("settings"))}
+            {titleBar("Panel info", "Ship's papers", () => open("settings"))}
             <div className="sub-settings panel-info-body">
               <div className="panel-identity">
                 <span>
-                  <Icon name="info" size={33} />
+                  <Icon name="wrench" size={33} />
                 </span>
                 <div>
                   <small>DESK PANEL</small>
                   <h2>DeskDeck</h2>
-                  <p>ESP32-S3 - 480 × 480</p>
+                  <p>ESP32-S3 - 480x480</p>
                 </div>
               </div>
               <div className="info-list">
                 {[
-                  ["Software", "DeskDeck OS 1.0.0"],
-                  ["Processor", "ESP32-S3 - Dual-core"],
-                  ["Memory", "8 MB PSRAM"],
-                  ["Display", "4.0 inch - 480 × 480"],
-                  ["Network", wifiConnected ? wifiNetwork : "Not connected"],
+                  ["Firmware", "v1.0.0"],
+                  ["Wi-Fi", wifiConnected ? `${wifiNetwork} (-52 dBm)` : "Not connected"],
+                  ["IP address", wifiConnected ? "192.168.1.47" : "--"],
+                  ["Uptime", "3d 7h 20m"],
+                  ["Free memory", "4.3 MB free"],
                 ].map(([label, value]) => (
                   <div className="info-row" key={label}>
                     <span>{label}</span>
@@ -2113,72 +2651,6 @@ export default function App() {
           </div>
         )}
 
-        {screen === "add" && (
-          <div className="screen detail-screen">
-            {titleBar("Add button", "Button library")}
-            <div className="supported-button-list">
-              {supportedButtons.map(({ id, label, description, icon }) => {
-                const isSelected = selectedButtonType === id;
-                return (
-                  <button
-                    className={isSelected ? "selected" : ""}
-                    key={id}
-                    onClick={() => setSelectedButtonType(id)}
-                  >
-                    <span>
-                      <Icon name={icon} />
-                    </span>
-                    <div>
-                      <b>{label}</b>
-                      <small>{description}</small>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="add-confirm">
-              <span>
-                <Icon
-                  name={supportedButtons.find(({ id }) => id === selectedButtonType)!.icon}
-                  size={24}
-                />
-              </span>
-              <div>
-                <small>Selected device</small>
-                <b>{supportedButtons.find(({ id }) => id === selectedButtonType)!.label}</b>
-              </div>
-              <button
-                onClick={() => {
-                  if (selectedButtonType === "camera") {
-                    setCameraName("Office camera");
-                    setCameraTestStatus("");
-                    open("camera-setup");
-                    return;
-                  }
-                  const instanceId = nextAddedButtonId.current++;
-                  const launcherId = `${selectedButtonType}-${instanceId}`;
-                  setAddedButtons((buttons) => [
-                    ...buttons,
-                    {
-                      instanceId,
-                      type: selectedButtonType,
-                      active: false,
-                    },
-                  ]);
-                  setLauncherOrder((order) => [
-                    ...order.filter((id) => id !== "add"),
-                    launcherId,
-                    "add",
-                  ]);
-                  goHome();
-                }}
-              >
-                <Icon name="check" size={18} />
-                OK
-              </button>
-            </div>
-          </div>
-        )}
         {pendingDeleteId !== null && (
           <div className="confirm-scrim" role="dialog" aria-modal="true" aria-label="Remove camera?">
             <div className="confirm-card">
@@ -2207,6 +2679,40 @@ export default function App() {
               </div>
             </div>
           </div>
+        )}
+    </>
+  );
+
+  return (
+    <main className="stage">
+      <section
+        className={`panel screen-${screen}${swipeDx > 0 || swipeSettling ? " swiping" : ""}${swipeSettling ? " swipe-settle" : ""}${swipeDx >= SWIPE_COMMIT ? " swipe-armed" : ""}${noEnter ? " no-enter" : ""}`}
+        style={{ "--brightness": brightness / 100, "--swipe": `${swipeDx}px`, "--swipe-f": swipeDx / 480 } as React.CSSProperties}
+        onPointerDownCapture={onSwipeDown}
+        onPointerMove={onSwipeMove}
+        onPointerUp={onSwipeUp}
+        onPointerCancel={onSwipeUp}
+        onClickCapture={(e) => {
+          if (Date.now() < suppressClickUntil.current && swipeSettling) {
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        }}
+      >
+        {(swipeDx > 0 || swipeSettling) && (
+          <div className="swipe-under" aria-hidden="true">
+            {renderScreens(BACK_TO[screen] ?? "home")}
+          </div>
+        )}
+        {renderScreens(screen)}
+        {screen !== "home" && !focusFullMode && backRef.current && (
+          <>
+            {edgeHintsLeft > 0 && swipeDx === 0 && !noEnter && (
+              <div className="edge-hint" key={screen} aria-hidden="true" onAnimationEnd={() => setEdgeHintsLeft((n) => Math.max(0, n - 1))}>
+                <svg viewBox="0 0 24 24"><path d="M9 5 L16 12 L9 19" /></svg>
+              </div>
+            )}
+          </>
         )}
       </section>
     </main>

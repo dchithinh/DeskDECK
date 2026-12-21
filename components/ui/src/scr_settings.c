@@ -5,6 +5,12 @@
 #include "ui_priv.h"
 #include "ui_theme.h"
 
+#ifndef UI_SIM
+#include "esp_timer.h"
+#include "esp_system.h"
+#include "esp_netif.h"
+#endif
+
 #include <stdio.h>
 #include <string.h>
 
@@ -65,7 +71,10 @@ static lv_obj_t *s_timeout_radios[5];
 static lv_obj_t *s_timeout_checks[5];
 
 /* Info Sub-Screen widgets */
-static lv_obj_t *s_info_net;
+static lv_obj_t *s_info_wifi;
+static lv_obj_t *s_info_ip;
+static lv_obj_t *s_info_up;
+static lv_obj_t *s_info_free;
 
 static void poll_settings(void);
 static void poll_wifi(void);
@@ -116,6 +125,15 @@ static lv_obj_t *make_sub_col(lv_obj_t *root)
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(col, 9, 0);
     lv_obj_set_style_pad_top(col, 12, 0);
+    lv_obj_set_style_pad_bottom(col, 14, 0);
+    /* let a tall screen (e.g. Panel info) scroll vertically; horizontal drags still bubble
+       up to the swipe-back gesture */
+    lv_obj_set_scrollable(col, true);
+    lv_obj_set_scroll_dir(col, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(col, LV_SCROLLBAR_MODE_ACTIVE);
+    /* make the column itself clickable so a drag anywhere on it (its non-clickable cards let
+       the press fall through) starts the scroll, not only a drag that begins on a button */
+    lv_obj_add_flag(col, LV_OBJ_FLAG_CLICKABLE);
     return col;
 }
 
@@ -124,15 +142,35 @@ static lv_obj_t *make_symbol_box(lv_obj_t *parent, const lv_image_dsc_t *src,
 {
     lv_obj_t *icon = lv_obj_create(parent);
 
+    (void)radius;
     ui_strip(icon);
     lv_obj_set_size(icon, box_sz, box_sz);
-    lv_obj_set_style_radius(icon, radius, 0);
-    lv_obj_set_style_bg_color(icon, lv_color_hex(0x2A3318), 0);
-    lv_obj_set_style_bg_opa(icon, LV_OPA_COVER, 0);
+    ui_style_brass_medal(icon);
+    lv_obj_set_style_radius(icon, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_margin_right(icon, 12, 0);
-    ui_icon(icon, src, ico_sz, COL_LIME);
+    ui_icon(icon, src, ico_sz, COL_V_CREAM);
     lv_obj_center(lv_obj_get_child(icon, 0));
     return icon;
+}
+
+/* Parchment screen background + faint grid for every voyage settings screen (figma paper),
+   and its teardown so the grid does not bleed onto the next screen (e.g. Home). */
+static void voyage_bg(lv_obj_t *root)
+{
+    lv_obj_set_style_bg_color(lv_screen_active(), ui_col(COL_V_PAPER), 0);
+    ui_chrome_set_idle(true);
+    ui_voyage_backdrop(root);
+}
+
+static void voyage_bg_exit(void)
+{
+    lv_obj_t *root = ui_content();
+
+    if (root != NULL) {
+        lv_obj_set_style_bg_opa(root, LV_OPA_TRANSP, 0);
+        ui_voyage_backdrop_remove(root);
+    }
+    ui_chrome_set_idle(false);
 }
 
 static lv_obj_t *make_hero_card(lv_obj_t *parent, int32_t h)
@@ -142,14 +180,10 @@ static lv_obj_t *make_hero_card(lv_obj_t *parent, int32_t h)
     ui_strip(card);
     lv_obj_set_width(card, lv_pct(100));
     lv_obj_set_height(card, h);
-    lv_obj_set_style_radius(card, 21, 0);
-    lv_obj_set_style_bg_color(card, lv_color_hex(0x22261D), 0);
-    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_border_color(card, lv_color_hex(0x3E4627), 0);
     lv_obj_set_style_pad_hor(card, 15, 0);
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ui_style_plank(card);
     return card;
 }
 
@@ -188,7 +222,7 @@ static lv_obj_t *setting_row(lv_obj_t *list, const lv_image_dsc_t *src, const ch
 
     ui_strip(row);
     ui_clickable(row);
-    ui_style_card(row);
+    ui_style_plank(row);
     lv_obj_set_width(row, lv_pct(100));
     lv_obj_set_height(row, 70);
     lv_obj_set_style_pad_hor(row, 15, 0);
@@ -204,21 +238,21 @@ static lv_obj_t *setting_row(lv_obj_t *list, const lv_image_dsc_t *src, const ch
     lv_obj_set_height(txt, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(txt, 4, 0);
-    ui_label(txt, title, &ui_font_sg_16, COL_INK);
+    ui_label(txt, title, &ui_font_fredoka_16, COL_V_DEEP);
     {
-        lv_obj_t *s = ui_label(txt, sub, &ui_font_dm_14, COL_MUTED);
+        lv_obj_t *s = ui_label(txt, sub, &ui_font_dm_14, COL_V_MUTED);
         if (sub_out != NULL) {
             *sub_out = s;
         }
     }
     if (trail != NULL) {
-        lv_obj_t *t = ui_label(row, trail, &ui_font_dm_11, COL_LIME);
+        lv_obj_t *t = ui_label(row, trail, &ui_font_dm_11, COL_V_CORAL);
         lv_obj_set_style_margin_right(t, 6, 0);
         if (trail_out != NULL) {
             *trail_out = t;
         }
     }
-    ui_icon(row, &ui_ico_chevron, 20, COL_MUTED);
+    ui_icon(row, &ui_ico_chevron, 20, COL_V_MUTED);
     return row;
 }
 
@@ -229,7 +263,7 @@ static void make_brightness_card(lv_obj_t *list, uint8_t init_bl)
     lv_obj_t *txt;
 
     ui_strip(range);
-    ui_style_card(range);
+    ui_style_plank(range);
     lv_obj_set_width(range, lv_pct(100));
     lv_obj_set_height(range, LV_SIZE_CONTENT);
     lv_obj_set_style_pad_all(range, 16, 0);
@@ -242,7 +276,7 @@ static void make_brightness_card(lv_obj_t *list, uint8_t init_bl)
     lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(head, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
-    (void)make_symbol_box(head, &ui_ico_sun, 42, 14, 24);
+    (void)make_symbol_box(head, &ui_ico_lantern, 42, 14, 24);
 
     txt = lv_obj_create(head);
     ui_strip(txt);
@@ -250,20 +284,20 @@ static void make_brightness_card(lv_obj_t *list, uint8_t init_bl)
     lv_obj_set_height(txt, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(txt, 4, 0);
-    ui_label(txt, "Brightness", &ui_font_sg_16, COL_INK);
-    ui_label(txt, "Display intensity", &ui_font_dm_14, COL_MUTED);
-    s_bright_lab = ui_label(head, "80%", &ui_font_sg_16, COL_LIME);
+    ui_label(txt, "Brightness", &ui_font_fredoka_16, COL_V_DEEP);
+    ui_label(txt, "Display intensity", &ui_font_dm_14, COL_V_MUTED);
+    s_bright_lab = ui_label(head, "80%", &ui_font_fredoka_16, COL_V_CORAL);
 
     s_slider = lv_slider_create(range);
     lv_obj_set_width(s_slider, lv_pct(100));
     lv_obj_set_style_margin_top(s_slider, 16, 0);
     lv_slider_set_range(s_slider, 20, 100);
     lv_slider_set_value(s_slider, (int32_t)init_bl, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(s_slider, ui_col(0x45483F), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s_slider, ui_col(COL_LIME), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(s_slider, ui_col(COL_FACE), LV_PART_KNOB);
+    lv_obj_set_style_bg_color(s_slider, ui_col(0xD8C7A0), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(s_slider, ui_col(COL_V_CORAL), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(s_slider, ui_col(COL_V_BRASS_HI), LV_PART_KNOB);
     lv_obj_set_style_border_width(s_slider, 4, LV_PART_KNOB);
-    lv_obj_set_style_border_color(s_slider, ui_col(COL_LIME), LV_PART_KNOB);
+    lv_obj_set_style_border_color(s_slider, ui_col(COL_V_CORAL), LV_PART_KNOB);
     lv_obj_add_event_cb(s_slider, on_bright, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(s_slider, on_bright_release, LV_EVENT_RELEASED, NULL);
     s_bright_preview_pct = init_bl;
@@ -281,7 +315,8 @@ static void enter_settings(lv_obj_t *root)
     ok = deck_get_obj(s_id_settings, &set);
     fmt_sleep(sleep_buf, sizeof(sleep_buf), ok ? set.attr.settings.sleep.min : 10, true);
 
-    ui_title_bar(root, "PANEL CONTROLS", "Settings");
+    voyage_bg(root);
+    ui_title_bar_voyage(root, "ENGINE ROOM", "Settings", NULL, NULL, NULL);
 
     list = lv_obj_create(root);
     ui_strip(list);
@@ -297,7 +332,7 @@ static void enter_settings(lv_obj_t *root)
                 EVENT_OPEN_WIFI, &s_wifi_sub, &s_wifi_trail);
     setting_row(list, &ui_ico_moon, "Sleep display", sleep_buf, NULL,
                 EVENT_OPEN_SLEEP, &s_sleep_sub, NULL);
-    setting_row(list, &ui_ico_info, "Panel info", "ESP32-S3 - v1.0", NULL,
+    setting_row(list, &ui_ico_scroll, "Panel info", "ESP32-S3 - v1.0", NULL,
                 EVENT_OPEN_INFO, NULL, NULL);
 
     s_seq = 0;
@@ -333,6 +368,7 @@ static void poll_settings(void)
 
 static void exit_settings(void)
 {
+    voyage_bg_exit();
     s_bright_lab = NULL;
     s_slider = NULL;
     s_wifi_sub = NULL;
@@ -350,9 +386,9 @@ static void apply_wifi_dot(deck_wifi_state_t state)
     }
     switch (state) {
     case DECK_WIFI_STATE_CONNECTED:
-        lv_obj_set_style_bg_color(s_wifi_cur_dot, ui_col(COL_LIME), 0);
+        lv_obj_set_style_bg_color(s_wifi_cur_dot, ui_col(COL_V_GREEN), 0);
         lv_obj_set_style_shadow_width(s_wifi_cur_dot, 8, 0);
-        lv_obj_set_style_shadow_color(s_wifi_cur_dot, ui_col(COL_LIME), 0);
+        lv_obj_set_style_shadow_color(s_wifi_cur_dot, ui_col(COL_V_GREEN), 0);
         lv_obj_set_style_shadow_opa(s_wifi_cur_dot, LV_OPA_40, 0);
         break;
     case DECK_WIFI_STATE_CONNECTING:
@@ -370,7 +406,7 @@ static void apply_wifi_dot(deck_wifi_state_t state)
         break;
     case DECK_WIFI_STATE_DISCONNECTED:
     default:
-        lv_obj_set_style_bg_color(s_wifi_cur_dot, ui_col(0x575B52), 0);
+        lv_obj_set_style_bg_color(s_wifi_cur_dot, ui_col(0xC9B78F), 0);
         lv_obj_set_style_shadow_width(s_wifi_cur_dot, 0, 0);
         break;
     }
@@ -460,7 +496,7 @@ static void set_wifi_typing(bool typing)
     }
     if (s_wifi_pass_ta != NULL) {
         lv_obj_set_style_border_color(s_wifi_pass_ta,
-                                      ui_col(typing ? COL_LIME : COL_LINE), 0);
+                                      ui_col(typing ? COL_V_CORAL : COL_V_ROPE), 0);
         lv_obj_set_style_border_opa(s_wifi_pass_ta, typing ? (lv_opa_t)140 : LV_OPA_COVER, 0);
     }
 }
@@ -529,7 +565,7 @@ static void make_wifi_keyboard(void)
     s_wifi_kb = lv_keyboard_create(lv_layer_top());
     lv_obj_set_size(s_wifi_kb, 480, 200);
     lv_obj_align(s_wifi_kb, LV_ALIGN_BOTTOM_MID, 0, 0);
-    ui_style_keyboard(s_wifi_kb);
+    ui_style_keyboard_voyage(s_wifi_kb);
     lv_obj_add_event_cb(s_wifi_kb, on_kb_ready, LV_EVENT_READY, NULL);
     lv_obj_add_event_cb(s_wifi_kb, on_kb_cancel, LV_EVENT_CANCEL, NULL);
     lv_obj_set_hidden(s_wifi_kb, true);
@@ -564,8 +600,8 @@ static void make_wifi_current_card(lv_obj_t *col)
     lv_obj_set_height(txt, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(txt, 4, 0);
-    s_wifi_cur_state = ui_label(txt, "CONNECTED TO", &ui_font_dm_11, COL_MUTED);
-    s_wifi_cur_ssid = ui_label(txt, "Desk Network", &ui_font_sg_16, COL_INK);
+    s_wifi_cur_state = ui_label(txt, "CONNECTED TO", &ui_font_dm_11, COL_V_MUTED);
+    s_wifi_cur_ssid = ui_label(txt, "Desk Network", &ui_font_fredoka_16, COL_V_DEEP);
 
     s_wifi_cur_dot = lv_obj_create(cur);
     ui_strip(s_wifi_cur_dot);
@@ -585,7 +621,7 @@ static void paint_scan_btn(void)
     lab = lv_obj_get_child(s_wifi_scan_btn, 0);
     if (lab != NULL) {
         lv_label_set_text(lab, busy ? "Scanning..." : "Scan");
-        lv_obj_set_style_text_color(lab, ui_col(busy ? COL_MUTED : COL_INK), 0);
+        lv_obj_set_style_text_color(lab, ui_col(busy ? COL_V_MUTED : COL_V_DEEP), 0);
     }
     if (busy) {
         lv_obj_add_state(s_wifi_scan_btn, LV_STATE_DISABLED);
@@ -685,7 +721,7 @@ static void open_wifi_setup(const char *ssid)
     ui_strip(scrim);
     lv_obj_set_clickable(scrim, true);
     lv_obj_set_size(scrim, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_bg_color(scrim, ui_col(0x11120F), 0);
+    lv_obj_set_style_bg_color(scrim, ui_col(0x0E3550), 0);
     lv_obj_set_style_bg_opa(scrim, (lv_opa_t)184, 0);
     lv_obj_add_event_cb(scrim, on_wifi_setup_scrim, LV_EVENT_CLICKED, NULL);
     s_wifi_setup = scrim;
@@ -698,10 +734,10 @@ static void open_wifi_setup(const char *ssid)
     lv_obj_set_height(card, LV_SIZE_CONTENT);
     lv_obj_set_style_pad_all(card, 16, 0);
     lv_obj_set_style_pad_top(card, 20, 0);
-    lv_obj_set_style_bg_color(card, ui_col(COL_CARD), 0);
+    lv_obj_set_style_bg_color(card, ui_col(COL_V_PARCH), 0);
     lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_border_color(card, ui_col(COL_LINE), 0);
+    lv_obj_set_style_border_color(card, ui_col(COL_V_ROPE), 0);
     lv_obj_set_style_radius(card, 22, 0);
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(card, 6, 0);
@@ -714,27 +750,27 @@ static void open_wifi_setup(const char *ssid)
     ui_clickable(close_btn);
     lv_obj_set_size(close_btn, 32, 32);
     lv_obj_set_style_radius(close_btn, 10, 0);
-    lv_obj_set_style_bg_color(close_btn, ui_col(COL_CARD), 0);
+    lv_obj_set_style_bg_color(close_btn, ui_col(COL_V_PARCH), 0);
     lv_obj_set_style_bg_opa(close_btn, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(close_btn, 1, 0);
-    lv_obj_set_style_border_color(close_btn, ui_col(COL_LINE), 0);
+    lv_obj_set_style_border_color(close_btn, ui_col(COL_V_ROPE), 0);
     lv_obj_add_flag(close_btn, LV_OBJ_FLAG_IGNORE_LAYOUT);
     lv_obj_align(close_btn, LV_ALIGN_TOP_RIGHT, -12, -8);
-    lv_obj_center(ui_label(close_btn, "x", &ui_font_dm_14, COL_MUTED));
+    lv_obj_center(ui_label(close_btn, "x", &ui_font_dm_14, COL_V_MUTED));
     lv_obj_add_event_cb(close_btn, on_wifi_setup_close, LV_EVENT_CLICKED, NULL);
 
     ico_box = lv_obj_create(card);
     ui_strip(ico_box);
     lv_obj_set_size(ico_box, 46, 46);
     lv_obj_set_style_radius(ico_box, 15, 0);
-    lv_obj_set_style_bg_color(ico_box, ui_col(COL_ICON_BG), 0);
+    lv_obj_set_style_bg_color(ico_box, ui_col(COL_V_NAVY), 0);
     lv_obj_set_style_bg_opa(ico_box, LV_OPA_COVER, 0);
     lv_obj_set_style_margin_bottom(ico_box, 5, 0);
-    ui_icon(ico_box, &ui_ico_wifi, 22, COL_LIME);
+    ui_icon(ico_box, &ui_ico_wifi, 22, COL_V_CORAL);
     lv_obj_center(lv_obj_get_child(ico_box, 0));
 
-    ui_label(card, ssid, &ui_font_sg_16, COL_INK);
-    ui_label(card, "Network setup", &ui_font_dm_11, COL_MUTED);
+    ui_label(card, ssid, &ui_font_fredoka_16, COL_V_DEEP);
+    ui_label(card, "Network setup", &ui_font_dm_11, COL_V_MUTED);
 
     if (can_forget) {
         forget = lv_button_create(card);
@@ -746,9 +782,9 @@ static void open_wifi_setup(const char *ssid)
         lv_obj_set_style_pad_top(forget, 12, 0);
         lv_obj_set_style_border_width(forget, 1, 0);
         lv_obj_set_style_border_side(forget, LV_BORDER_SIDE_TOP, 0);
-        lv_obj_set_style_border_color(forget, ui_col(COL_LINE), 0);
+        lv_obj_set_style_border_color(forget, ui_col(COL_V_ROPE), 0);
         lv_obj_set_style_bg_opa(forget, LV_OPA_TRANSP, 0);
-        lv_obj_center(ui_label(forget, "Forget", &ui_font_dm_14, COL_MUTED));
+        lv_obj_center(ui_label(forget, "Forget", &ui_font_dm_14, COL_V_MUTED));
         lv_obj_add_event_cb(forget, on_wifi_forget, LV_EVENT_SHORT_CLICKED, NULL);
     }
 }
@@ -784,7 +820,7 @@ static void paint_wifi_list(const deck_settings_wifi_t *w)
 
         ui_strip(row);
         ui_clickable(row);
-        ui_style_card(row);
+        ui_style_plank(row);
         lv_obj_set_width(row, lv_pct(100));
         lv_obj_set_height(row, 52);
         lv_obj_set_style_radius(row, 17, 0);
@@ -794,20 +830,20 @@ static void paint_wifi_list(const deck_settings_wifi_t *w)
                 LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_column(row, 11, 0);
         if (current) {
-            lv_obj_set_style_border_color(row, lv_color_hex(0x3E4627), 0);
-            lv_obj_set_style_bg_color(row, lv_color_hex(0x22261D), 0);
+            lv_obj_set_style_border_color(row, ui_col(COL_V_NAVY), 0);
+            lv_obj_set_style_bg_color(row, ui_col(0xDBE8E1), 0);
         }
-        ui_icon(row, &ui_ico_wifi, 22, COL_LIME);
+        ui_icon(row, &ui_ico_wifi, 22, COL_V_CORAL);
         txt = lv_obj_create(row);
         ui_strip(txt);
         lv_obj_set_flex_grow(txt, 1);
         lv_obj_set_height(txt, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_style_pad_row(txt, 3, 0);
-        ui_label(txt, w->aps[i].ssid, &ui_font_sg_16, COL_INK);
+        ui_label(txt, w->aps[i].ssid, &ui_font_fredoka_16, COL_V_DEEP);
         snprintf(meta, sizeof(meta), "%s signal - %s", rssi_label(w->aps[i].rssi), kind);
-        ui_label(txt, meta, &ui_font_dm_11, COL_MUTED);
-        ui_icon(row, saved || w->aps[i].open ? &ui_ico_check : &ui_ico_chevron, 18, COL_MUTED);
+        ui_label(txt, meta, &ui_font_dm_11, COL_V_MUTED);
+        ui_icon(row, saved || w->aps[i].open ? &ui_ico_check : &ui_ico_chevron, 18, COL_V_MUTED);
         lv_obj_add_event_cb(row, on_wifi_ap_click, LV_EVENT_SHORT_CLICKED,
                             (void *)(uintptr_t)(i + 1u));
         lv_obj_add_event_cb(row, on_wifi_ap_long, LV_EVENT_LONG_PRESSED,
@@ -829,7 +865,7 @@ static void make_wifi_sheet(lv_obj_t *col)
     lv_obj_set_flex_flow(s_wifi_sheet, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(s_wifi_sheet, 9, 0);
 
-    lab = ui_label(s_wifi_sheet, "Password", &ui_font_dm_11, COL_MUTED);
+    lab = ui_label(s_wifi_sheet, "Password", &ui_font_dm_11, COL_V_RUST);
     lv_obj_set_style_text_font(lab, &ui_font_dm_11, 0);
 
     s_wifi_pass_ta = lv_textarea_create(s_wifi_sheet);
@@ -854,8 +890,8 @@ static void make_wifi_sheet(lv_obj_t *col)
     ui_clickable(cancel);
     lv_obj_set_flex_grow(cancel, 1);
     lv_obj_set_height(cancel, 44);
-    ui_style_outline_button(cancel);
-    lv_obj_center(ui_label(cancel, "Cancel", &ui_font_dm_14, COL_INK));
+    ui_style_parch_button(cancel);
+    lv_obj_center(ui_label(cancel, "Cancel", &ui_font_dm_14, COL_V_DEEP));
     lv_obj_add_event_cb(cancel, on_sheet_cancel, LV_EVENT_SHORT_CLICKED, NULL);
 
     connect = lv_button_create(actions);
@@ -863,8 +899,8 @@ static void make_wifi_sheet(lv_obj_t *col)
     ui_clickable(connect);
     lv_obj_set_flex_grow(connect, 1);
     lv_obj_set_height(connect, 44);
-    ui_style_primary_button(connect);
-    lv_obj_center(ui_label(connect, "Connect", &ui_font_dm_14, COL_LIME_INK));
+    ui_style_coral_button(connect);
+    lv_obj_center(ui_label(connect, "Connect", &ui_font_dm_14, COL_V_CREAM));
     lv_obj_add_event_cb(connect, on_sheet_connect, LV_EVENT_SHORT_CLICKED, NULL);
 
     lv_obj_set_hidden(s_wifi_sheet, true);
@@ -876,20 +912,21 @@ static void enter_wifi(lv_obj_t *root)
 
     s_id_settings = deck_create(DECK_TYPE_SETTINGS, "Settings");
     (void)deck_action(s_id_settings, DECK_ACT_SCAN_WIFI, NULL);
-    ui_title_bar_back(root, "CONNECTIVITY", "Wi-Fi", on_back_settings);
+    voyage_bg(root);
+    ui_title_bar_voyage(root, "SIGNAL MAST", "Wi-Fi", on_back_settings, NULL, NULL);
     col = make_sub_col(root);
     lv_obj_set_style_pad_row(col, 7, 0);
 
     make_wifi_current_card(col);
-    s_wifi_sec_label = ui_label(col, "IN RANGE", &ui_font_dm_11, COL_MUTED);
+    s_wifi_sec_label = ui_label(col, "IN RANGE", &ui_font_dm_11, COL_V_MUTED);
 
     s_wifi_scan_btn = lv_button_create(col);
     ui_strip(s_wifi_scan_btn);
     ui_clickable(s_wifi_scan_btn);
     lv_obj_set_width(s_wifi_scan_btn, lv_pct(100));
     lv_obj_set_height(s_wifi_scan_btn, 36);
-    ui_style_outline_button(s_wifi_scan_btn);
-    lv_obj_center(ui_label(s_wifi_scan_btn, "Scan", &ui_font_dm_14, COL_INK));
+    ui_style_parch_button(s_wifi_scan_btn);
+    lv_obj_center(ui_label(s_wifi_scan_btn, "Scan", &ui_font_dm_14, COL_V_DEEP));
     lv_obj_add_event_cb(s_wifi_scan_btn, on_wifi_scan, LV_EVENT_SHORT_CLICKED, NULL);
 
     s_wifi_list = lv_obj_create(col);
@@ -934,6 +971,7 @@ static void poll_wifi(void)
 
 static void exit_wifi(void)
 {
+    voyage_bg_exit();
     close_wifi_setup();
     if (s_wifi_kb != NULL) {
         lv_obj_delete(s_wifi_kb);
@@ -965,9 +1003,7 @@ static void paint_toggle_night(bool nd)
     if (s_night_track == NULL || s_night_knob == NULL) {
         return;
     }
-    lv_obj_set_style_bg_color(s_night_track, ui_col(nd ? COL_LIME : 0x4A4D46), 0);
-    lv_obj_set_style_bg_color(s_night_knob, ui_col(nd ? COL_LIME_INK : 0xA9ADA4), 0);
-    lv_obj_align(s_night_knob, nd ? LV_ALIGN_RIGHT_MID : LV_ALIGN_LEFT_MID, 0, 0);
+    ui_style_voyage_switch(s_night_track, s_night_knob, nd);
 }
 
 static void on_open_timeout_scr(lv_event_t *e)
@@ -989,7 +1025,7 @@ static lv_obj_t *make_sleep_timeout_row(lv_obj_t *col)
 
     ui_strip(btn);
     ui_clickable(btn);
-    ui_style_card(btn);
+    ui_style_plank(btn);
     lv_obj_set_width(btn, lv_pct(100));
     lv_obj_set_height(btn, 62);
     lv_obj_set_style_radius(btn, 19, 0);
@@ -1004,12 +1040,12 @@ static lv_obj_t *make_sleep_timeout_row(lv_obj_t *col)
     lv_obj_set_height(txt, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(txt, 4, 0);
-    ui_label(txt, "Screen timeout", &ui_font_sg_16, COL_INK);
-    ui_label(txt, "Choose when the display sleeps", &ui_font_dm_11, COL_MUTED);
+    ui_label(txt, "Screen timeout", &ui_font_fredoka_16, COL_V_DEEP);
+    ui_label(txt, "Choose when the display sleeps", &ui_font_dm_11, COL_V_MUTED);
 
-    s_sleep_opt_val = ui_label(btn, "10 min", &ui_font_sg_16, COL_LIME);
+    s_sleep_opt_val = ui_label(btn, "10 min", &ui_font_fredoka_16, COL_V_CORAL);
     lv_obj_set_style_margin_right(s_sleep_opt_val, 8, 0);
-    ui_icon(btn, &ui_ico_chevron, 20, COL_MUTED);
+    ui_icon(btn, &ui_ico_chevron, 20, COL_V_MUTED);
     return btn;
 }
 
@@ -1020,7 +1056,7 @@ static lv_obj_t *make_idle_timeout_row(lv_obj_t *col)
 
     ui_strip(btn);
     ui_clickable(btn);
-    ui_style_card(btn);
+    ui_style_plank(btn);
     lv_obj_set_width(btn, lv_pct(100));
     lv_obj_set_height(btn, 62);
     lv_obj_set_style_radius(btn, 19, 0);
@@ -1035,12 +1071,12 @@ static lv_obj_t *make_idle_timeout_row(lv_obj_t *col)
     lv_obj_set_height(txt, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(txt, 4, 0);
-    ui_label(txt, "Idle timeout", &ui_font_sg_16, COL_INK);
-    ui_label(txt, "Show weather when unused", &ui_font_dm_11, COL_MUTED);
+    ui_label(txt, "Idle timeout", &ui_font_fredoka_16, COL_V_DEEP);
+    ui_label(txt, "Show weather when unused", &ui_font_dm_11, COL_V_MUTED);
 
-    s_idle_opt_val = ui_label(btn, "Never", &ui_font_sg_16, COL_LIME);
+    s_idle_opt_val = ui_label(btn, "Never", &ui_font_fredoka_16, COL_V_CORAL);
     lv_obj_set_style_margin_right(s_idle_opt_val, 8, 0);
-    ui_icon(btn, &ui_ico_chevron, 20, COL_MUTED);
+    ui_icon(btn, &ui_ico_chevron, 20, COL_V_MUTED);
     return btn;
 }
 
@@ -1051,7 +1087,7 @@ static void make_night_toggle(lv_obj_t *col)
 
     ui_strip(row);
     ui_clickable(row);
-    ui_style_card(row);
+    ui_style_plank(row);
     lv_obj_set_width(row, lv_pct(100));
     lv_obj_set_height(row, 69);
     lv_obj_set_style_radius(row, 19, 0);
@@ -1067,8 +1103,8 @@ static void make_night_toggle(lv_obj_t *col)
     lv_obj_set_height(txt, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(txt, 4, 0);
-    ui_label(txt, "Night dimming", &ui_font_sg_16, COL_INK);
-    ui_label(txt, "Lower brightness after 10 PM", &ui_font_dm_11, COL_MUTED);
+    ui_label(txt, "Night dimming", &ui_font_fredoka_16, COL_V_DEEP);
+    ui_label(txt, "Lower brightness after 10 PM", &ui_font_dm_11, COL_V_MUTED);
 
     s_night_track = lv_obj_create(row);
     ui_strip(s_night_track);
@@ -1092,7 +1128,8 @@ static void enter_sleep(lv_obj_t *root)
     lv_obj_t *note;
 
     s_id_settings = deck_create(DECK_TYPE_SETTINGS, "Settings");
-    ui_title_bar_back(root, "POWER CONTROL", "Sleep display", on_back_settings);
+    voyage_bg(root);
+    ui_title_bar_voyage(root, "NIGHT WATCH", "Sleep display", on_back_settings, NULL, NULL);
     col = make_sub_col(root);
 
     hero = make_hero_card(col, 72);
@@ -1103,12 +1140,12 @@ static void enter_sleep(lv_obj_t *root)
     lv_obj_set_height(txt, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(txt, 4, 0);
-    ui_label(txt, "DISPLAY TURNS OFF", &ui_font_dm_11, COL_MUTED);
-    s_sleep_hero_val = ui_label(txt, "After 10 min", &ui_font_sg_16, COL_INK);
+    ui_label(txt, "DISPLAY TURNS OFF", &ui_font_dm_11, COL_V_MUTED);
+    s_sleep_hero_val = ui_label(txt, "After 10 min", &ui_font_fredoka_16, COL_V_DEEP);
 
-    ui_label(col, "SLEEP AFTER", &ui_font_dm_11, COL_MUTED);
+    ui_label(col, "SLEEP AFTER", &ui_font_dm_11, COL_V_MUTED);
     (void)make_sleep_timeout_row(col);
-    ui_label(col, "IDLE AFTER", &ui_font_dm_11, COL_MUTED);
+    ui_label(col, "IDLE AFTER", &ui_font_dm_11, COL_V_MUTED);
     (void)make_idle_timeout_row(col);
     make_night_toggle(col);
 
@@ -1119,8 +1156,8 @@ static void enter_sleep(lv_obj_t *root)
     lv_obj_set_flex_flow(note, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(note, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(note, 8, 0);
-    ui_icon(note, &ui_ico_spark, 18, COL_LIME);
-    ui_label(note, "Tap the screen once to wake DeskDeck.", &ui_font_dm_11, COL_MUTED);
+    ui_icon(note, &ui_ico_spark, 18, COL_V_CORAL);
+    ui_label(note, "Tap the screen once to wake DeskDeck.", &ui_font_dm_11, COL_V_MUTED);
 
     s_seq = 0;
     poll_sleep();
@@ -1158,6 +1195,7 @@ static void poll_sleep(void)
 
 static void exit_sleep(void)
 {
+    voyage_bg_exit();
     s_sleep_hero_val = NULL;
     s_sleep_opt_val = NULL;
     s_idle_opt_val = NULL;
@@ -1188,12 +1226,12 @@ static void make_timeout_intro(lv_obj_t *col)
     lv_obj_t *intro = make_hero_card(col, 58);
     lv_obj_t *p;
 
-    ui_icon(intro, &ui_ico_clock, 24, COL_LIME);
+    ui_icon(intro, &ui_ico_hourglass, 24, COL_V_CORAL);
     p = ui_label(intro,
                  s_timeout_idle
                      ? "Select how long DeskDeck waits with no touch before showing weather."
                      : "Select how long DeskDeck waits before turning off the display.",
-                 &ui_font_dm_11, COL_MUTED);
+                 &ui_font_dm_11, COL_V_MUTED);
     lv_label_set_long_mode(p, LV_LABEL_LONG_WRAP);
     lv_obj_set_flex_grow(p, 1);
 }
@@ -1216,7 +1254,7 @@ static void make_timeout_row(lv_obj_t *card, size_t idx)
     if (idx < 4) {
         lv_obj_set_style_border_width(row, 1, 0);
         lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
-        lv_obj_set_style_border_color(row, ui_col(COL_LINE), 0);
+        lv_obj_set_style_border_color(row, ui_col(COL_V_ROPE), 0);
     }
     lv_obj_add_event_cb(row, on_timeout_select, LV_EVENT_SHORT_CLICKED,
                         (void *)(uintptr_t)opt->min);
@@ -1227,8 +1265,8 @@ static void make_timeout_row(lv_obj_t *card, size_t idx)
     lv_obj_set_height(txt, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(txt, 4, 0);
-    ui_label(txt, opt->label, &ui_font_sg_16, COL_INK);
-    ui_label(txt, s_timeout_idle ? opt->idle_desc : opt->desc, &ui_font_dm_11, COL_MUTED);
+    ui_label(txt, opt->label, &ui_font_fredoka_16, COL_V_DEEP);
+    ui_label(txt, s_timeout_idle ? opt->idle_desc : opt->desc, &ui_font_dm_11, COL_V_MUTED);
 
     radio = lv_obj_create(row);
     ui_strip(radio);
@@ -1236,7 +1274,7 @@ static void make_timeout_row(lv_obj_t *card, size_t idx)
     lv_obj_set_style_radius(radio, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(radio, 1, 0);
     lv_obj_set_style_bg_opa(radio, LV_OPA_COVER, 0);
-    chk = ui_icon(radio, &ui_ico_check, 16, COL_LIME_INK);
+    chk = ui_icon(radio, &ui_ico_check, 16, COL_V_CREAM);
     lv_obj_center(chk);
 
     s_timeout_rows[idx] = row;
@@ -1250,7 +1288,7 @@ static void make_timeout_list(lv_obj_t *col)
     size_t i;
 
     ui_strip(card);
-    ui_style_card(card);
+    ui_style_plank(card);
     lv_obj_set_width(card, lv_pct(100));
     lv_obj_set_height(card, LV_SIZE_CONTENT);
     lv_obj_set_style_radius(card, 20, 0);
@@ -1267,8 +1305,9 @@ static void enter_timeout(lv_obj_t *root)
     lv_obj_t *col;
 
     s_id_settings = deck_create(DECK_TYPE_SETTINGS, "Settings");
-    ui_title_bar_back(root, "SLEEP DISPLAY",
-                      s_timeout_idle ? "Idle timeout" : "Screen timeout", on_back_sleep);
+    voyage_bg(root);
+    ui_title_bar_voyage(root, "NIGHT WATCH",
+                        s_timeout_idle ? "Idle timeout" : "Screen timeout", on_back_sleep, NULL, NULL);
     col = make_sub_col(root);
 
     make_timeout_intro(col);
@@ -1300,15 +1339,15 @@ static void paint_timeout_row(size_t idx, bool selected)
         return;
     }
     if (selected) {
-        lv_obj_set_style_bg_color(row, ui_col(0x272B1E), 0);
+        lv_obj_set_style_bg_color(row, ui_col(0xDBE8E1), 0);
         lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(radio, ui_col(COL_LIME), 0);
-        lv_obj_set_style_bg_color(radio, ui_col(COL_LIME), 0);
+        lv_obj_set_style_border_color(radio, ui_col(COL_V_CORAL), 0);
+        lv_obj_set_style_bg_color(radio, ui_col(COL_V_CORAL), 0);
         lv_obj_set_hidden(chk, false);
     } else {
         lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_border_color(radio, ui_col(0x51554C), 0);
-        lv_obj_set_style_bg_color(radio, ui_col(0x55594F), 0);
+        lv_obj_set_style_border_color(radio, ui_col(0xAE8551), 0);
+        lv_obj_set_style_bg_color(radio, ui_col(0xFFF9E6), 0);
         lv_obj_set_hidden(chk, true);
     }
 }
@@ -1331,6 +1370,7 @@ static void poll_sleep_timeout(void)
 
 static void exit_sleep_timeout(void)
 {
+    voyage_bg_exit();
     size_t i;
 
     for (i = 0; i < 5; i++) {
@@ -1347,20 +1387,79 @@ static lv_obj_t *make_info_row(lv_obj_t *list, const char *label, const char *va
     lv_obj_t *row = lv_obj_create(list);
     lv_obj_t *v;
 
+    lv_obj_t *lab;
+
     ui_strip(row);
     lv_obj_set_width(row, lv_pct(100));
-    lv_obj_set_height(row, 40);
-    lv_obj_set_style_pad_hor(row, 14, 0);
+    lv_obj_set_height(row, 47);
+    lv_obj_set_style_pad_hor(row, 18, 0);
     if (!last) {
         lv_obj_set_style_border_width(row, 1, 0);
         lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
-        lv_obj_set_style_border_color(row, ui_col(COL_LINE), 0);
+        lv_obj_set_style_border_color(row, ui_col(COL_V_ROPE), 0);
+        lv_obj_set_style_border_opa(row, (lv_opa_t)46, 0);
     }
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ui_label(row, label, &ui_font_dm_11, COL_MUTED);
-    v = ui_label(row, val, &ui_font_sg_12, COL_INK);
+    lab = ui_label(row, label, &ui_font_dm_bold_11, COL_V_RUST);
+    lv_obj_set_style_text_letter_space(lab, 1, 0);
+    v = ui_label(row, val, &ui_font_fredoka_15, COL_V_DEEP);
     return v;
+}
+
+static void fmt_uptime(char *buf, size_t n)
+{
+#ifdef UI_SIM
+    uint32_t sec = (uint32_t)(lv_tick_get() / 1000u);
+#else
+    uint32_t sec = (uint32_t)(esp_timer_get_time() / 1000000);
+#endif
+    uint32_t d = sec / 86400u, h = (sec / 3600u) % 24u, m = (sec / 60u) % 60u;
+
+    if (d > 0u) {
+        snprintf(buf, n, "%ud %uh %um", (unsigned)d, (unsigned)h, (unsigned)m);
+    } else if (h > 0u) {
+        snprintf(buf, n, "%uh %um", (unsigned)h, (unsigned)m);
+    } else {
+        snprintf(buf, n, "%um", (unsigned)m);
+    }
+}
+
+static void fmt_free_mem(char *buf, size_t n)
+{
+#ifdef UI_SIM
+    snprintf(buf, n, "4.3 MB free");
+#else
+    uint32_t kb = (uint32_t)(esp_get_free_heap_size() / 1024u);
+
+    if (kb >= 1024u) {
+        snprintf(buf, n, "%u.%u MB free", (unsigned)(kb / 1024u), (unsigned)(((kb % 1024u) * 10u) / 1024u));
+    } else {
+        snprintf(buf, n, "%u KB free", (unsigned)kb);
+    }
+#endif
+}
+
+static void fmt_ip(char *buf, size_t n, bool connected)
+{
+    if (!connected) {
+        snprintf(buf, n, "--");
+        return;
+    }
+#ifdef UI_SIM
+    snprintf(buf, n, "192.168.1.47");
+#else
+    {
+        esp_netif_t *nif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+        esp_netif_ip_info_t ip;
+
+        if (nif != NULL && esp_netif_get_ip_info(nif, &ip) == ESP_OK && ip.ip.addr != 0u) {
+            snprintf(buf, n, IPSTR, IP2STR(&ip.ip));
+        } else {
+            snprintf(buf, n, "--");
+        }
+    }
+#endif
 }
 
 static void on_reboot(lv_event_t *e)
@@ -1378,45 +1477,44 @@ static void enter_info(lv_obj_t *root)
     lv_obj_t *reboot;
 
     s_id_settings = deck_create(DECK_TYPE_SETTINGS, "Settings");
-    ui_title_bar_back(root, "ABOUT DESKDECK", "Panel info", on_back_settings);
+    voyage_bg(root);
+    ui_title_bar_voyage(root, "SHIP'S PAPERS", "Panel info", on_back_settings, NULL, NULL);
     col = make_sub_col(root);
 
     hero = make_hero_card(col, 86);
-    (void)make_symbol_box(hero, &ui_ico_info, 52, 17, 33);
+    (void)make_symbol_box(hero, &ui_ico_wrench, 52, 17, 33);
     txt = lv_obj_create(hero);
     ui_strip(txt);
     lv_obj_set_flex_grow(txt, 1);
     lv_obj_set_height(txt, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(txt, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(txt, 4, 0);
-    ui_label(txt, "DESK PANEL", &ui_font_dm_11, COL_LIME);
-    ui_label(txt, "DeskDeck", &ui_font_sg_22, COL_INK);
-    ui_label(txt, "ESP32-S3 - 480 × 480", &ui_font_dm_11, COL_MUTED);
+    ui_label(txt, "DESK PANEL", &ui_font_dm_11, COL_V_CORAL);
+    ui_label(txt, "DeskDeck", &ui_font_fredoka_19, COL_V_DEEP);
+    ui_label(txt, "ESP32-S3 - 480x480", &ui_font_dm_11, COL_V_MUTED);
 
     list = lv_obj_create(col);
     ui_strip(list);
-    ui_style_card(list);
     lv_obj_set_width(list, lv_pct(100));
-    lv_obj_set_height(list, 1);
-    lv_obj_set_flex_grow(list, 1);
-    lv_obj_set_style_min_height(list, 0, 0);
-    lv_obj_set_style_radius(list, 19, 0);
+    lv_obj_set_height(list, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    lv_obj_set_style_margin_top(list, 4, 0);
+    ui_style_plank(list);
 
-    (void)make_info_row(list, "Software", "DeskDeck OS 1.0.0", false);
-    (void)make_info_row(list, "Processor", "ESP32-S3 - Dual-core", false);
-    (void)make_info_row(list, "Memory", "8 MB PSRAM", false);
-    (void)make_info_row(list, "Display", "4.0 inch - 480 × 480", false);
-    s_info_net = make_info_row(list, "Network", "Desk Network", true);
+    (void)make_info_row(list, "FIRMWARE", "v1.0.0", false);
+    s_info_wifi = make_info_row(list, "WI-FI", "--", false);
+    s_info_ip = make_info_row(list, "IP ADDRESS", "--", false);
+    s_info_up = make_info_row(list, "UPTIME", "--", false);
+    s_info_free = make_info_row(list, "FREE MEMORY", "--", true);
 
     reboot = lv_button_create(col);
     ui_strip(reboot);
+    lv_obj_set_style_margin_top(reboot, 4, 0);
     ui_clickable(reboot);
     lv_obj_set_width(reboot, lv_pct(100));
     lv_obj_set_height(reboot, 44);
-    ui_style_primary_button(reboot);
-    lv_obj_center(ui_label(reboot, "Reboot", &ui_font_sg_16, COL_LIME_INK));
+    ui_style_coral_button(reboot);
+    lv_obj_center(ui_label(reboot, "Reboot", &ui_font_fredoka_16, COL_V_CREAM));
     lv_obj_add_event_cb(reboot, on_reboot, LV_EVENT_SHORT_CLICKED, NULL);
 
     s_seq = 0;
@@ -1426,18 +1524,29 @@ static void enter_info(lv_obj_t *root)
 static void poll_info(void)
 {
     deck_obj_t set;
+    char buf[48];
+    bool connected;
 
-    if (s_info_net == NULL || !deck_get_obj(s_id_settings, &set) || set.seq == s_seq) {
+    if (s_info_up == NULL || !deck_get_obj(s_id_settings, &set)) {
         return;
     }
-    s_seq = set.seq;
-    lv_label_set_text(s_info_net,
-                      set.attr.settings.wifi.on ? set.attr.settings.wifi.ssid : "Not connected");
+    connected = set.attr.settings.wifi.state == DECK_WIFI_STATE_CONNECTED;
+    lv_label_set_text(s_info_wifi, connected ? set.attr.settings.wifi.ssid : "Not connected");
+    fmt_ip(buf, sizeof(buf), connected);
+    lv_label_set_text(s_info_ip, buf);
+    fmt_uptime(buf, sizeof(buf));
+    lv_label_set_text(s_info_up, buf);
+    fmt_free_mem(buf, sizeof(buf));
+    lv_label_set_text(s_info_free, buf);
 }
 
 static void exit_info(void)
 {
-    s_info_net = NULL;
+    voyage_bg_exit();
+    s_info_wifi = NULL;
+    s_info_ip = NULL;
+    s_info_up = NULL;
+    s_info_free = NULL;
 }
 
 void scr_settings_reg(void)

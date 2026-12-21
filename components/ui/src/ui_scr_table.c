@@ -8,7 +8,6 @@ void scr_focus_reg(void);
 void scr_room_reg(void);
 void scr_music_reg(void);
 void scr_settings_reg(void);
-void scr_add_reg(void);
 void scr_camera_reg(void);
 void scr_weather_reg(void);
 
@@ -30,7 +29,6 @@ void ui_scr_reg_all(void)
     scr_room_reg();
     scr_music_reg();
     scr_settings_reg();
-    scr_add_reg();
     scr_camera_reg();
     scr_weather_reg();
 }

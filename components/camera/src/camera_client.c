@@ -28,7 +28,11 @@ size_t camera_client_copy_frame(uint8_t *destination, size_t capacity, uint32_t 
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#ifdef UI_SIM
 #include "libs/tjpgd/tjpgd.h"
+#else
+#include "esp_jpeg_dec.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -37,6 +41,12 @@ size_t camera_client_copy_frame(uint8_t *destination, size_t capacity, uint32_t 
 /* Kept modest on purpose: the worker stack is small, so the read buffer is a
    static buffer rather than a large stack array. */
 #define CAMERA_READ_CHUNK_BYTES 2048
+#ifdef UI_SIM
+#define CAMERA_FRAME_ALLOC(n) heap_caps_malloc((n), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
+#else
+/* esp_new_jpeg writes RGB565 with SIMD and needs a 16-byte aligned destination. */
+#define CAMERA_FRAME_ALLOC(n) heap_caps_aligned_alloc(16, (n), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
+#endif
 static const char *TAG = "camera_client";
 static SemaphoreHandle_t s_lock;
 static TaskHandle_t s_task;
@@ -51,6 +61,7 @@ static uint32_t s_revision;
 static camera_stream_t s_stream;
 static uint8_t s_read_chunk[CAMERA_READ_CHUNK_BYTES];
 
+#ifdef UI_SIM
 typedef struct {
     const uint8_t *input;
     size_t input_size;
@@ -134,6 +145,98 @@ done:
     return true;
 }
 
+#else /* !UI_SIM: ESP32-S3 fast path using esp_new_jpeg (SIMD, RGB565 direct) */
+
+/* Nearest-neighbour cover-crop of an RGB565 source into the display frame.
+   Only used when the camera serves a size other than the decode output. */
+static void blit565(const uint16_t *src, uint16_t src_w,
+                    const uint16_t *x_map, const uint16_t *y_map,
+                    uint16_t *out)
+{
+    unsigned ox, oy;
+
+    for (oy = 0; oy < CAMERA_DECODE_OUT_HEIGHT; oy++) {
+        const uint16_t *row = src + (uint32_t)y_map[oy] * src_w;
+        uint16_t *dst = out + (uint32_t)oy * CAMERA_DECODE_OUT_WIDTH;
+        for (ox = 0; ox < CAMERA_DECODE_OUT_WIDTH; ox++) {
+            dst[ox] = row[x_map[ox]];
+        }
+    }
+}
+
+static bool decode_jpeg(const uint8_t *jpeg, size_t jpeg_size, uint8_t *output,
+                        size_t capacity, uint16_t *width, uint16_t *height)
+{
+    static uint16_t x_map[CAMERA_DECODE_OUT_WIDTH];
+    static uint16_t y_map[CAMERA_DECODE_OUT_HEIGHT];
+    jpeg_dec_config_t cfg = DEFAULT_JPEG_DEC_CONFIG();
+    jpeg_dec_handle_t dec = NULL;
+    jpeg_dec_io_t io;
+    jpeg_dec_header_info_t info;
+    camera_crop_t crop = {0};
+    uint16_t *temp = NULL;
+    bool ok = false;
+
+    if (capacity < CAMERA_DECODE_OUT_BYTES) {
+        return false;
+    }
+    cfg.output_type = JPEG_PIXEL_FORMAT_RGB565_LE;
+    cfg.rotate = JPEG_ROTATE_0D;
+    if (jpeg_dec_open(&cfg, &dec) != JPEG_ERR_OK || dec == NULL) {
+        return false;
+    }
+    memset(&io, 0, sizeof(io));
+    memset(&info, 0, sizeof(info));
+    io.inbuf = (unsigned char *)jpeg;
+    io.inbuf_len = (int)jpeg_size;
+    if (jpeg_dec_parse_header(dec, &io, &info) != JPEG_ERR_OK) {
+        goto done;
+    }
+    if (info.width == (int)CAMERA_DECODE_OUT_WIDTH &&
+        info.height == (int)CAMERA_DECODE_OUT_HEIGHT) {
+        /* Fast path: the camera already serves our size (w=320) -> decode
+           straight into the display frame, no crop, no colour conversion. */
+        io.outbuf = output;
+        if (jpeg_dec_process(dec, &io) != JPEG_ERR_OK) {
+            goto done;
+        }
+    } else {
+        /* Off-size source: decode the full frame, then nearest cover-crop it
+           into the display frame (keeps the behaviour of any camera size). */
+        size_t temp_bytes = (size_t)info.width * (size_t)info.height * 2u;
+
+        if (!camera_cover_crop((uint16_t)info.width, (uint16_t)info.height,
+                               &crop)) {
+            goto done;
+        }
+        temp = heap_caps_aligned_alloc(16, temp_bytes,
+                                       MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (temp == NULL) {
+            goto done;
+        }
+        io.outbuf = (unsigned char *)temp;
+        if (jpeg_dec_process(dec, &io) != JPEG_ERR_OK) {
+            goto done;
+        }
+        camera_build_maps(&crop, x_map, y_map);
+        blit565(temp, (uint16_t)info.width, x_map, y_map, (uint16_t *)output);
+    }
+    *width = CAMERA_DECODE_OUT_WIDTH;
+    *height = CAMERA_DECODE_OUT_HEIGHT;
+    ok = true;
+done:
+    jpeg_dec_close(dec);
+    if (temp != NULL) {
+        heap_caps_free(temp);
+    }
+    if (!ok) {
+        ESP_LOGW(TAG, "esp_new_jpeg decode failed");
+    }
+    return ok;
+}
+
+#endif /* UI_SIM */
+
 static bool is_multipart_type(const char *value)
 {
     static const char mime[] = "multipart/x-mixed-replace";
@@ -160,8 +263,7 @@ static void receive_stream(void)
     char url[DECK_CAMERA_HOST_LEN + DECK_CAMERA_PATH_LEN + 16];
     uint8_t *incoming = heap_caps_malloc(CAMERA_FRAME_MAX_BYTES,
                                          MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    uint8_t *decoded = heap_caps_malloc(CAMERA_DECODE_OUT_BYTES,
-                                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    uint8_t *decoded = CAMERA_FRAME_ALLOC(CAMERA_DECODE_OUT_BYTES);
     size_t length = 0;
     bool in_frame = false;
     bool multipart = false;
@@ -292,8 +394,7 @@ bool camera_client_start(const deck_camera_config_t *config)
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
     if (!s_lock) return false;
     if (!s_frame) {
-        s_frame = heap_caps_malloc(CAMERA_DECODE_OUT_BYTES,
-                                   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        s_frame = CAMERA_FRAME_ALLOC(CAMERA_DECODE_OUT_BYTES);
     }
     if (!s_frame) return false;
     s_config = *config;
@@ -303,9 +404,15 @@ bool camera_client_start(const deck_camera_config_t *config)
     s_height = 0;
     camera_stream_init(&s_stream);
     s_status = CAMERA_CLIENT_CONNECTING;
-    /* Priority 3 stays below the LVGL task (5) on purpose: this task runs long
-       decode bursts and must not starve the display. */
+    /* Pin the decode worker to core 0: the LVGL/display task runs on core 1
+       (task_affinity = 1), so JPEG decode now runs in parallel with rendering
+       instead of being preempted by it. Priority 3 stays below the display. */
+#ifdef UI_SIM
     if (xTaskCreate(worker, "camera_http", 6144, NULL, 3, &s_task) != pdPASS) {
+#else
+    if (xTaskCreatePinnedToCore(worker, "camera_http", 6144, NULL, 3, &s_task, 0)
+        != pdPASS) {
+#endif
         s_status = CAMERA_CLIENT_IDLE;
         return false;
     }

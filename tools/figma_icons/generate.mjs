@@ -23,7 +23,7 @@ const ICONS = {
     home: `<path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10M9 20v-6h6v6"/>`,
     info: `<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><circle cx="12" cy="8" r=".8" fill="white" stroke="none"/>`,
     minus: `<path d="M5 12h14"/>`,
-    moon: `<path d="M20 15.5A8 8 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/>`,
+    moon: `<path d="M18.5 14.6A7.2 7.2 0 1 1 9.4 5.4 5.8 5.8 0 0 0 18.5 14.6Z"/><path d="M17 4l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z" fill="white" stroke="none"/>`,
     music: `<path d="M9 18V6l10-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/>`,
     pause: `<path d="M9 7v10M15 7v10"/>`,
     play: `<path d="m9 7 8 5-8 5Z"/>`,
@@ -35,7 +35,11 @@ const ICONS = {
     storm: `<path d="M7 14h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.4 2A3.5 3.5 0 0 0 7 14Z"/><path d="m11 14 2 4h-3l2 4"/>`,
     sun: `<circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>`,
     thermometer: `<path d="M14 14.8V5a3 3 0 0 0-6 0v9.8a5 5 0 1 0 6 0Z"/><path d="M11 8v9"/>`,
-    wifi: `<path d="M5 9.5a11 11 0 0 1 14 0M8 13a6 6 0 0 1 8 0"/><circle cx="12" cy="17" r=".8" fill="white" stroke="none"/>`,
+    wifi: `<path d="M3.5 17.5h10"/><path d="M4 17.5c-1.2 0-1.6-1.3-.4-1.8"/><path d="M13.5 17.5c0-2.3 1.2-3.3 3-3.3"/><path d="M16.5 14.2v-2.4M18.2 14.6v-2"/><path d="M9.5 16.8a4.3 4.3 0 1 0-4.3-4.3 2.8 2.8 0 0 0 2.8 2.8 1.5 1.5 0 0 0 1.5-1.5"/><path d="M19.5 9.5a3 3 0 0 1 2.2 2M20.2 7.3a5 5 0 0 1 3 3.2"/>`,
+    lantern: `<path d="M10.5 4a1.5 1.5 0 0 1 3 0"/><path d="M8 7.5h8"/><path d="M8.8 7.5h6.4l-.7 9.5H9.5Z"/><path d="M9.3 17h5.4"/><path d="M12 10.2c1 .8 1 2.2 0 3-.9-.8-.9-2.2 0-3Z" fill="white" stroke="none"/>`,
+    scroll: `<rect x="6" y="4" width="12" height="3.6" rx="1.8"/><rect x="6" y="16.4" width="12" height="3.6" rx="1.8"/><path d="M7.6 7.6v8.8M16.4 7.6v8.8"/><path d="M9.6 11h4.8M9.6 13.4h3.8"/>`,
+    wrench: `<path d="M14.6 6.1a3.6 3.6 0 0 0-4.8 4.3l-4.9 4.9a1.6 1.6 0 0 0 2.3 2.3l4.9-4.9a3.6 3.6 0 0 0 4.3-4.8l-2.1 2.1-1.9-.2-.2-1.9Z"/>`,
+    hourglass: `<path d="M7 4h10M7 20h10"/><path d="M8 4c0 3.6 4 4.4 4 8 0-3.6 4-4.4 4-8"/><path d="M8 20c0-3.6 4-4.4 4-8 0 3.6 4 4.4 4 8"/>`,
     wind: `<path d="M4 9h11a3 3 0 1 0-3-3"/><path d="M4 13h14a3 3 0 1 1-3 3"/><path d="M4 17h8"/>`,
 };
 
