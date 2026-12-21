@@ -21,6 +21,7 @@ size_t camera_client_copy_frame(uint8_t *destination, size_t capacity, uint32_t 
     if (height) *height = 0;
     return 0;
 }
+void camera_client_ptz(camera_ptz_dir_t dir, bool start) { (void)dir; (void)start; }
 #else
 #include "esp_http_client.h"
 #include "esp_heap_caps.h"
@@ -28,6 +29,7 @@ size_t camera_client_copy_frame(uint8_t *destination, size_t capacity, uint32_t 
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "freertos/queue.h"
 #ifdef UI_SIM
 #include "libs/tjpgd/tjpgd.h"
 #else
@@ -60,6 +62,18 @@ static uint16_t s_height;
 static uint32_t s_revision;
 static camera_stream_t s_stream;
 static uint8_t s_read_chunk[CAMERA_READ_CHUNK_BYTES];
+
+/* --- PTZ / control channel ---------------------------------------------- */
+#define CAMERA_CONTROL_TIMEOUT_MS 800
+#define CAMERA_CONTROL_QUEUE_LEN 8
+typedef struct {
+    char url[192];
+    char user[DECK_CAMERA_USER_LEN];
+    char pass[DECK_CAMERA_PASS_LEN];
+    bool auth;
+} camera_ctrl_cmd_t;
+static QueueHandle_t s_ctrl_queue;
+static TaskHandle_t s_ctrl_task;
 
 #ifdef UI_SIM
 typedef struct {
@@ -387,6 +401,60 @@ static void worker(void *arg)
     vTaskDelete(NULL);
 }
 
+/* Sends each queued control request as a short HTTP GET. Runs on its own task
+   so the UI thread never blocks on the network. */
+static void control_worker(void *arg)
+{
+    camera_ctrl_cmd_t cmd;
+    (void)arg;
+    for (;;) {
+        if (xQueueReceive(s_ctrl_queue, &cmd, portMAX_DELAY) != pdTRUE) continue;
+        esp_http_client_config_t config = {
+            .url = cmd.url,
+            .method = HTTP_METHOD_GET,
+            .timeout_ms = CAMERA_CONTROL_TIMEOUT_MS,
+        };
+        esp_http_client_handle_t client = esp_http_client_init(&config);
+        if (!client) continue;
+        if (cmd.auth) {
+            esp_http_client_set_username(client, cmd.user);
+            esp_http_client_set_password(client, cmd.pass);
+            esp_http_client_set_authtype(client, HTTP_AUTH_TYPE_BASIC);
+        }
+        esp_err_t err = esp_http_client_perform(client);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "ptz control failed: %s", esp_err_to_name(err));
+        }
+        esp_http_client_cleanup(client);
+    }
+}
+
+void camera_client_ptz(camera_ptz_dir_t dir, bool start)
+{
+    static const char *const names[] = {"up", "down", "left", "right"};
+    camera_ctrl_cmd_t cmd;
+    if (!s_ctrl_queue || !s_lock) return;
+    if (dir > CAMERA_PTZ_RIGHT) return;
+    memset(&cmd, 0, sizeof(cmd));
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (start) {
+        snprintf(cmd.url, sizeof(cmd.url), "http://%s:%u/ptz?dir=%s&act=start",
+                 s_config.host, (unsigned)s_config.port, names[dir]);
+    } else {
+        snprintf(cmd.url, sizeof(cmd.url), "http://%s:%u/ptz?dir=stop",
+                 s_config.host, (unsigned)s_config.port);
+    }
+    if (s_config.username[0]) {
+        cmd.auth = true;
+        snprintf(cmd.user, sizeof(cmd.user), "%s", s_config.username);
+        snprintf(cmd.pass, sizeof(cmd.pass), "%s", s_config.password);
+    }
+    xSemaphoreGive(s_lock);
+    /* A dropped "stop" would leave the camera panning, so let stop wait briefly
+       for queue space; a flood of "start" taps may drop harmlessly. */
+    xQueueSend(s_ctrl_queue, &cmd, start ? 0 : pdMS_TO_TICKS(200));
+}
+
 bool camera_client_start(const deck_camera_config_t *config)
 {
     if (!deck_camera_config_validate(config)) return false;
@@ -404,6 +472,17 @@ bool camera_client_start(const deck_camera_config_t *config)
     s_height = 0;
     camera_stream_init(&s_stream);
     s_status = CAMERA_CLIENT_CONNECTING;
+    /* Control channel for PTZ: a tiny task drains a queue of GET requests so the
+       UI thread never waits on the network. Created once, kept for app life. */
+    if (!s_ctrl_queue) {
+        s_ctrl_queue = xQueueCreate(CAMERA_CONTROL_QUEUE_LEN, sizeof(camera_ctrl_cmd_t));
+    }
+    if (s_ctrl_queue && !s_ctrl_task) {
+        if (xTaskCreatePinnedToCore(control_worker, "cam_ctrl", 6144, NULL, 3,
+                                    &s_ctrl_task, 0) != pdPASS) {
+            s_ctrl_task = NULL;
+        }
+    }
     /* Pin the decode worker to core 0: the LVGL/display task runs on core 1
        (task_affinity = 1), so JPEG decode now runs in parallel with rendering
        instead of being preempted by it. Priority 3 stays below the display. */

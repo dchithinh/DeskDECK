@@ -86,9 +86,12 @@ static void on_back(lv_event_t *e)
 
 static void on_ptz(lv_event_t *e)
 {
-    /* PTZ backend is not wired yet (UI design stage). Direction is in user_data:
-       0=up, 1=down, 2=left, 3=right. TODO: send the pan/tilt command here. */
-    (void)e;
+    /* Direction is in user_data: 0=up, 1=down, 2=left, 3=right. Hold to move,
+       release to stop: PRESSED starts a continuous pan/tilt, RELEASED and
+       PRESS_LOST stop it. */
+    int dir = (int)(intptr_t)lv_event_get_user_data(e);
+    bool start = (lv_event_get_code(e) == LV_EVENT_PRESSED);
+    camera_client_ptz((camera_ptz_dir_t)dir, start);
 }
 
 static void mk_arrow(lv_obj_t *parent, lv_align_t align, int32_t rot, int dir)
@@ -112,7 +115,9 @@ static void mk_arrow(lv_obj_t *parent, lv_align_t align, int32_t rot, int dir)
     lv_obj_set_style_image_recolor_opa(ico, LV_OPA_COVER, 0);
     lv_obj_center(ico);
 
-    lv_obj_add_event_cb(btn, on_ptz, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)dir);
+    lv_obj_add_event_cb(btn, on_ptz, LV_EVENT_PRESSED, (void *)(intptr_t)dir);
+    lv_obj_add_event_cb(btn, on_ptz, LV_EVENT_RELEASED, (void *)(intptr_t)dir);
+    lv_obj_add_event_cb(btn, on_ptz, LV_EVENT_PRESS_LOST, (void *)(intptr_t)dir);
 }
 
 static void enter_camera(lv_obj_t *root)
@@ -222,7 +227,7 @@ static void enter_camera(lv_obj_t *root)
     ui_label(s_badge, "LIVE - 320x240", &ui_font_dm_11, COL_V_CREAM);
     lv_obj_set_hidden(s_badge, true);
 
-    /* PTZ D-pad (cross). UI only for now; on_ptz is a stub. */
+    /* PTZ D-pad (cross). Hold an arrow to pan/tilt, release to stop. */
     pad = lv_obj_create(body);
     ui_strip(pad);
     lv_obj_set_size(pad, 160, 106);
