@@ -10,8 +10,9 @@ nắp sau nam châm, khay pin trên ClampPlate).
 | 1 | `Block` - thân hộp | 1 | Vách 2.5 mm, chữ khoét xuyên. Kính LCD nằm phẳng với mặt trước. |
 | 2 | `BackDoor` - nắp sau | 1 | Dày 3 mm, mép vát 45°. Có gờ định vị và 4 mấu giữ nam châm ở mặt trong. |
 | 3 | `ClampPlate` - tấm kẹp board + khay pin | 1 | Bắt vít vào 4 trụ M2.5 phía sau board. Khay pin in liền. |
+| 4 | `SideCover` - nắp che hốc cạnh phải | 1 | Dày 1 mm, có chữ khắc sâu 0.6 mm. Gờ cắm 1.4 mm định vị, 2 nam châm 3 × 2 mm giữ nắp. Che USB-C, khe thẻ nhớ và 3 nút. Gỡ ra khi sạc. |
 
-`Battery_ref` chỉ là pin mẫu để canh vị trí, **không in**.
+`Battery_ref` và `Magnets_3x2_ref` chỉ là mẫu để canh vị trí, **không in**.
 
 ## 2. Pin
 
@@ -44,6 +45,7 @@ Lưu ý:
 | 6 | Keo 502 (CA) | 1 | | Dán nam châm vào hốc |
 | 7 | Băng keo 2 mặt VHB mỏng (tùy chọn) | 1 | Bản 2–3 mm | Dán dưới viền kính LCD cho êm và không kêu |
 | 8 | Pin RTC sạc được (tùy chọn) | 1 | Đầu 1.0 mm 2 chân | Giữ giờ khi rút nguồn |
+| 9 | Nam châm đất hiếm tròn 3 × 2 mm | 4 | N35–N52 | 2 cái trong hốc cạnh phải của thân hộp, 2 cái ở mặt sau SideCover |
 
 ## 4. Lắp ráp
 
@@ -53,3 +55,5 @@ Lưu ý:
 4. Cắm dây pin vào cổng PH2.0. Dây đi qua khe ở cạnh trên của khay và khuyết trên ClampPlate.
 5. Thả ClampPlate cùng pin vào từ **phía sau**, vặn 4 vít M2.5.
 6. Đậy nắp sau (nam châm tự hút). Mở nắp bằng rãnh nhỏ ở giữa mép dưới.
+7. Nam châm `SideCover`: thả 2 nam châm 3 × 2 mm qua 2 lỗ nhỏ ở đầu trên và đầu dưới hốc cạnh phải, cho vào tận đáy cốc, nhỏ keo 502. Gắn 2 nam châm còn lại vào 2 hốc ở mặt sau nắp (nam châm lòi ra khoảng 1.4 mm). Thử cho hút nhau trước khi keo khô.
+8. Ấn `SideCover` vào hốc cạnh phải. Khi cần sạc pin hoặc bấm nút: cạy nhẹ ở rãnh nhỏ cạnh dưới để gỡ nắp.

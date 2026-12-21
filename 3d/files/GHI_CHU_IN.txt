@@ -1,0 +1,16 @@
+DeskDECK - hop 4 chi tiet (don vi: mm)
+
+Mau: nau do #6B3329 (ca 4 chi tiet cung mau)
+So luong: moi file in 1 cai
+
+1. DeskDECK_Block.3mf      - than hop, khoang 84 x 84 x 84 mm
+2. DeskDECK_BackDoor.3mf   - nap sau
+3. DeskDECK_ClampPlate.3mf - tam kep board + khay pin
+4. DeskDECK_SideCover.3mf  - nap nho che canh hop (khoang 13 x 60 x 2.5 mm)
+
+Goi y huong in:
+- Block: dung dung, mat ho up xuong ban.
+- BackDoor: mat ngoai up xuong ban.
+- ClampPlate: mat phang up xuong ban.
+- SideCover: mat co chu up xuong ban, go cam huong len. Khong can support.
+Lo nam cham 6 mm, lo nam cham 3 mm va lo vit M2.5: xin giu dung kich thuoc, khong scale.
