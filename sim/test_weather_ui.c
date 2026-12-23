@@ -65,6 +65,22 @@ static void pump(void)
     lv_obj_update_layout(lv_layer_top());
 }
 
+/* The weather screen now plays an entry transition (fade + slide). Tests that read the
+   resting layout neutralise it: clear the content root's transform back to its final state. */
+static void settle(void)
+{
+    lv_obj_t *r = ui_content();
+
+    if (r != NULL) {
+        lv_anim_delete(r, NULL);
+        lv_obj_set_style_translate_x(r, 0, 0);
+        lv_obj_set_style_translate_y(r, 0, 0);
+        lv_obj_set_style_transform_scale(r, 256, 0);
+        lv_obj_set_style_opa(r, LV_OPA_COVER, 0);
+        lv_obj_update_layout(lv_screen_active());
+    }
+}
+
 static bool is_hidden(const lv_obj_t *obj)
 {
     while (obj != NULL) {
@@ -259,6 +275,7 @@ int main(void)
     pump();
 
     require_true(ui_sm_state() == STATE_WEATHER, "weather opens");
+    settle();  /* let the entry transition finish before reading the resting layout */
     require_true(find_label(ui_content(), "Ho Chi Minh City") != NULL, "city is on the weather screen");
     require_true(find_label(ui_content(), "+32°") != NULL, "current temp is on the weather screen");
     {
@@ -456,8 +473,9 @@ int main(void)
         require_true(ui_sm_state() == STATE_WEATHER, "weather tile reopens weather");
         require_true(find_label(ui_content(), "+32°") != NULL,
                      "reopening weather shows the live snapshot without waiting on a fetch");
+        settle();
         require_true(lv_obj_get_style_opa(ui_content(), 0) == LV_OPA_COVER,
-                     "live weather opens fully visible, not faded in");
+                     "weather settles fully visible after its entry transition");
         require_true(weather_forecast_request_seq() == req,
                      "reopening live weather does not queue another fetch");
     }

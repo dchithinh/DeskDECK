@@ -993,7 +993,7 @@ export default function App() {
   );
   const [weatherNight, setWeatherNight] = useState(hashWantsNight);
   const [deskKeyboardOpen, setDeskKeyboardOpen] = useState(false);
-  const [launcherOrder, setLauncherOrder] = useState(["focus", "weather", "music", "settings", "camera"]);
+  const [launcherOrder, setLauncherOrder] = useState(["focus", "weather", "settings", "camera"]);
   const [editMode, setEditMode] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [draggingAppId, setDraggingAppId] = useState<string | null>(null);
@@ -1368,14 +1368,7 @@ export default function App() {
       removable: false,
       onClick: () => open("weather"),
     },
-    {
-      id: "music",
-      label: "Music",
-      icon: "music" as IconName,
-      className: "gray",
-      removable: false,
-      onClick: () => open("music"),
-    },
+    /* Music tile temporarily removed from Home. */
     {
       id: "settings",
       label: "Settings",

@@ -662,7 +662,7 @@ static void run_entry(sm_state_t state)
     ops->on_entry(root);
     if (s_no_enter) {
         swipe_teardown(); /* the snapshots under the finger give way to the real screen */
-    } else if (state != STATE_WEATHER && state != STATE_IDLE_WEATHER) {
+    } else if (state != STATE_IDLE_WEATHER) {
         ui_anim_in(root, state != STATE_HOME);
     }
     if (s_back_obj != NULL) {

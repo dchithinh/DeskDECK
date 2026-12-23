@@ -773,6 +773,7 @@ static void sync_launcher_items(void)
             it->ico = &ui_ico_sun;
             it->event = EVENT_OPEN_WEATHER;
         }
+        /* Music tile temporarily removed from Home.
         {
             launcher_item_t *it = &s_items[s_item_count++];
             memset(it, 0, sizeof(*it));
@@ -780,6 +781,7 @@ static void sync_launcher_items(void)
             it->ico = &ui_ico_music;
             it->event = EVENT_OPEN_MUSIC;
         }
+        */
         {
             launcher_item_t *it = &s_items[s_item_count++];
             memset(it, 0, sizeof(*it));
