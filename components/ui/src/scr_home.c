@@ -104,36 +104,56 @@ static void reorder_items(uint8_t from, uint8_t to)
     s_items[to] = tmp;
 }
 
+/* Drag ghost = a copy of a voyage crew tile (same portrait / brass medal +
+   icon and label as build_tile_icon), lifted with a shadow. */
 static lv_obj_t *create_drag_ghost(lv_obj_t *parent, const launcher_item_t *d)
 {
-    lv_obj_t *ghost = lv_obj_create(parent);
-    lv_obj_t *icon;
+    lv_obj_t *ghost = lv_button_create(parent);
     lv_obj_t *sym;
+    lv_obj_t *label;
+    const lv_image_dsc_t *portrait = NULL;
+
+    if (d->event == EVENT_OPEN_FOCUS) portrait = &ui_home_robin;
+    else if (d->event == EVENT_OPEN_WEATHER) portrait = &ui_home_nami;
+    else if (d->event == EVENT_OPEN_MUSIC) portrait = &ui_home_brook;
+    else if (d->event == EVENT_OPEN_SETTINGS) portrait = &ui_home_franky;
+    else if (d->event == EVENT_OPEN_CAMERA) portrait = &ui_home_zoro;
+    else if (strcmp(d->label, "Radio") == 0) portrait = &ui_home_snail;
 
     ui_strip(ghost);
     lv_obj_set_floating(ghost, true);
     lv_obj_set_clickable(ghost, false);
-    lv_obj_set_size(ghost, 138, 148);
-    lv_obj_set_flex_flow(ghost, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(ghost, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(ghost, 10, 0);
+    lv_obj_set_size(ghost, 150, 66);
+    ui_style_crew_button(ghost);
+    lv_obj_set_flex_flow(ghost, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(ghost, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_hor(ghost, 5, 0);
+    lv_obj_set_style_pad_column(ghost, 5, 0);
+    /* lift it off the grid so it reads as picked up */
+    lv_obj_set_style_shadow_width(ghost, 24, 0);
+    lv_obj_set_style_shadow_color(ghost, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_shadow_opa(ghost, LV_OPA_50, 0);
 
-    icon = lv_obj_create(ghost);
-    ui_strip(icon);
-    lv_obj_set_size(icon, 108, 108);
-    lv_obj_set_style_radius(icon, 30, 0);
-    lv_obj_set_style_bg_color(icon, lv_color_hex(0x30332C), 0);
-    lv_obj_set_style_bg_opa(icon, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(icon, 2, 0);
-    lv_obj_set_style_border_color(icon, ui_col(COL_LIME), 0);
-    lv_obj_set_style_shadow_width(icon, 24, 0);
-    lv_obj_set_style_shadow_color(icon, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_shadow_opa(icon, LV_OPA_70, 0);
+    if (portrait != NULL) {
+        sym = lv_image_create(ghost);
+        lv_image_set_src(sym, portrait);
+        lv_obj_set_size(sym, 50, 50);
+    } else {
+        lv_obj_t *medal = lv_obj_create(ghost);
+        ui_strip(medal);
+        lv_obj_set_size(medal, 50, 50);
+        lv_obj_set_style_radius(medal, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(medal, ui_col(0x153F59), 0);
+        lv_obj_set_style_bg_opa(medal, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(medal, 2, 0);
+        lv_obj_set_style_border_color(medal, ui_col(0xC99642), 0);
+        sym = ui_icon(medal, d->ico, 23, 0xF8E9C4);
+        lv_obj_center(sym);
+    }
 
-    sym = ui_icon(icon, d->ico, 50, COL_LIME);
-    lv_obj_center(sym);
-
-    ui_label(ghost, d->label, &ui_font_dm_18, 0xE9EBE5);
+    label = ui_label(ghost, d->label, &ui_font_home_button, 0x183F52);
+    lv_obj_set_width(label, lv_pct(100));
+    lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
     return ghost;
 }
 
@@ -258,7 +278,7 @@ static void handle_tile_drag_event(lv_event_t *e, uint8_t idx)
             if (s_is_dragging && s_drag_ghost != NULL) {
                 int8_t new_target;
 
-                lv_obj_set_pos(s_drag_ghost, pt.x - 69, pt.y - 74);
+                lv_obj_set_pos(s_drag_ghost, pt.x - 75, pt.y - 33);
                 check_edge_scroll(pt);
 
                 new_target = find_hover_cell(pt);

@@ -33,5 +33,6 @@
     "--query-driver=**",
     "--compile-commands-dir=d:\\learn\\esp32\\DeskDECK\\build"
   ],
-  "idf.flashType": "UART"
+  "idf.flashType": "UART",
+  "markdown.styles": [".vscode/md-preview.css"]
 }

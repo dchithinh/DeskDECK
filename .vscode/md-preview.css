@@ -1,0 +1,117 @@
+/* Comfortable reading theme for the VS Code Markdown preview.
+ *
+ * Goal: reduce glare from pure white on pure black.
+ * Palette based on "GitHub Dark Dimmed" - low contrast, easy on the eyes.
+ *
+ * Selectors are kept specific on purpose: VS Code's own preview rules are
+ * specific, so a plain `body` rule can lose even with !important.  Tune
+ * any color to taste; keep text lighter than the background.
+ */
+
+/* --- background: soft dark, not pure black --- */
+html,
+.vscode-body,
+body {
+    background-color: #1c2128 !important;
+}
+
+/* --- body text: dimmer gray, less glare --- */
+.vscode-body,
+body,
+body p,
+body li,
+body td,
+body th {
+    color: #929aa5 !important;
+    line-height: 1.65 !important;
+}
+
+/* --- headings: muted blue-gray, fits the dark background, no glare --- */
+body h1,
+body h2,
+body h3,
+body h4,
+body h5,
+body h6 {
+    color: #7e9cb8 !important;
+    font-weight: 600;
+}
+/* bold text stays close to body color so it does not glare */
+body strong,
+body b {
+    color: #a3adb8 !important;
+}
+body h1 {
+    border-bottom: 1px solid #373e47;
+    padding-bottom: .3em;
+}
+body h2 {
+    border-bottom: 1px solid #2d333b;
+    padding-bottom: .25em;
+}
+
+/* --- links --- */
+body a,
+body a code {
+    color: #539bf5 !important;
+}
+
+/* --- inline code --- */
+body code {
+    background-color: #2d333b !important;
+    color: #e0b057 !important;
+    padding: .15em .4em;
+    border-radius: 5px;
+    font-size: .9em;
+}
+
+/* --- code blocks --- */
+body pre {
+    background-color: #22272e !important;
+    border: 1px solid #373e47;
+    border-radius: 8px;
+    padding: 12px 14px;
+    overflow: auto;
+}
+body pre {
+    color: #abb2bf;              /* fallback only; syntax colors win */
+}
+body pre code {
+    background: none !important;  /* no double background */
+    color: #abb2bf !important;    /* neutral base (stops inline-code amber
+                                     leaking in); real syntax tokens have
+                                     their own color and still show */
+    padding: 0;
+    font-size: .9em;
+}
+
+/* --- blockquote --- */
+body blockquote {
+    color: #768390 !important;
+    border-left: 3px solid #444c56;
+    padding: 0 1em;
+    margin-left: 0;
+}
+
+/* --- tables --- */
+body table {
+    border-collapse: collapse;
+}
+body th,
+body td {
+    border: 1px solid #373e47 !important;
+    padding: 6px 12px;
+}
+body th {
+    background-color: #22272e !important;
+    color: #7e9cb8 !important;
+}
+body tr:nth-child(2n) td {
+    background-color: #1f242b !important;
+}
+
+/* --- horizontal rule --- */
+body hr {
+    border: 0;
+    border-top: 1px solid #373e47;
+}
