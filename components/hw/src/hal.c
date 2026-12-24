@@ -54,6 +54,7 @@ uint8_t hw_backlight_get(void)
 
 void hw_audio_beep(void)
 {
+    (void)board_buzzer_queue(BOARD_BUZZ_TOUCH);
 }
 
 void hw_focus_completion_sound(hw_sound_t sound)

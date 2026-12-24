@@ -46,6 +46,7 @@ typedef enum {
     BOARD_BUZZ_WORK_END = 0,
     BOARD_BUZZ_SHORT_BREAK_END,
     BOARD_BUZZ_LONG_BREAK_END,
+    BOARD_BUZZ_TOUCH,          /* one very short click for a screen tap */
 } board_buzzer_pattern_t;
 void board_buzzer_init(void);
 bool board_buzzer_queue(board_buzzer_pattern_t pattern);

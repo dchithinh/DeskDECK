@@ -7,6 +7,7 @@
 
 static uint8_t s_backlight = 80;
 static int s_sound_counts[3];
+static int s_beep_count;
 static unsigned s_restart_count;
 
 bool hw_init(void)
@@ -43,6 +44,12 @@ uint8_t hw_backlight_get(void)
 
 void hw_audio_beep(void)
 {
+    s_beep_count++;
+}
+
+int sim_beep_count(void)
+{
+    return s_beep_count;
 }
 
 void hw_focus_completion_sound(hw_sound_t sound)

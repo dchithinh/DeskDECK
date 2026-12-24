@@ -35,8 +35,9 @@ static void buzzer_task(void *arg)
         if (xQueueReceive(s_queue, &pattern, portMAX_DELAY) != pdTRUE) continue;
         if (expander == NULL) continue;
         uint8_t pulses = pattern == BOARD_BUZZ_WORK_END ? 2 :
-                         pattern == BOARD_BUZZ_SHORT_BREAK_END ? 1 : 3;
-        uint16_t on_ms = pattern == BOARD_BUZZ_SHORT_BREAK_END ? 140 : 85;
+                         pattern == BOARD_BUZZ_LONG_BREAK_END ? 3 : 1;
+        uint16_t on_ms = pattern == BOARD_BUZZ_TOUCH ? 18 :
+                         pattern == BOARD_BUZZ_SHORT_BREAK_END ? 140 : 85;
         for (uint8_t i = 0; i < pulses; i++) {
             buzzer_level(expander, 1);
             vTaskDelay(pdMS_TO_TICKS(on_ms));
@@ -57,6 +58,6 @@ void board_buzzer_init(void)
 
 bool board_buzzer_queue(board_buzzer_pattern_t pattern)
 {
-    return s_queue != NULL && pattern <= BOARD_BUZZ_LONG_BREAK_END &&
+    return s_queue != NULL && pattern <= BOARD_BUZZ_TOUCH &&
            xQueueSend(s_queue, &pattern, 0) == pdTRUE;
 }

@@ -388,6 +388,10 @@ add_executable(test_idle_ui
     test_idle_ui.c
     ${DESKDECK_SIM_SOURCES}
 )
+add_executable(test_touch_sound
+    test_touch_sound.c
+    ${DESKDECK_SIM_SOURCES}
+)
 add_executable(test_display_sleep
     test_display_sleep.c
     ${DESKDECK_SIM_SOURCES}
@@ -490,6 +494,23 @@ target_compile_definitions(test_idle_ui PRIVATE
 )
 target_compile_options(test_idle_ui PRIVATE -UNDEBUG)
 target_link_libraries(test_idle_ui PRIVATE lvgl::lvgl)
+target_include_directories(test_touch_sound PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/weather/include
+    ${DESKDECK_ROOT}/components/camera/include
+    ${DESKDECK_ROOT}/components/ui/include
+    ${DESKDECK_ROOT}/components/ui/src
+)
+target_compile_definitions(test_touch_sound PRIVATE
+    UI_SIM=1
+    SDL_MAIN_HANDLED=1
+)
+target_compile_options(test_touch_sound PRIVATE -UNDEBUG)
+target_link_libraries(test_touch_sound PRIVATE lvgl::lvgl)
 if(MINGW)
     target_link_libraries(test_idle_settings PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)
     target_link_libraries(test_pipeline PRIVATE mingw32 winmm imm32 version setupapi cfgmgr32 ole32 oleaut32 uuid)

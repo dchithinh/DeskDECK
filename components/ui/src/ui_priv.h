@@ -8,6 +8,8 @@
 /* Global UI tick: drives every screen's poll, the status bar, and sleep.
    Camera video is on its own faster timer (see ui_camera_timer_period). */
 #define UI_TICK_PERIOD_MS 200
+/* fast enough that a quick tap is never missed */
+#define UI_TOUCH_SOUND_MS 20
 
 lv_obj_t *ui_content(void);
 void ui_chrome_create(void);
