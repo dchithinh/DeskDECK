@@ -251,7 +251,11 @@ int main(void)
     if (find_label(lv_screen_active(), "--") != NULL) {
         require_true(find_label(lv_screen_active(), "23°") == NULL, "home chip is not a fake 23°");
     }
-    require_true(find_label(ui_content(), "Weather") != NULL, "weather is a default home tile");
+    ui_sm_post(EVENT_OPEN_CREW);
+    pump();
+    require_true(find_label(ui_content(), "Weather") != NULL, "Weather is a crew poster");
+    ui_sm_post(EVENT_OPEN_HOME);
+    pump();
 
     wid = deck_create(DECK_TYPE_WEATHER, "Weather");
     require_true(wid != DECK_ID_NONE, "weather object exists");

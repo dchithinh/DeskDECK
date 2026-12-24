@@ -74,6 +74,14 @@ static const sm_trans_t s_trans[] = {
     { STATE_WEATHER, EVENT_OPEN_WEATHER_SETTINGS, NULL, action_nop, STATE_WEATHER_SETTINGS },
     { STATE_WEATHER_SETTINGS, EVENT_OPEN_WEATHER, NULL, action_nop, STATE_WEATHER },
     { STATE_WEATHER_SETTINGS, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
+    { STATE_HOME, EVENT_OPEN_CREW, NULL, action_nop, STATE_CREW },
+    { STATE_CREW, EVENT_OPEN_HOME, NULL, action_nop, STATE_HOME },
+    { STATE_CREW, EVENT_OPEN_FOCUS, NULL, action_nop, STATE_FOCUS },
+    { STATE_CREW, EVENT_OPEN_WEATHER, NULL, action_nop, STATE_WEATHER },
+    { STATE_CREW, EVENT_OPEN_SETTINGS, NULL, action_nop, STATE_SETTINGS },
+    { STATE_CREW, EVENT_OPEN_CAMERA_SETUP, NULL, action_nop, STATE_CAMERA_SETUP },
+    { STATE_CREW, EVENT_OPEN_ROOM, NULL, action_nop, STATE_ROOM },
+    { STATE_CREW, EVENT_OPEN_MUSIC, NULL, action_nop, STATE_MUSIC },
 };
 
 /* Screen change cross-fade: before the old screen is torn down, take a snapshot of it (one

@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fredoka:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&family=Fredoka:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&family=Pirata+One&family=Special+Elite&display=swap");
 @import "tailwindcss";
 
 :root {
@@ -4102,3 +4102,39 @@ input[type="range"]::-webkit-slider-thumb {
 .camera-help-card p { margin: 0; line-height: 1.5; }
 .camera-help-card ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; line-height: 1.4; }
 .camera-help-tip { font-style: italic; color: var(--rust); }
+
+/* ======================================================================
+   New Home (ship hero + ship's log + weather badge) and Crew menu
+   (wanted-poster cards with a deal-in animation). Firmware mirrors this.
+   ====================================================================== */
+.panel .home-scene { height: 340px; border-radius: 16px; overflow: hidden; clip-path: inset(0 round 16px); border: 3px solid #c99642; box-shadow: 0 4px 0 #9b7146; box-sizing: border-box; }
+.panel .home-scene .voyage-sky { border-radius: 13px; }
+.panel .home-scene img.voyage-ship-cutout { left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: 100%; height: 96%; object-fit: contain; object-position: center; }
+.home-scene .log-copy { position: absolute; z-index: 4; left: 18px; bottom: 16px; color: #fff4cf; text-shadow: 0 2px 5px #0e3550; display: flex; flex-direction: column; }
+.home-scene .log-copy small { font: 900 8px "DM Sans", sans-serif; letter-spacing: .16em; opacity: .9; }
+.home-scene .log-copy strong { font: 700 48px/1 "Fredoka", sans-serif; letter-spacing: -.01em; }
+.home-scene .log-copy em { font: 800 12px "DM Sans", sans-serif; font-style: normal; opacity: .92; margin-top: 3px; }
+.home-scene .wx-badge { position: absolute; z-index: 4; right: 14px; bottom: 16px; display: flex; align-items: center; gap: 7px; padding: 7px 12px; background: #164965e0; border: 1px solid #edcf87; border-radius: 11px; color: #fff5d4; box-shadow: 0 2px 6px rgba(9,48,68,.4); }
+.home-scene .wx-badge b { font: 700 20px/1 "Fredoka", sans-serif; }
+.home-scene .wx-badge small { font: 800 10px "DM Sans", sans-serif; opacity: .9; }
+
+.crew-screen .crew-deck-heading { height: 24px; }
+.crew-screen .carousel { position: relative; height: calc(100% - 26px); overflow: hidden; }
+.crew-screen .cslide { position: absolute; top: 50%; left: 50%; width: 238px; height: 338px; margin: -169px 0 0 -119px; display: flex; flex-direction: column; align-items: center; cursor: pointer; padding: 12px 12px 10px; border-radius: 4px; color: #3a2a14; border: 2px solid #6b4f2a; background: #efdcb0; background-image: radial-gradient(120% 90% at 50% 22%, #f6ead0 0%, #e7d2a2 60%, #d8bd84 100%); box-shadow: 0 12px 24px rgba(40,25,8,.42), inset 0 0 0 1px #c7a970, inset 0 0 26px rgba(120,80,30,.26); transition: transform .34s cubic-bezier(.25,.8,.3,1), opacity .34s; will-change: transform, opacity; }
+.crew-screen .cslide::after { content: ""; position: absolute; inset: 4px; border: 1px solid rgba(80,52,20,.5); border-radius: 3px; pointer-events: none; }
+.crew-screen .cslide.side { filter: brightness(.9) saturate(.95); }
+.crew-screen .pin { position: absolute; top: -5px; left: 50%; transform: translateX(-50%); width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #c33, #7a1b1b); box-shadow: 0 1px 3px rgba(0,0,0,.5); z-index: 2; }
+.crew-screen .wanted { font: 400 36px/1 "Pirata One", serif; letter-spacing: .02em; color: #4a3214; margin-top: 2px; }
+.crew-screen .photo { width: 196px; height: 196px; align-self: center; margin: 7px 0 5px; border: 2px solid #4a3214; background-color: #241a0c; background-size: cover; background-position: center; background-repeat: no-repeat; box-shadow: inset 0 0 12px rgba(70,45,15,.3); }
+.crew-screen .doa { font: 700 9px "Special Elite", "DM Sans", sans-serif; letter-spacing: .16em; color: #5a3f1c; }
+.crew-screen .pname { font: 400 30px/1 "Pirata One", serif; color: #3a2710; margin-top: 3px; }
+.crew-screen .bounty { display: flex; align-items: center; gap: 3px; font: 900 15px "DM Sans", sans-serif; color: #4a3214; margin-top: 4px; }
+.crew-screen .bounty i { font-style: normal; font-size: 16px; }
+.crew-screen .marine { font: 700 8px "Special Elite", "DM Sans", sans-serif; letter-spacing: .24em; color: #7a5a2c; margin-top: 4px; opacity: .75; }
+.crew-screen [data-crew="robin"] .photo { background-image: url('/crew-p-robin.png'); }
+.crew-screen [data-crew="nami"] .photo { background-image: url('/crew-p-nami.png'); }
+.crew-screen [data-crew="brook"] .photo { background-image: url('/crew-p-brook.png'); }
+.crew-screen [data-crew="zoro"] .photo { background-image: url('/crew-p-zoro.png'); }
+.crew-screen [data-crew="franky"] .photo { background-image: url('/crew-p-franky.png'); }
+.crew-screen [data-crew="luffy"] .photo { background-image: url('/crew-p-luffy.png'); }
+.panel.screen-crew .edge-hint { display: none; }

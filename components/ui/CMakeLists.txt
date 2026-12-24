@@ -38,6 +38,7 @@ idf_component_register(
         "src/ui_font_sg_174.c"
         "src/ui_icons.c"
         "src/ui_home_art.c"
+        "src/ui_crew_art.c"
         "src/ui_camera_stub.c"
         "src/ui_chrome.c"
         "src/ui_sleep.c"
@@ -51,6 +52,7 @@ idf_component_register(
         "src/scr_settings.c"
         "src/scr_camera.c"
         "src/scr_weather.c"
+        "src/scr_crew.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "src"
     REQUIRES board hw deck camera weather lvgl esp_timer esp_netif esp_system

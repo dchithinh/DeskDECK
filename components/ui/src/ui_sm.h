@@ -20,6 +20,7 @@ typedef enum {
     STATE_WEATHER_SETTINGS,
     STATE_IDLE_WEATHER,
     STATE_IDLE_TIMEOUT,
+    STATE_CREW,
     STATE_COUNT,
     STATE_NONE = 0xFF
 } sm_state_t;
@@ -44,6 +45,7 @@ typedef enum {
     EVENT_IDLE_DISMISS,
     EVENT_OPEN_IDLE_TIMEOUT,
     EVENT_TICK,
+    EVENT_OPEN_CREW,
     EVENT_NONE
 } sm_event_t;
 

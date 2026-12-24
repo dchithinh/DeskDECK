@@ -125,6 +125,7 @@ add_executable(deskdeck_sim
     ${DESKDECK_ROOT}/components/ui/src/ui_font_sg_174.c
     ${DESKDECK_ROOT}/components/ui/src/ui_icons.c
     ${DESKDECK_ROOT}/components/ui/src/ui_home_art.c
+    ${DESKDECK_ROOT}/components/ui/src/ui_crew_art.c
     ${DESKDECK_ROOT}/components/ui/src/ui_camera_stub.c
     ${DESKDECK_ROOT}/components/ui/src/ui_chrome.c
     ${DESKDECK_ROOT}/components/ui/src/ui_sleep.c
@@ -138,6 +139,7 @@ add_executable(deskdeck_sim
     ${DESKDECK_ROOT}/components/ui/src/scr_settings.c
     ${DESKDECK_ROOT}/components/ui/src/scr_camera.c
     ${DESKDECK_ROOT}/components/ui/src/scr_weather.c
+    ${DESKDECK_ROOT}/components/ui/src/scr_crew.c
     ${DESKDECK_ROOT}/components/camera/src/camera_client.c
 )
 
@@ -388,6 +390,23 @@ add_executable(test_idle_ui
     test_idle_ui.c
     ${DESKDECK_SIM_SOURCES}
 )
+add_executable(render_ui
+    render_ui.c
+    ${DESKDECK_SIM_SOURCES}
+)
+target_include_directories(render_ui PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${DESKDECK_ROOT}/components/board/include
+    ${DESKDECK_ROOT}/components/hw/include
+    ${DESKDECK_ROOT}/components/hw/src
+    ${DESKDECK_ROOT}/components/deck/include
+    ${DESKDECK_ROOT}/components/weather/include
+    ${DESKDECK_ROOT}/components/camera/include
+    ${DESKDECK_ROOT}/components/ui/include
+    ${DESKDECK_ROOT}/components/ui/src
+)
+target_compile_definitions(render_ui PRIVATE UI_SIM=1 SDL_MAIN_HANDLED=1)
+target_link_libraries(render_ui PRIVATE lvgl::lvgl)
 add_executable(test_display_sleep
     test_display_sleep.c
     ${DESKDECK_SIM_SOURCES}

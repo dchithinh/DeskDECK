@@ -266,13 +266,18 @@ int main(void)
 
         ui_sm_post(EVENT_OPEN_HOME);
         pump();
-        settle_layout();
         require_true(ui_sm_state() == STATE_HOME, "home opens");
-        /* Camera is a fixed core tile now, not a removable pinned camera object. */
+        ui_sm_post(EVENT_OPEN_CREW);
+        pump();
+        settle_layout();
+        require_true(ui_sm_state() == STATE_CREW, "crew opens from home");
+        /* Camera is reached from the Crew launcher now, not a home tile. */
         require_true(find_label(ui_content(), "Camera") != NULL,
-                "Camera is a default home tile");
+                "Camera is a crew poster");
         require_true(find_label(ui_content(), "Office camera") == NULL,
                 "camera objects are not pinned as separate tiles");
+        ui_sm_post(EVENT_OPEN_HOME);
+        pump();
     }
 
     /* The global tick must stay slow; only the live view needs a fast cadence. */
@@ -314,6 +319,6 @@ int main(void)
                 "leaving the live view deletes its refresh timer");
     }
 
-    puts("[PASS] Camera voyage setup/view, Camera is a core home tile");
+    puts("[PASS] Camera voyage setup/view, Camera is a crew poster");
     return 0;
 }

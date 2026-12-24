@@ -41,6 +41,7 @@ type IconName =
 
 /* Where a right swipe goes back to; the screen is drawn under the one being swiped away. */
 const BACK_TO: Record<string, string> = {
+  "crew": "home",
   "weather-settings": "weather",
   "focus-settings": "focus",
   "wifi-settings": "settings",
@@ -320,6 +321,42 @@ function CrewGlyph({ role, size = 24 }: { role: CrewRole; size?: number }) {
     "den-den": <><path d="M5 17a7 7 0 0 1 14 0v3H5v-3Z" /><path d="M8 8 6 3M16 8l2-5" /><circle cx="6" cy="3" r="1" /><circle cx="18" cy="3" r="1" /><path d="M9 16h6" /></>,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{marks[role]}</svg>;
+}
+
+/* Crew menu (wanted-poster cards). Each tile is a crew member; tapping opens that app. */
+const CREW_MENU = [
+  { app: "focus", name: "Focus", bounty: "320", role: "robin" as CrewRole },
+  { app: "weather", name: "Weather", bounty: "180", role: "nami" as CrewRole },
+  { app: "settings", name: "Settings", bounty: "93", role: "franky" as CrewRole },
+  { app: "camera-setup", name: "Camera", bounty: "210", role: "zoro" as CrewRole },
+  { app: "room", name: "Room", bounty: "150", role: "luffy" as CrewRole },
+  { app: "music", name: "Music", bounty: "88", role: "brook" as CrewRole },
+];
+const CREW_POS = [
+  { dx: "150px", dy: "104px", r: "-2deg" },
+  { dx: "0px", dy: "104px", r: "1.5deg" },
+  { dx: "-150px", dy: "104px", r: "-1.5deg" },
+  { dx: "150px", dy: "-104px", r: "2deg" },
+  { dx: "0px", dy: "-104px", r: "-2deg" },
+  { dx: "-150px", dy: "-104px", r: "1.5deg" },
+];
+function SkullMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#9b7146" strokeWidth="1.6" aria-hidden="true">
+      <circle cx="12" cy="10" r="6" fill="#efe0b6" />
+      <circle cx="9.6" cy="9.5" r="1.4" fill="#6b4f2a" stroke="none" />
+      <circle cx="14.4" cy="9.5" r="1.4" fill="#6b4f2a" stroke="none" />
+      <path d="M9 16h6M12 13v4" strokeLinecap="round" />
+    </svg>
+  );
+}
+function SunMini() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ffd98a" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="5" fill="#f2b84b" stroke="#ffd98a" />
+      <path d="M12 1v2.5M12 20.5V23M1 12h2.5M20.5 12H23M4 4l1.8 1.8M18.2 18.2 20 20M20 4l-1.8 1.8M5.8 18.2 4 20" />
+    </svg>
+  );
 }
 
 /* Original cartoon caravel for the full-screen timer: stubby teal hull, big patched orange sail,
@@ -896,7 +933,7 @@ function screenFromHash(): string {
   }
   const previewScreens = [
     "idle-weather", "sleep-settings", "idle-timeout", "sleep-timeout", "weather-settings",
-    "camera-setup", "camera-view", "focus", "focus-settings", "room", "music", "settings",
+    "camera-setup", "camera-view", "focus", "focus-settings", "room", "music", "settings", "crew",
     "wifi-settings", "panel-info", "add",
   ];
   if (hash === "focus-full") {
@@ -1011,6 +1048,7 @@ export default function App() {
   /* true right after a swipe back: the screen is already in view, so it skips its entry animation */
   const [noEnter, setNoEnter] = useState(false);
   const [edgeHintsLeft, setEdgeHintsLeft] = useState(3);
+  const [crewIdx, setCrewIdx] = useState(0);
   const appPressTimer = useRef<number | null>(null);
   const appPressOrigin = useRef<{ x: number; y: number } | null>(null);
   const lastDragPageChange = useRef(0);
@@ -1457,10 +1495,26 @@ export default function App() {
     }
   };
 
+  const homeDownX = useRef<number | null>(null);
+  const onHomeDown = (e: React.PointerEvent) => { homeDownX.current = e.clientX; };
+  const onHomeUp = (e: React.PointerEvent) => {
+    const x0 = homeDownX.current; homeDownX.current = null;
+    if (x0 != null && e.clientX - x0 < -60) { setCrewIdx(0); open("crew"); } // swipe right-to-left -> Crew
+  };
+  const crewDownX = useRef<number | null>(null);
+  const onCrewDown = (e: React.PointerEvent) => { crewDownX.current = e.clientX; };
+  const onCrewUp = (e: React.PointerEvent) => {
+    const x0 = crewDownX.current; crewDownX.current = null;
+    if (x0 == null) return;
+    const dx = e.clientX - x0;
+    if (dx < -45) setCrewIdx((n) => Math.min(CREW_MENU.length - 1, n + 1)); // swipe left -> next poster
+    else if (dx > 45) { if (crewIdx === 0) goHome(); else setCrewIdx((n) => Math.max(0, n - 1)); } // swipe right -> prev / home
+  };
+
   const renderScreens = (screen: string) => (
     <>
         {screen === "home" && (
-          <div className="screen chart-home">
+          <div className="screen chart-home home-screen" onPointerDown={onHomeDown} onPointerUp={onHomeUp}>
             <header className="chart-heading">
               <div className="chart-brand">
                 <svg className="straw-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
@@ -1477,29 +1531,71 @@ export default function App() {
               <small>GRAND LINE / 01</small>
             </header>
             <div className="chart-map">
-              <div className="voyage-scene">
+              <div className="voyage-scene home-scene">
                 <div className="voyage-sky" aria-hidden="true" />
                 <img className="voyage-ship-cutout" src="/grand-voyage-straw-flag.png" alt="All ten Straw Hat crew sailing under their pirate flag" />
-              </div>
-              <div className="crew-deck-heading"><span>CREW DECK</span></div>
-              <div className="crew-deck">
-                <button className="crew-action crew-focus" onClick={() => open("focus")}><span><CrewGlyph role="robin" size={25} /></span><b>Focus</b></button>
-                <button className="crew-action crew-weather" onClick={() => open("weather")}><span><CrewGlyph role="nami" size={25} /></span><b>Weather</b></button>
-                {launcherItems.filter((item) => item.id !== "focus" && item.id !== "weather").slice(0, 4).map((item) => (
-                  <button className={`crew-action crew-${crewFor(item.id)}`} key={item.id} onClick={item.onClick} aria-label={item.label}>
-                    <span><CrewGlyph role={crewFor(item.id)} size={25} /></span><b>{item.label}</b>
-                  </button>
-                ))}
-              </div>
-              <div className="crew-extras">
-                {launcherItems.filter((item) => item.id !== "focus" && item.id !== "weather").slice(4).map((item) => (
-                  <button key={item.id} onClick={item.onClick}>{item.label}</button>
-                ))}
+                <div className="log-copy">
+                  <small>SHIP&apos;S LOG · AT ANCHOR</small>
+                  <strong>{new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}</strong>
+                  <em>{new Date().toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</em>
+                </div>
+                <div className="wx-badge"><SunMini /><b>28°</b><small>Ho Chi Minh</small></div>
               </div>
             </div>
           </div>
         )}
 
+        {screen === "crew" && ((): React.ReactNode => {
+          backRef.current = goHome;
+          return (
+          <div className="screen chart-home crew-screen" onPointerDown={onCrewDown} onPointerUp={onCrewUp}>
+            <header className="chart-heading">
+              <div className="chart-brand">
+                <svg className="straw-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                  <path d="M12 48L52 16M12 16L52 48" stroke="#1A566F" strokeWidth="6" strokeLinecap="round" />
+                  <circle cx="32" cy="34" r="17" fill="#FFF7DF" stroke="#1A566F" strokeWidth="3" />
+                  <path d="M17 25C19 13 24 8 32 8S45 13 47 25" fill="#F5CC6D" stroke="#1A566F" strokeWidth="3" />
+                  <path d="M16 24C23 27 41 27 48 24" stroke="#D65744" strokeWidth="5" />
+                  <path d="M10 27C20 31 44 31 54 27" stroke="#F5CC6D" strokeWidth="6" strokeLinecap="round" />
+                  <circle cx="26" cy="35" r="2.7" fill="#1A566F" /><circle cx="38" cy="35" r="2.7" fill="#1A566F" />
+                  <path d="M28 44H36M32 41V47" stroke="#1A566F" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+                <span><small>DESKDECK</small><strong>Crew</strong></span>
+              </div>
+              <small>GRAND LINE / 01</small>
+            </header>
+            <div className="chart-map">
+              <div className="carousel">
+                {CREW_MENU.map((c, i) => {
+                  const off = i - crewIdx;
+                  if (Math.abs(off) > 2) return null;
+                  const a = Math.abs(off);
+                  const tx = off * 152;
+                  const sc = off === 0 ? 1 : 0.78;
+                  const op = a === 0 ? 1 : a === 1 ? 0.5 : 0;
+                  return (
+                    <button
+                      key={c.app}
+                      className={off === 0 ? "cslide center" : "cslide side"}
+                      data-crew={c.role}
+                      style={{ transform: `translateX(${tx}px) scale(${sc})`, opacity: op, zIndex: 10 - a } as React.CSSProperties}
+                      onClick={() => (off === 0 ? open(c.app) : setCrewIdx(i))}
+                    >
+                      <span className="pin" aria-hidden="true" />
+                      <span className="wanted">WANTED</span>
+                      <span className="photo" aria-hidden="true" />
+                      <span className="doa">DEAD OR ALIVE</span>
+                      <b className="pname">{c.name}</b>
+                      <span className="bounty"><i>&#3647;</i>{c.bounty},000,000</span>
+                      <span className="marine">MARINE</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+          );
+        })()}
         {screen === "weather" && (
           <div
             className="screen detail-screen weather-screen"
